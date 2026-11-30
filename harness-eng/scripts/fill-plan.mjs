@@ -15,7 +15,9 @@ import { fileURLToPath } from "url";
 import { spawnSync } from "child_process";
 import { defaultContractDomains } from "./lib/domains.mjs";
 import { collectResidual } from "./lib/acceptance-report.mjs";
-import { listOrderedUnitIds } from "./lib/coverage-identity.mjs";
+import { resolveResidualDomains } from "./lib/residual-domains.mjs";
+import { listOrderedUnitIds, inventoryExpectedEvidence } from "./lib/coverage-identity.mjs";
+import { loadDomainInventory } from "./lib/inventory-paths.mjs";
 import { validateAudit } from "./lib/coverage-audit.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -30,6 +32,7 @@ function parseArgs(argv) {
     close: null,
     batchStatus: null,
     domains: defaultContractDomains(),
+    domainsExplicit: false,
     modules: [],
     gold: false,
     sampleN: null,
@@ -44,7 +47,10 @@ function parseArgs(argv) {
     else if (a === "--residual") out.residual = true;
     else if (a === "--set") out.set = argv[++i];
     else if (a === "--close") out.close = argv[++i];
-    else if (a === "--domains") out.domains = String(argv[++i] || "").split(",").filter(Boolean);
+    else if (a === "--domains") {
+      out.domains = String(argv[++i] || "").split(",").filter(Boolean);
+      out.domainsExplicit = true;
+    }
     else if (a === "--modules") out.modules = String(argv[++i] || "").split(",").filter(Boolean);
     else if (a === "--gold") out.gold = true;
     else if (a === "--sample-n") out.sampleN = Number(argv[++i]) || 30;
@@ -74,6 +80,7 @@ function printHelp() {
   node scripts/fill-plan.mjs --root <TARGET> --set <batch-id> --batch-status in_progress
   node scripts/fill-plan.mjs --root <TARGET> --close <batch-id> [--force-close]
   node scripts/fill-plan.mjs --root <TARGET> --residual [--gold] [--domains api,func]
+      (无 --domains 时 = plan.domains ∪ 磁盘已启用的前端/后端域)
 `);
 }
 
@@ -381,13 +388,19 @@ function main() {
   const dir = path.dirname(p);
 
   if (args.residual) {
-    let domains = args.domains;
+    let planDomains = [];
     let planSummary = null;
     if (fs.existsSync(p)) {
       const plan = parsePlanYaml(fs.readFileSync(p, "utf8"));
       planSummary = summarize(plan);
-      if (Array.isArray(plan.domains) && plan.domains.length) domains = plan.domains;
+      if (Array.isArray(plan.domains)) planDomains = plan.domains;
     }
+    // 0.8.15: plan.domains may only list backend gold domains; union on-disk
+    // frontend domains so residual does not silently skip them.
+    const domains = resolveResidualDomains(root, {
+      planDomains,
+      cliDomains: args.domainsExplicit ? args.domains : [],
+    });
     const residual = collectResidual(root, { domains, gold: args.gold });
     const ok = residual.blockers_n === 0;
     console.log(
@@ -543,10 +556,12 @@ function main() {
       const acceptanceFail = isGold ? st !== 0 : st === 1;
       let auditFail = null;
       if (isGold && !acceptanceFail) {
+        const closeDomain = b.domain || "api";
         const audit = validateAudit({
           root,
-          domain: b.domain || "api",
+          domain: closeDomain,
           unitIds: b.unit_ids || [],
+          expectedEvidence: inventoryExpectedEvidence(closeDomain, loadDomainInventory(root, closeDomain)),
         });
         if (!audit.ok) auditFail = audit.reason || "gap";
       }

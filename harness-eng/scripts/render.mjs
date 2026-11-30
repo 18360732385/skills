@@ -28,7 +28,7 @@ import { fileURLToPath } from "url";
 import { isCliMain } from "./lib/cli-main.mjs";
 import { parse as parseYaml, stringify as stringifyYaml } from "./lib/yaml.mjs";
 import { expandDomainPackEntries } from "./lib/domains.mjs";
-import { inferRepoKind } from "./lib/detect-signals.mjs";
+import { inferFrontendDir, inferRepoKind } from "./lib/detect-signals.mjs";
 import {
   BASIC_GATE_IDS,
   buildHookPlaceholders,
@@ -557,8 +557,14 @@ export function ensureStandardPlaceholders(params, placeholders, root) {
     ph.DB_MIGRATION_DIR = normalizeMigrationDir(ph.DB_MIGRATION_DIR);
   }
   set("BASE_PACKAGE", String(params.base_package || params.BASE_PACKAGE || ""));
+  // 0.8.15: infer the frontend module (e.g. sms-ai-web) instead of pinning "frontend";
+  // rule-101's SSOT pointer and GLOB_FRONTEND both use FRONTEND_DIR.
   const frontendDir = String(
-    params.frontend_dir || params.FRONTEND_DIR || ph.FRONTEND_DIR || "frontend"
+    params.frontend_dir ||
+      params.FRONTEND_DIR ||
+      ph.FRONTEND_DIR ||
+      inferFrontendDir(root, mods) ||
+      "frontend"
   );
   set("FRONTEND_DIR", frontendDir);
   set("GLOB_API", "**/controller/**,**/*Controller.java,docs/api/**");
@@ -1739,7 +1745,12 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
     opts.params._hooks_reviewed.push({ path: relNorm, action: actionName });
   };
   const skipCustomHookMessage = (rel) =>
-    `harness upgrade: skip ${rel}（检测到模板外定制；结构定制保留，mature 占位补丁未写入；upgrade_fix_hooks=replace 可强制覆盖，或手改旋钮；旋钮亦可靠 params/inventory 回填）`;
+    `harness upgrade: skip ${rel}（检测到模板外定制；不做自动三方合并——技能未保留安装时基线。upgrade_fix_hooks=candidate 可写候选副本供人工合并；replace 可备份后强制覆盖；或手改旋钮；旋钮亦可靠 params/inventory 回填）`;
+  const candidateRelFor = (rel) =>
+    `docs/harness-eng/hooks-candidates/${String(rel)
+      .replace(/\\/g, "/")
+      .replace(/^\.\//, "")
+      .replace(/[^A-Za-z0-9._-]+/g, "__")}`;
 
   if (dryRun) {
     if (isFixHook && exists) {
@@ -1765,6 +1776,25 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
           bytes: Buffer.byteLength(rendered, "utf8"),
           id: item.id || undefined,
           unresolvedPlaceholders,
+        });
+        return;
+      }
+      if (decided === "candidate") {
+        const candRel = candidateRelFor(targetRel);
+        recordSkippedCustomHook(targetRel);
+        recordHooksReviewed(targetRel, "candidate");
+        console.error(
+          `harness upgrade: candidate ${targetRel} → ${candRel}（dry-run 未写；真写生成候选副本，原文件不动）`
+        );
+        log.push({
+          target: targetRel,
+          action: "candidate",
+          status: "candidate",
+          candidate: candRel,
+          dryRun: true,
+          exists,
+          bytes: Buffer.byteLength(rendered, "utf8"),
+          id: item.id || undefined,
         });
         return;
       }
@@ -1841,6 +1871,24 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
           action: "skip",
           status: "custom-hooks",
           note: "structural customization; upgrade_fix_hooks:replace to force",
+        });
+        return;
+      }
+      if (decided === "candidate") {
+        const candRel = candidateRelFor(targetRel);
+        const candAbs = path.join(root, candRel);
+        ensureDir(candAbs);
+        writeRenderedFile(candAbs, rendered, candRel);
+        recordSkippedCustomHook(targetRel);
+        recordHooksReviewed(targetRel, "candidate");
+        console.error(
+          `harness upgrade: candidate ${targetRel} → ${candRel}（原文件未改；人工合并后再跑 sync/升级）`
+        );
+        log.push({
+          target: targetRel,
+          action: "candidate",
+          status: "candidate",
+          candidate: candRel,
         });
         return;
       }
@@ -2174,8 +2222,10 @@ function main() {
       const nSkip = hooksReviewed.filter((x) => x.action === "skip").length;
       const nRep = hooksReviewed.filter((x) => x.action === "replace").length;
       const nUn = hooksReviewed.filter((x) => x.action === "unchanged").length;
+      const nCand = hooksReviewed.filter((x) => x.action === "candidate").length;
       console.error(
         `harness upgrade: hooks reviewed=${hooksReviewed.length} skip=${nSkip} replace=${nRep} unchanged=${nUn}` +
+          (nCand ? ` candidate=${nCand}` : "") +
           (hooksNotInWriteSet.length
             ? `；not_in_write_set=${hooksNotInWriteSet.join(",")}`
             : "")

@@ -536,7 +536,7 @@ export function emitUpgradeStrictnessDiff(root, opts = {}) {
       );
     }
     line.push(
-      "    若要吃模板占位：upgrade_fix_hooks=replace（会备份后覆盖）；或手改上述 hook / params。"
+      "    若要吃模板占位：upgrade_fix_hooks=candidate 生成候选副本供人工合并；replace 备份后覆盖；或手改上述 hook / params。"
     );
   }
   console.error(line.filter(Boolean).join("\n"));

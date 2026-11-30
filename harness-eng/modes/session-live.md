@@ -97,6 +97,8 @@ node scripts/session-live.mjs --root <TARGET> --merge-matrix
 
 同 1.1（单选；不确定用推荐；禁止跨通道误证）。
 
+- **T3 Code / ACP**：`--host t3`（别名 `acp` / `t3code` / `t3-code`）。MCP 工具由宿主注入；无仓内 hooks 面 → `hooks_trigger` 记 `skipped_no_live_surface`；无面板闸 → `human_gates_ok=true`。`--recommend-host` 在 T3 进程内（`T3_ACP_MCP_NODE` / `T3_ACP_MCP_CALL`）优先返回 `t3`。
+
 ## 落盘
 
 | 路径 | 内容 |

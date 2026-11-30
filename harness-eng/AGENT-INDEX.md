@@ -69,4 +69,5 @@
 确认闸门之后：优先 `scripts/harness.mjs --root <TARGET> --params <params.json> --confirm 确认写入 [--mode land|resume|upgrade|pipeline-skeleton|refresh|backfill]`。已落盘 `write-auth.yaml` 的后续轮次可省略 `--confirm`。  
 非 L5 委托 `render.mjs`；`agent_config: true` 只渲 SSOT，生成物由目标仓 `node scripts/agent-config/sync.mjs` 发出。  
 **升级 L5**：刷新 `scripts/agent-config/sync.mjs`；`node scripts/harness.mjs --check-freshness --root <TARGET>`。  
-**升严常用**：`harness --mode upgrade`（薄仓默认 migrate-docs=auto；**厚仓默认 dry-run**，显式 `--migrate-docs=auto` 才写真相）· `--migrate-coverage` 默认 **off** · `--check-meta-stable --baseline <meta>` · `--retire-wrappers` / `HARNESS_RETIRE_WRAPPERS=1`。厚仓开干档可 `mature_compat`（drift 不阻断）。`--params -` 读 stdin；`--mode refresh --exit-zero` 把「未开干(2)」视为成功。
+**技能种子漂移**：`node scripts/check-skill-seeds.mjs --root <TARGET> [--fail-on-drift]`（只读；upgrade 收尾自动告警；目标副本不自动覆盖）。  
+**升严常用**：`harness --mode upgrade`（薄仓默认 migrate-docs=auto；**厚仓默认 dry-run**，显式 `--migrate-docs=auto` 才写真相）· `--migrate-coverage` 默认 **off** · `--check-meta-stable --baseline <meta>` · `--retire-wrappers` / `HARNESS_RETIRE_WRAPPERS=1`。厚仓开干档可 `mature_compat`（drift 不阻断）。`--params -` 读 stdin；`--mode refresh --exit-zero` 把「未开干(2)」视为成功。结构定制 hook 可用 `upgrade_fix_hooks=candidate` 生成人工合并候选。

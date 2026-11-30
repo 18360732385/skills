@@ -39,7 +39,7 @@ const HELP = `session-live — harness-eng 会话自证（1.2 · 人工闸 + pla
 
 选项:
   --root <path>         目标仓根
-  --host <id>           cursor|claude|codex|qoder|trae|workbuddy
+  --host <id>           cursor|claude|codex|qoder|trae|workbuddy|t3(acp)
   --checklist           打印探针清单（含 human_gates）
   --recommend-host      磁盘 hints 推荐 live_host
   --write               评分落盘 latest + stubs/report-<host>.yaml + meta
@@ -118,7 +118,7 @@ function main() {
   if (args.validateChecks) {
     const doc = loadSessionLiveChecks(SKILL_ROOT);
     const hosts = listBuiltinHosts(doc);
-    const missing = ["cursor", "claude", "codex", "qoder", "trae", "workbuddy"].filter(
+    const missing = ["cursor", "claude", "codex", "qoder", "trae", "workbuddy", "t3"].filter(
       (h) => !hosts.includes(h)
     );
     if (missing.length) {

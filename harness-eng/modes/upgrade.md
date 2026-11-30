@@ -80,6 +80,42 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.15 → 0.8.16 迁移要点
+
+1. **meta**：`skill_version` → `0.8.16`
+2. **sync 0 清单**：管理清单为 0 时打印 `AI_TOOLS` / SSOT rules 诊断；`sync --check` 此时 exit 1。先核对 `harness-meta.ai_tools` 是否为空/未渲染进 `sync.mjs`，再重跑 land/upgrade；与 rule 17/101 并存无关
+3. **legacy skills**：宿主 `*/skills/` 旧副本逐条标注「与 SSOT 同内容，可 git rm / 不同先 diff / 宿主自有保留」；`sync` 仍不自动删除
+4. **hook 中间选项**：结构定制 fix-hook 可用 `upgrade_fix_hooks=candidate`：原文件不动，候选写到 `docs/harness-eng/hooks-candidates/<flat>`，人工合并后再 replace/sync。技能不保留安装时基线，故**不做自动三方合并**
+5. **技能种子漂移**：新增只读 `node scripts/check-skill-seeds.mjs --root <TARGET> [--json] [--fail-on-drift]`；upgrade 收尾自动告警 stale/missing（不覆盖目标副本）
+6. **fill-gate**：文档明示无独立 CLI，入口仍是 `fill-score --focus gate`
+7. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.16`）后再 sync
+
+## 0.8.14 → 0.8.15 迁移要点
+
+1. **meta**：`skill_version` → `0.8.15`
+2. **upgrade 参数**：未显式传 `ladder / domains / agents_variant / glob_profile / ai_tools / agent_config / rulehook` 时沿用磁盘 `harness-meta`，不再被 render 默认值（solo/standard/[]/L0）覆盖；stderr 会列出沿用的键。`land` 不受影响
+3. **audit 绑定**：`inventoryExpectedEvidence` 现覆盖后端五域（取库存 `evidence` 的 `#` 前文件；db `CREATE;ALTER` 多来源、重名类多包任一命中即可）。`reconcile-audit --domain all` 会跑所有有 inventory/audit 的域；`--domain api` 不再整片 `path-not-in-inventory`。entity-only 表（无 SQL）仍不绑定
+4. **rule 17 退役**：只给 SSOT 一条 `git mv`；宿主 `.mdc/.md` 副本由 `node scripts/agent-config/sync.mjs` prune。非 L5（无 SSOT）时归档目标自动加宿主标签，避免 6 条命令互相覆盖
+5. **前端分册指针**：`FRONTEND_DIR` 从 `module_dirs` / 磁盘推断（如 `sms-ai-web`），rule 101 不再写死 `frontend/AGENTS.md`；显式 `frontend_dir` / `FRONTEND_DIR` 仍优先
+6. **residual**：`fill-plan --residual` 无 `--domains` 时 = `plan.domains ∪ 磁盘已启用域`（含前端五域）；要只看后端仍可显式 `--domains api,func,db,redis,jobs`
+7. **session-live**：新增 `t3`（ACP）宿主；`--host t3|acp|t3code`。无 repo hooks 面记 `skipped_no_live_surface`，无面板闸；`--recommend-host` 在 T3 进程内优先返回 `t3`
+8. **refresh 诊断**：inventory `exit 2` 现在解析 JSON `warnings[]` 进 `steps[].warnings` 与 hints（db entity-only、prototype id 碰撞等不再只剩 `status: 2`）
+9. **content-shell-scan**：Never do 缺 `→ Pn` 回链告警附带绝对行号与条目文本
+10. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.15`）后再 sync
+
+## 0.8.13 → 0.8.14 迁移要点
+
+> rev 1 补丁：`reconcile-audit` 遇共享 `evidence_path` 不再把正确 id 并到第一个，无法判定的行列歧义不迁移；refresh 调报告时显式 `--mode refresh`，升版后首次 `score-history.mode` 不再记成 `upgrade`。
+
+1. **meta**：`skill_version` → `0.8.14`
+2. **audit**：`validateAudit` 会核对 `evidence_path` 与当前库存资产路径；错位不再记 pass。可用 `node scripts/reconcile-audit.mjs --root <TARGET> --domain prototype` 先 dry-run，确认后加 `--write` 按路径迁移 `unit_id`（不改哈希，refresh 不会自动搬移）
+3. **写盘文案**：`取消预授权` 把 `write-auth.yaml` 写成 `preauth: false`，不删除已跟踪文件
+4. **安装副本**：upgrade / refresh（含 `--dry-run`）提示错位，文案跟当前 mode；除宿主 skills 目录外，还会看 skills-manager-data 惯例路径（`HARNESS_INSTALL_ROOTS` / `SKILLS_MANAGER_DATA` 仍可追加）
+5. **refresh `--dry-run`**：不跑 inventory/打分门禁，输出标明「未计分」；磁盘已有绿灯时回读 ready，不再用「未就绪」覆盖
+6. **client-api**：厚仓 `on_exists=skip` 时，若索引缺少 `type_export` 计分说明，upgrade 真写只追加片段，不整文覆盖。也可单独合并 `templates/docs/client-api/type-export-note.snippet`
+7. **rule 17**：仍只提示确认后的 `git mv`，不静默改名
+8. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.14`）后再 sync
+
 ## 0.8.12 → 0.8.13 迁移要点
 
 1. **meta**：`skill_version` → `0.8.13`

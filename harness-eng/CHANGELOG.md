@@ -1,13 +1,17 @@
 # harness-eng CHANGELOG
 
 版本策略（自 **0.1.2** 起）：对外 `manifest.version` / `harness-meta.skill_version` 使用本组号。  
-**列车**：当前 **0.8.13**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
+**列车**：当前 **0.8.16**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
 版本明细与历史档案为**仓库级档案**：随全仓 git 可见，`npx skills add` 安装**不含**；布局见仓库根 `README.md`「仓库级档案与发版」节。本表为索引。  
 **版本身份**：行为变更优先升 `version`；同一 `version` 内追加修复必须升 `_meta/manifest.yaml` 的 `rev`（新 version 从 0 起）。0.8.1 的三条历史补丁行未升 manifest，仅作记录，不是现行范例。  
-当前包：**0.8.13**（升级路径 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode）。
+当前包：**0.8.16**（5.11 观察收口：sync 0 清单诊断 · legacy skill 副本标注 · hook candidate 中间选项 · skill 种子漂移检查 · fill-gate 无独立 CLI 说明）。
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| 0.8.16 | 2026-11-30 | 实战报告 5.11 观察收口：`sync` 管理清单为 0 时打印 AI_TOOLS/SSOT 诊断，`--check` 此时 exit 1（不再把 0 当「无漂移」）· legacy 宿主 skills 副本逐条标注「与 SSOT 同内容，可 git rm / 不同先 diff / 宿主自有保留」，不自动删除 · 新增 `upgrade_fix_hooks=candidate`：结构定制 hook 保持原文件，另写 `docs/harness-eng/hooks-candidates/<flat>` 供人工合并（不做不安全的三方自动合并）· 新增只读 `scripts/check-skill-seeds.mjs`（目标 SSOT skills vs 模板种子，stale/missing/diff hint；upgrade 收尾自动告警）· `fill/fill-gate.md` 明示无独立 CLI，入口是 `fill-score --focus gate` · L5 模板 README 补 legacy skill 生命周期与漂移校验 |
+| 0.8.15 | 2026-11-30 | 实战总析 10 项缺陷收口：upgrade/resume 未显式传的 `ladder/domains/agents_variant/glob_profile/ai_tools/agent_config/rulehook` 沿用磁盘 meta，render 默认值不再覆盖 · `inventoryExpectedEvidence` 扩到后端五域（evidence `#` 前文件；db 多来源/重名类任一命中），`validateAudit` 接受路径集合，`reconcile-audit --domain all` 覆盖全部有 inventory/audit 的域 · `harness.mjs` 转发子进程时打印 spawn `EPERM/ENOENT` · rule17 退役只 `git mv` SSOT，宿主副本交 sync prune（不再 6 条命令争用同名归档）· `FRONTEND_DIR` 从 module_dirs/磁盘推断（`sms-ai-web` 不再写成 `frontend`）· `fill-plan --residual` 合并 plan.domains + 磁盘已启用前端域 · session-live 新增 `t3`(ACP) 宿主（hooks 记 skipped、无面板闸）· refresh 解析 inventory 告警并写入 `steps[].warnings`/hints（db entity-only、prototype id 碰撞）· content-shell-scan Never do 告警带行号 |
+| 0.8.14 rev 1 | 2026-11-30 | 0.8.14 实战总析新增问题收口：`reconcile-audit` 遇共享 `evidence_path` 不再把正确 id 并到第一个，无法判定的行列歧义且不迁移；CLI 示例改为 dry-run，refresh orphan hint 点名共享路径域 · refresh 调报告时显式 `--mode refresh`，升版后首次 `score-history.mode` 不再记成 `upgrade` |
+| 0.8.14 | 2026-11-27 | 0.8.13 实战总析仍待完善项收口：取消预授权 Usage 改为写成 preauth: false、不删除已跟踪文件 · validateAudit 绑定库存 evidence_path，错位不得计 pass · 官方 reconcile-audit 按路径迁移 unit_id（默认 dry-run）· 安装副本告警文案跟 mode，默认扫描 skills-manager-data 惯例路径 · refresh --dry-run 标明未计分并回读磁盘 ready，不再误报「覆盖/语义未就绪」· 厚仓 skip 时可单独合并 type_export 索引片段，不整文覆盖 client-api.md |
 | 0.8.13 | 2026-11-27 | 0.8.11 实战报告缺陷收口：覆盖真实性记录改为规范化内容哈希（去 BOM、CRLF/CR 归一 LF；二进制按原字节），校验同时接受旧原始字节与等价行尾变体，Windows `autocrlf` 不再把 audit 判 stale · 原型 id 去重改为全局查重，预置 `x-2` 不会与补号撞车 · 重复 `unit_id` 只计一次，不再虚高审计通过数 · `确认预授权`/`取消预授权` 只需 `--root`，不再因缺 `--mode` 只打 Usage · 历史迁移与验收语料随包进 `archive/`，安装/钉住副本 selfcheck 不再 59 条红 · refresh 也提示安装副本错位，并覆盖 `.cursor/.trae/.claude/.codex/.qoder/.codebuddy/.workbuddy`（可用 `HARNESS_INSTALL_ROOTS` 追加）· refresh 写 `harness-meta.last_mode` · audit 孤儿 `unit_id` 在 score 与 refresh hint 中可见（不自动搬移） |
 | 0.8.12 | 2026-11-27 | L4 gitignore snippet 不再忽略 `docs/harness-eng/report-latest.html`、`run-latest.json`、`score-history.jsonl`（可入库；render 只追加、不删目标仓里已有的这三行）。诊断台「各项指标」默认展开并与雷达等高；按钮切诊断摘要；备注改图标悬停；列头布局收紧 |
 | 0.8.11 | 2026-11-27 | 写盘确认令牌 `--confirm`（`render.mjs` 真写同样认；禁止手工 Write 绕过）· 预授权只落盘 `write-auth.yaml`，`Q_PREAUTH` 推荐改为否 · `rev` 进入安装副本告警、L5 `HARNESS_ENG_REV` 新鲜度、`harness-meta.skill_rev` · JSON 与目标仓文本（render / migrate-docs / write-auth）接受 UTF-16 · CI 增加 windows-latest |

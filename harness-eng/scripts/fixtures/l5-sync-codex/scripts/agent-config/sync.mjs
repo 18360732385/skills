@@ -2,8 +2,8 @@
 /**
  * AI 工具配置生成器（SSOT：docs/agent-config/ → 各工具目录）。
  *
- * HARNESS_SYNC_TMPL_ID: 0.8.13
- * HARNESS_ENG_VERSION: 0.8.13
+ * HARNESS_SYNC_TMPL_ID: 0.8.16
+ * HARNESS_ENG_VERSION: 0.8.16
  * HARNESS_ENG_REV: 0
  *
  * 用法：
@@ -44,8 +44,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SSOT = path.join(ROOT, "docs", "agent-config");
 const CHECK_ONLY = process.argv.includes("--check");
-const HARNESS_SYNC_TMPL_ID = "0.8.13";
-const HARNESS_ENG_VERSION = "0.8.13";
+const HARNESS_SYNC_TMPL_ID = "0.8.16";
+const HARNESS_ENG_VERSION = "0.8.16";
 const HARNESS_ENG_REV = 0;
 
 /** 本仓启用的 AI 工具（land/upgrade 时按 Q_AI_TOOL 渲染；手改请改这里再跑 sync） */
@@ -722,6 +722,52 @@ function classifyHostFiles() {
   return { stale, unmanaged };
 }
 
+/** 0.8.16: annotate legacy skill copies so `git rm` / diff decisions are explicit (never auto-delete). */
+function legacySkillNote(rel) {
+  const m = String(rel || "")
+    .replace(/\\/g, "/")
+    .match(/^\.(?:cursor|qoder|claude|trae|codebuddy)\/skills\/(.+)$/);
+  if (!m) return "";
+  const tail = m[1];
+  if (tail === "GENERATED.md" || tail.endsWith("/GENERATED.md")) {
+    return "（legacy 标记；无 SSOT，可 git rm）";
+  }
+  const ssot = path.join(SSOT, "skills", tail);
+  if (!fs.existsSync(ssot)) return "（宿主自有 skill；保留）";
+  try {
+    const a = fs.readFileSync(path.join(ROOT, rel));
+    const b = fs.readFileSync(ssot);
+    return sameText(a, b) ? "（与 SSOT 同内容，可 git rm）" : "（与 SSOT 不同；adopt 前先 diff）";
+  } catch {
+    return "";
+  }
+}
+
+function legacySkillHint(unmanaged) {
+  const n = (unmanaged || []).filter((f) =>
+    /^\.(?:cursor|qoder|claude|trae|codebuddy)\/skills\//.test(String(f).replace(/\\/g, "/"))
+  ).length;
+  if (!n) return null;
+  return `legacy skill 副本 ${n} 处：与 SSOT 同内容的可 git rm；不同的先 diff；sync 不会自动删除。`;
+}
+
+/** 0.8.16: a zero-file plan is a configuration fault, not "clean". */
+function zeroPlanDiagnostic() {
+  let rules = 0;
+  try {
+    rules = fs
+      .readdirSync(path.join(SSOT, "rules"))
+      .filter((f) => f.endsWith(".mdc")).length;
+  } catch {
+    rules = 0;
+  }
+  return (
+    `[agent-config] 管理清单为 0：AI_TOOLS=${JSON.stringify(AI_TOOLS)}；SSOT rules=${rules}。` +
+    `常见原因：ai_tools 为空或未渲染进 sync.mjs（重跑 land/upgrade，或手改 AI_TOOLS 后 sync），` +
+    `或 docs/agent-config/ 未落地。旧 rule 17/101 并存不会导致 0。`
+  );
+}
+
 /** 文本比对忽略 CRLF/LF（Windows autocrlf / HEADER 注入混用时避免假漂移） */
 function sameText(diskBuf, content) {
   const norm = (s) => s.replace(/\r?\n/g, "\n");
@@ -854,7 +900,13 @@ if (CHECK_ONLY) {
   const missingHooks = checkHookRefsExist();
   if (unmanaged.length) {
     console.error(`[agent-config] unmanaged（skills 清单外，不删除） ${unmanaged.length} 处：`);
-    for (const f of unmanaged) console.error(`  - ${f} (unmanaged)`);
+    for (const f of unmanaged) console.error(`  - ${f} (unmanaged)${legacySkillNote(f)}`);
+    const lh = legacySkillHint(unmanaged);
+    if (lh) console.error(`[agent-config] ${lh}`);
+  }
+  if (plan.size === 0) {
+    console.error(zeroPlanDiagnostic());
+    process.exit(1);
   }
   if (diffs.length || stale.length || missingHooks.length) {
     console.error(
@@ -875,8 +927,11 @@ if (CHECK_ONLY) {
 } else {
   if (unmanaged.length) {
     console.error(`[agent-config] unmanaged（skills 清单外，已保留） ${unmanaged.length} 处：`);
-    for (const f of unmanaged) console.error(`  - ${f}`);
+    for (const f of unmanaged) console.error(`  - ${f}${legacySkillNote(f)}`);
+    const lh = legacySkillHint(unmanaged);
+    if (lh) console.error(`[agent-config] ${lh}`);
   }
+  if (plan.size === 0) console.error(zeroPlanDiagnostic());
   console.log(
     `[agent-config] 生成完成：写入 ${diffs.length} 个文件，清理 ${stale.length} 个过期文件，保留 unmanaged ${unmanaged.length}，共管理 ${plan.size} 个生成物`
   );

@@ -52,6 +52,7 @@ import {
   retireObsoleteWrappers,
 } from "./lib/obsolete-wrappers.mjs";
 import { runMetaStableCheck } from "./lib/meta-stable.mjs";
+import { warnSkillSeedDrift } from "./lib/skill-seeds.mjs";
 import { decodeJsonBuffer, parseJsonText, readJsonFile } from "./lib/json-read.mjs";
 import { applyPreauth, confirmKind, decideWriteAuth } from "./lib/write-confirm.mjs";
 import {
@@ -59,6 +60,10 @@ import {
   envInstallRoots,
   installSkewWarnings,
 } from "./lib/skill-version.mjs";
+import {
+  mergeTypeExportNote,
+  formatTypeExportHint,
+} from "./lib/merge-type-export-note.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RENDER = path.join(__dirname, "render.mjs");
@@ -268,7 +273,7 @@ Canonical Agent write entry (0.6.0+).
   --params -: 从 stdin 读 JSON（UTF-8 或 UTF-16，可带 BOM；不再强制落地 params 文件）。
   --confirm <词>: 写盘令牌。接受 确认写入 / 按计划执行 / 执行 WritePlan / LGTM /
     只执行 L0…L5 / 去掉 14 后执行。确认预授权、预授权后续写盘 只写入
-    docs/harness-eng/write-auth.yaml，不授权本轮。取消预授权 清除该文件。
+    docs/harness-eng/write-auth.yaml，不授权本轮。取消预授权 把该文件写成 preauth: false，不删除已跟踪文件。
     已落盘 preauth: true 时后续写盘可省略 --confirm。--dry-run / 只读模式不需要。
     确认预授权 / 取消预授权 只需 --root，不必带 --mode / --params。
     裸「确认」不接受。
@@ -367,6 +372,46 @@ function loadMeta(root) {
   }
 }
 
+/** Keys owned by harness-meta; an omitted upgrade param must not fall back to render defaults. */
+const META_BACKFILL_KEYS = [
+  "ladder",
+  "domains",
+  "agents_variant",
+  "glob_profile",
+  "ai_tools",
+  "agent_config",
+  "rulehook",
+];
+
+function isUnsetParam(v) {
+  return v == null || v === "" || (Array.isArray(v) && v.length === 0);
+}
+
+/**
+ * 0.8.15: resume|upgrade 未显式传的 meta 键沿用磁盘 harness-meta。
+ * Without this, render's defaults (solo/standard/[]/L0) silently downgrade an
+ * existing install when the caller only passes a minimal params file.
+ * @param {object} params
+ * @param {object|null} meta parsed harness-meta
+ * @param {string} mode
+ * @returns {{ params: object, filled: string[] }}
+ */
+export function applyMetaDefaults(params, meta, mode) {
+  const next = { ...(params || {}) };
+  if (!meta || (mode !== "resume" && mode !== "upgrade")) {
+    return { params: next, filled: [] };
+  }
+  const filled = [];
+  for (const key of META_BACKFILL_KEYS) {
+    if (!isUnsetParam(next[key])) continue;
+    const v = meta[key];
+    if (isUnsetParam(v)) continue;
+    next[key] = v;
+    filled.push(key);
+  }
+  return { params: next, filled };
+}
+
 /** params 显式 true / L5，或目标仓 meta 已标 agent_config / L5。 */
 export function resolveLandAgentConfig(params, meta) {
   if (params && (params.agent_config === true || params.agent_config === "true")) return true;
@@ -441,19 +486,39 @@ function runSync(root) {
 }
 
 /** 0.7.26 DU-4: child chatter → stderr so harness stdout stays JSON-parseable when needed. */
-function forward(r, { stdoutToStderr = false } = {}) {
+function forward(r, { stdoutToStderr = false, label = "子进程" } = {}) {
+  // 0.8.15: spawnSync 失败（EPERM/ENOENT）时 status=null、stdout/stderr 为空；
+  // 不打印 r.error 会让 harness 静默 exit 1。
+  if (r && r.error) {
+    const code = r.error.code || r.error.errno || "spawn";
+    console.error(`harness: ${label}启动失败（${code}）：${r.error.message || r.error}`);
+  }
   if (r.stdout) {
     if (stdoutToStderr) process.stderr.write(r.stdout);
     else process.stdout.write(r.stdout);
   }
   if (r.stderr) process.stderr.write(r.stderr);
+  if (r.status === null && !r.error) {
+    console.error(`harness: ${label}未返回退出码（被信号终止或未启动）`);
+  }
   return r.status === null ? 1 : r.status;
 }
 
-/** 0.8.7: upgrade 开头提示 ~/.cursor/skills 安装副本与正在执行的技能版本不一致。 */
-function warnInstallSkew(skillRoot) {
+/** 0.8.7: upgrade 开头提示安装副本与正在执行的技能版本不一致。0.8.14: 文案跟 mode，refresh 同样调用。 */
+function warnInstallSkew(skillRoot, mode) {
   const roots = [...new Set([...defaultInstallRoots(), ...envInstallRoots()])];
-  for (const msg of installSkewWarnings(skillRoot, roots)) console.error(msg);
+  for (const msg of installSkewWarnings(skillRoot, roots, { mode })) console.error(msg);
+}
+
+function maybeMergeTypeExportNote(root, mode, dryRun, skillRoot) {
+  if (mode !== "upgrade" || !root) return;
+  const result = mergeTypeExportNote(root, { write: !dryRun, skillRoot });
+  if (result.action === "merged") {
+    console.error(`harness: 已向 ${result.path} 追加 type_export 计分说明（未整文覆盖）。`);
+  } else {
+    const hint = formatTypeExportHint(result);
+    if (hint) console.error(hint);
+  }
 }
 
 function announceMode(mode) {
@@ -548,7 +613,7 @@ export function main(argv = process.argv) {
       process.exit(1);
     }
     announceMode("refresh");
-    warnInstallSkew(skillRoot);
+    warnInstallSkew(skillRoot, "refresh");
     enforceWriteAuth(args, !args.noWrite);
     const { exitCode, report } = runRefresh(args.root, {
       write: !args.noWrite,
@@ -586,14 +651,23 @@ export function main(argv = process.argv) {
 
   const loaded = loadParams(args.params);
   enforceWriteAuth(args, true);
-  const applied = applyModeDefaults(loaded, mode, args.params);
+  const meta = loadMeta(args.root);
+  const backfilled = applyMetaDefaults(loaded, meta, mode);
+  if (backfilled.filled.length) {
+    console.error(
+      `harness: mode=${mode} 未显式传 ${backfilled.filled.join(", ")}，沿用 harness-meta 既有值（防默认值覆盖）`
+    );
+  }
+  const applied = applyModeDefaults(backfilled.params, mode, args.params);
   const params = applied.params;
   args.params = applied.paramsPath;
-  const meta = loadMeta(args.root);
   const agentConfig = resolveLandAgentConfig(params, meta);
 
   announceMode(mode);
-  if (mode === "upgrade") warnInstallSkew(skillRoot);
+  if (mode === "upgrade") {
+    warnInstallSkew(skillRoot, "upgrade");
+    maybeMergeTypeExportNote(args.root, mode, !!args.dryRun, skillRoot);
+  }
   if (applied.tmp && (mode === "resume" || mode === "upgrade")) {
     console.error(`harness: on_exists=${params.on_exists}（mode=${mode} 默认 skip）`);
   }
@@ -611,7 +685,7 @@ export function main(argv = process.argv) {
     if (args.checkFreshness) {
       process.exit(runFreshnessCheck(args.root, skillRoot));
     }
-    const st = forward(runRender(args));
+    const st = forward(runRender(args), { label: "render.mjs" });
     if (st === 0) {
       maybeMigrateScorePolicy(args.root, mode, args.dryRun);
       maybeApplyGateProfile(args.root, params, mode, args.dryRun);
@@ -628,6 +702,7 @@ export function main(argv = process.argv) {
           migrateDocs: args.migrateDocs,
           coverageMode: args.migrateCoverage,
         });
+        warnSkillSeedDrift(args.root, skillRoot);
       }
     }
     process.exit(st);
@@ -640,7 +715,7 @@ export function main(argv = process.argv) {
 
   const beforeFresh = compareSyncFreshness(args.root, skillRoot);
   const rendered = runRender(args);
-  const renderStatus = forward(rendered);
+  const renderStatus = forward(rendered, { label: "render.mjs" });
   if (renderStatus !== 0) process.exit(renderStatus);
 
   maybeMigrateScorePolicy(args.root, mode, args.dryRun);
@@ -673,7 +748,7 @@ export function main(argv = process.argv) {
 
   const synced = runSync(args.root);
   // sync 的 [agent-config] 行不得污染 stdout（Agent 可能 JSON.parse land 输出）
-  const syncStatus = forward(synced, { stdoutToStderr: true });
+  const syncStatus = forward(synced, { stdoutToStderr: true, label: "scripts/agent-config/sync.mjs" });
   if (syncStatus === 0) {
     tipGitHooks(args.root, mode);
     if (mode === "upgrade") {
@@ -687,6 +762,7 @@ export function main(argv = process.argv) {
         migrateDocs: args.migrateDocs,
         coverageMode: args.migrateCoverage,
       });
+      warnSkillSeedDrift(args.root, skillRoot);
     }
   }
   process.exit(syncStatus);

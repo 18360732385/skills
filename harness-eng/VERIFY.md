@@ -1,10 +1,65 @@
-﻿# harness-eng 验收记录（0.8.13）
+﻿# harness-eng 验收记录（0.8.16）
 
 > **维护者验收**（非上手教程）。静态对照 + 运行时 fixture。真实 land/resume/fill 仍须在目标仓由 Agent 执行并遵守确认闸门。上手见 [QUICKSTART.md](QUICKSTART.md) / [guide/使用手册.md](guide/使用手册.md)。
 
 ## 版本
 
-当前 **0.8.13**（升级路径 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；其下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+当前 **0.8.16**（5.11 观察收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+
+## 0.8.16 增量验收（实战 5.11 观察与技能资产）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.16` / `rev` 0；templates `version` 0.8.16 / `rev` 0 | 有 |
+| `fill/fill-gate.md` 明示无独立 CLI（入口 `fill-score --focus gate`） | 有 |
+| `sync` 管理清单为 0：打印 `AI_TOOLS`/SSOT rules 诊断；`--check` exit 1，不再报「无漂移」 | 有 |
+| legacy 宿主 `*/skills/` 副本逐条标注：同 SSOT 可 `git rm` / 不同先 diff / 宿主自有保留；不自动删除 | 有 |
+| `upgrade_fix_hooks=candidate`：原文件不动，候选写 `docs/harness-eng/hooks-candidates/<flat>`；日志/审查含 candidate | 有 |
+| 只读 `scripts/check-skill-seeds.mjs`：stale/missing/target_only + `git diff --no-index`；`--fail-on-drift` exit 2 | 有 |
+| upgrade 收尾自动 `warnSkillSeedDrift`（不阻断、不覆盖目标副本） | 有 |
+| L5 模板 README 记录 legacy skill 生命周期与种子漂移校验 | 有 |
+| upgrade `## 0.8.15 → 0.8.16`；CHANGELOG 0.8.16 | 有 |
+
+## 0.8.15 增量验收（实战 10 项缺陷）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.15` / `rev` 0；templates `version` 0.8.15 / `rev` 0 | 有 |
+| upgrade/resume 未传 `ladder/domains/agents_variant/glob_profile/ai_tools/agent_config/rulehook` → 沿用磁盘 meta；land 不继承 | 有 |
+| `inventoryExpectedEvidence` 覆盖 api/func/db/redis/jobs（`#` 前文件，db 多来源任一命中，重名类合并候选） | 有 |
+| `validateAudit` 接受路径集合；后端路径错位记 `evidence`，不再一律通过 | 有 |
+| `reconcile-audit --domain all` 覆盖全部有 inventory/audit 的域；`--domain api` 不再全量 `path-not-in-inventory` | 有 |
+| `harness.mjs` 转发 render/sync 时打印 spawn `EPERM/ENOENT`，不再静默 exit 1 | 有 |
+| rule17 与 101 并存：仅 SSOT 一条 `git mv`，宿主副本提示 sync 清理；无 SSOT 时归档目标唯一 | 有 |
+| `FRONTEND_DIR` 从 module_dirs/磁盘推断（`sms-ai-web`），101 指针不再写死 `frontend/AGENTS.md` | 有 |
+| `fill-plan --residual` 默认 = plan.domains ∪ 磁盘已启用域（含前端五域）；显式 `--domains` 仍优先 | 有 |
+| session-live 支持 `--host t3|acp|t3code`；无 repo hooks 面记 `skipped_no_live_surface`；`--validate-checks` 通过 | 有 |
+| refresh 的 inventory `exit 2` 在 `steps[].warnings` + hints 可见（db entity-only / prototype id 碰撞） | 有 |
+| content-shell-scan 的 Never do 缺 Pn 告警带行号与条目 | 有 |
+| upgrade `## 0.8.14 → 0.8.15`；CHANGELOG 0.8.15 | 有 |
+
+## 0.8.14 增量验收（实战总析仍待完善项收口）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.14` / `rev` 0；`report_schema` 仍 **0.4.3** | 有 |
+| Usage / write-plan：取消预授权写成 `preauth: false`，不删除已跟踪文件；不再写「清除该文件」 | 有 |
+| `validateAudit` 在提供库存路径时绑定 `evidence_path`；后缀连环平移错位不得 pass | 有 |
+| `reconcile-audit.mjs` 按路径迁移 `unit_id`（默认 dry-run，`--write` 才落盘；不改哈希/verdict） | 有 |
+| 安装副本告警文案跟 mode；默认扫描含 skills-manager-data 惯例路径；upgrade/refresh 含 dry-run 均打印 | 有 |
+| refresh `--dry-run` 标明未计分；回读磁盘已绿 ready，不误报「覆盖/语义未就绪」 | 有 |
+| 厚仓已有 `client-api.md` 缺 `type_export` 时只追加片段，不整文覆盖 | 有 |
+| 规则 17 与 101 并存仍只告警 + `git mv`，不静默改名 | 有 |
+| upgrade `## 0.8.13 → 0.8.14`；CHANGELOG 0.8.14 | 有 |
+
+## 0.8.14 rev 1 增量验收（实战总析新增问题）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.14` / `rev` 1；templates `rev` 1；sync 三份 `HARNESS_ENG_REV` 1 | 有 |
+| 共享 `evidence_path`：audit 行已是候选 id 时保持不变；无法判定的行列 `ambiguous_audit`，`--write` 不迁移 | 有 |
+| `reconcile-audit` CLI 示例默认 dry-run，并提示共享路径不自动迁移；refresh orphan hint 点名共享路径域 | 有 |
+| 升版后首次 refresh 调 `fill-report-html` 显式 `--mode refresh`，`score-history.mode` 不再沿用 `last_mode=upgrade` | 有 |
 
 ## 0.8.13 增量验收（实战报告缺陷收口）
 

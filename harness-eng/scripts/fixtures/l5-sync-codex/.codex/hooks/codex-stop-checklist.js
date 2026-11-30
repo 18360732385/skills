@@ -19,7 +19,7 @@ const {
 const MIGRATION_PREFIX = "";
 const MIGRATION_ENVS = "";
 const MIGRATION_SEG_RE = /(?:^|\/)db\/migration\/[^/]+\.sql$/i;
-const HOOK_PROFILE = "thin" === "mature" ? "mature" : "thin";
+const HOOK_PROFILE = "{{HOOK_PROFILE}}" === "mature" ? "mature" : "thin";
 const FINGERPRINT_FILE = ".git/harness-stop-fingerprint";
 
 const CODE_PREFIXES = ""

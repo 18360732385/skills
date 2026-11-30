@@ -83,11 +83,35 @@ function normRel(p) {
   return String(p || "").replace(/\\/g, "/").replace(/^\.\//, "");
 }
 
+function normalizeExpectedEvidence(raw) {
+  if (!raw) return null;
+  if (Array.isArray(raw)) {
+    const out = {};
+    for (const row of raw) {
+      if (!row) continue;
+      const id =
+        row.unit_id != null ? String(row.unit_id) : row.id != null ? String(row.id) : "";
+      const p = row.evidence_path || row.path;
+      if (id && p) out[id] = p;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  if (typeof raw === "object") return raw;
+  return null;
+}
+
+/** Expected evidence may be one path or an accepted set (db CREATE+ALTER, duplicate ids). */
+function expectedPathList(raw) {
+  if (raw == null) return [];
+  return (Array.isArray(raw) ? raw : [raw]).map(normRel).filter(Boolean);
+}
+
 /**
- * @param {{ root: string, domain: string, unitIds: string[] }} input
+ * @param {{ root: string, domain: string, unitIds: string[], expectedEvidence?: object }} input
  */
 export function validateAudit(input) {
   const { root, domain, unitIds } = input;
+  const expectedMap = normalizeExpectedEvidence(input.expectedEvidence);
   const ids = [...new Set((unitIds || []).map((id) => String(id)))];
   const loaded = loadAudit(root, domain);
   const total = ids.length;
@@ -161,6 +185,19 @@ export function validateAudit(input) {
     const evidenceAbs = path.join(root, evidenceRel);
     if (!evidenceRel || !fs.existsSync(truthAbs) || !fs.existsSync(evidenceAbs)) {
       problems.push({ unit_id: id, kind: "path" });
+      continue;
+    }
+    const expectedRel =
+      expectedMap && Object.prototype.hasOwnProperty.call(expectedMap, id)
+        ? expectedPathList(expectedMap[id])
+        : [];
+    if (expectedRel.length && !expectedRel.includes(evidenceRel)) {
+      problems.push({
+        unit_id: id,
+        kind: "evidence",
+        expected: expectedRel.join(" | "),
+        actual: evidenceRel,
+      });
       continue;
     }
     let truthHashes;

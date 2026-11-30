@@ -11,7 +11,10 @@ import { findHarnessMetaFile } from "./harness-meta.mjs";
 import { parseMetaDomains, defaultContractDomains } from "./domains.mjs";
 import { readInventoryMeta, writeLastMode } from "./inventory-meta.mjs";
 import { inventoryScanDomains } from "./frontend-coverage.mjs";
+import { loadDomainInventory } from "./inventory-paths.mjs";
+import { inventoryIdsByEvidencePath } from "./coverage-identity.mjs";
 import { parseFillScoreJson } from "./json-read.mjs";
+import { mergeTypeExportNote } from "./merge-type-export-note.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_SCRIPTS = path.resolve(__dirname, "..");
@@ -28,6 +31,25 @@ function runNode(scriptRel, argv, cwd) {
     stdout: r.stdout || "",
     stderr: r.stderr || "",
   };
+}
+
+/**
+ * 0.8.15: inventory exit 2 means "written with warnings" (entity-only table,
+ * prototype id collision, missing sql-root...). Keep them machine-readable on the
+ * step and surface a short hint instead of a bare `status: 2`.
+ * @param {unknown[]} warnings
+ * @returns {string[]}
+ */
+export function summarizeInventoryWarnings(warnings) {
+  return (Array.isArray(warnings) ? warnings : [])
+    .map((w) => {
+      if (typeof w === "string") return w;
+      if (!w || typeof w !== "object") return String(w || "");
+      const code = w.code ? `${w.code}: ` : "";
+      const msg = w.message || w.warning || w.skip || "";
+      return `${code}${msg}`.trim() || JSON.stringify(w);
+    })
+    .filter(Boolean);
 }
 
 function loadDomains(root) {
@@ -123,6 +145,7 @@ export function runRefresh(root, opts = {}) {
   const domains = loadDomains(absRoot);
 
   const inventoryDomains = inventoryScanDomains(domains);
+  const inventoryNotes = [];
 
   for (const d of inventoryDomains) {
     if (dryRun) {
@@ -135,12 +158,26 @@ export function runRefresh(root, opts = {}) {
       inventoryArgv(d, absRoot, { noWrite: !write }),
       absRoot
     );
+    const invReport = parseFillScoreJson(r.stdout);
+    const warnings = summarizeInventoryWarnings(invReport?.warnings);
     steps.push({
       step: "inventory",
       domain: d,
       status: r.status,
+      warnings,
+      stats: invReport?.stats ?? null,
       stderr_tail: (r.stderr || "").slice(-400),
     });
+    if (r.status === 2) {
+      const shown = warnings.slice(0, 3).join("；");
+      inventoryNotes.push(
+        `inventory ${d} exit 2（有告警${warnings.length ? `，${warnings.length} 条` : ""}）：${shown || "详见 steps[].warnings"}`
+      );
+    } else if (r.status !== 0) {
+      inventoryNotes.push(
+        `inventory ${d} 失败（exit ${r.status}）：${(r.stderr || r.stdout || "no output").trim().slice(-200)}`
+      );
+    }
     // api/func 失败不立即 abort（无代码时常见）；记录即可
   }
 
@@ -197,23 +234,55 @@ export function runRefresh(root, opts = {}) {
     steps.push({ step: "fill-score", skipped: "dry-run" });
   }
 
-  const ready = !!(scoreReport && scoreReport.ai_coding_ready && scoreReport.ai_coding_ready.ok);
+  let scoreSource = scoreReport ? "scored" : null;
+  if (dryRun && !scoreReport && fs.existsSync(scoreOutAbs)) {
+    try {
+      scoreReport = JSON.parse(fs.readFileSync(scoreOutAbs, "utf8"));
+      scoreSource = "disk";
+    } catch {
+      /* keep null */
+    }
+  }
+  const ready = scoreReport
+    ? !!(scoreReport.ai_coding_ready && scoreReport.ai_coding_ready.ok)
+    : null;
   const blockers = scoreReport?.ai_coding_ready?.blockers || [];
   const fillPlanPath = path.join(absRoot, "docs", "harness-eng", "fill-plan.yaml");
-  const hints = [];
-  const orphanDomains = Object.entries(scoreReport?.coverage_audit?.by_domain || {})
-    .filter(([, row]) => row && row.orphan_count > 0)
-    .map(([d, row]) => `${d}:${row.orphan_count}`);
+  const hints = [...inventoryNotes];
+  const orphanRows = Object.entries(scoreReport?.coverage_audit?.by_domain || {}).filter(
+    ([, row]) => row && row.orphan_count > 0
+  );
+  const orphanDomains = orphanRows.map(([d, row]) => `${d}:${row.orphan_count}`);
   if (orphanDomains.length) {
+    const sharedDomains = orphanRows
+      .map(([d]) => d)
+      .filter((d) => {
+        const inv = loadDomainInventory(absRoot, d);
+        if (!inv) return false;
+        return [...inventoryIdsByEvidencePath(d, inv).values()].some((ids) => ids.length > 1);
+      });
+    const sharedNote = sharedDomains.length
+      ? `；其中 ${sharedDomains.join("、")} 存在共享 evidence_path，reconcile 只迁移路径唯一的行，其余会列为歧义且不合并`
+      : "";
     hints.push(
-      `coverage-audit 有旧 unit_id 不在当前清单（文件可能改名）：${orphanDomains.join("、")}；` +
-        "请人工对账后重写对应行（refresh 不会自动搬移 audit 条目）"
+      `coverage-audit 有旧 unit_id 不在当前清单（文件可能改名）：${orphanDomains.join("、")}${sharedNote}；` +
+        "请用 scripts/reconcile-audit.mjs 按 evidence_path 对账（默认 dry-run，确认后再加 --write；refresh 不会自动搬移）"
     );
   }
-  if (!ready && fs.existsSync(fillPlanPath)) {
+  if (dryRun) {
+    hints.push("未计分 / dry-run 未跑门禁（跳过 inventory、acceptance、fill-score）");
+    if (scoreSource === "disk") {
+      hints.push("ai_coding_ready 回读自磁盘 score-latest.json，不代表本轮门禁结果");
+    }
+  }
+  if (!dryRun && ready === false && fs.existsSync(fillPlanPath)) {
     hints.push(
       "覆盖/语义未就绪：检查 docs/harness-eng/fill-plan.yaml；必要时 fill-plan --init 或补开放批次后 fill-merge"
     );
+  }
+  const typeExport = mergeTypeExportNote(absRoot, { write: false });
+  if (typeExport.action === "would_merge") {
+    hints.push(typeExport.note || "索引缺失 type_export 说明");
   }
   // 0.8.2 patch (D14): changelog placeholder residue is non-blocking, but visible.
   const placeholderWarns = scanChangelogPlaceholders(absRoot, domains);
@@ -224,9 +293,10 @@ export function runRefresh(root, opts = {}) {
     );
   }
   if (!dryRun && write && scoreReport && fs.existsSync(scoreOutAbs)) {
+    // Explicit mode: the first refresh after upgrade must not inherit last_mode=upgrade.
     const hr = runNode(
       "fill-report-html.mjs",
-      ["--root", absRoot, "--score", scoreOutAbs],
+      ["--root", absRoot, "--score", scoreOutAbs, "--mode", "refresh"],
       absRoot
     );
     steps.push({
@@ -249,11 +319,14 @@ export function runRefresh(root, opts = {}) {
   return {
     exitCode,
     report: {
-      ok: ready,
+      ok: dryRun ? true : !!ready,
       mode: "refresh",
       root: absRoot,
       domains: inventoryDomains,
+      dry_run: dryRun,
+      scored: !dryRun,
       ai_coding_ready: ready,
+      ai_coding_ready_source: dryRun ? scoreSource || "none" : "scored",
       blockers,
       coverage_source: scoreReport?.coverage_source ?? null,
       score_path: write ? scoreOutRel : null,

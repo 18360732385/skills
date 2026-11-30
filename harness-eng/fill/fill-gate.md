@@ -1,5 +1,7 @@
 # fill-gate（开干闸）
 
+> **无独立 CLI**：入口是 `scripts/fill-score.mjs --focus gate`（要双轴就 `--focus full`）；本模式没有 `scripts/fill-gate.mjs`。门禁数值由 `fill-score` / `refresh` 计算，本文只规定读法与口径。
+
 ## Done
 
 1. 已跑 `scripts/fill-score.mjs --root <TARGET> --focus gate`（JSON 完整；摘要偏开干）

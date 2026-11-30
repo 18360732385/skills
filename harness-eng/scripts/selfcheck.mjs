@@ -55,7 +55,7 @@ import {
   migrateSuperpowersArchiveIfNeeded,
   looksLikeSuperpowersThemeTable,
 } from "./lib/harness-meta.mjs";
-import { scanSignals } from "./lib/detect-signals.mjs";
+import { scanSignals, inferFrontendDir } from "./lib/detect-signals.mjs";
 import {
   buildContractChecksJs,
   globListToCodePreds,
@@ -131,7 +131,7 @@ import {
 import { updateDomainIndex, extractInventoryEvidence } from "./lib/merge-domain.mjs";
 import { applyCommandsPrefill, collectCommandPrefill } from "./lib/prefill-commands.mjs";
 import { resolveInventoryOutPath, mergeApiInventories } from "./lib/inventory-paths.mjs";
-import { inventoryArgv, scanChangelogPlaceholders } from "./lib/refresh.mjs";
+import { inventoryArgv, scanChangelogPlaceholders, runRefresh, summarizeInventoryWarnings } from "./lib/refresh.mjs";
 import {
   writeInventoryMeta,
   readInventoryMeta,
@@ -155,7 +155,7 @@ import {
 } from "./lib/score-policy-migrate.mjs";
 import { buildBackfillPlan } from "./lib/backfill-plan.mjs";
 import { parse as parseYaml } from "./lib/yaml.mjs";
-import { isGeneratedHostPath, resolveLandAgentConfig } from "./harness.mjs";
+import { isGeneratedHostPath, resolveLandAgentConfig, applyMetaDefaults } from "./harness.mjs";
 import {
   mergeYamlMaps,
   defaultGlobFrontend,
@@ -164,8 +164,21 @@ import {
 } from "./render.mjs";
 import { hasApiEvidence } from "./acceptance-check.mjs";
 import { collectFuncDocClassNames } from "./fill-score.mjs";
-import { collectIdentityBlockers, citedUnitIds } from "./lib/coverage-identity.mjs";
+import { collectIdentityBlockers, citedUnitIds, inventoryExpectedEvidence } from "./lib/coverage-identity.mjs";
 import { validateAudit, sha256File } from "./lib/coverage-audit.mjs";
+import { reconcileAudit } from "./lib/reconcile-audit.mjs";
+import { domainsToRun } from "./reconcile-audit.mjs";
+import { resolveResidualDomains, activeDiskDomains } from "./lib/residual-domains.mjs";
+import { compareSkillSeeds, formatSkillSeedDrift, skillSeedDiffHint } from "./lib/skill-seeds.mjs";
+import { scanNeverDoPn } from "./lib/content-shell-scan.mjs";
+import {
+  loadSessionLiveChecks,
+  getHostSpec,
+  evaluateObservations,
+  validateChecksDoc,
+  canonicalHost,
+} from "./lib/live-probes.mjs";
+import { mergeTypeExportNote } from "./lib/merge-type-export-note.mjs";
 import {
   ensureDbMdMaintenance,
   detectDbMigrationMode,
@@ -183,7 +196,7 @@ import {
 } from "./lib/doc-paths.mjs";
 import { runChecks05 } from "./lib/selfcheck/checks-0.5.mjs";
 import { runChecks06 } from "./lib/selfcheck/checks-0.6.mjs";
-import { readSkillVersion, readSkillRev, escapeSemverRe, installSkewWarning, installSkewWarnings } from "./lib/skill-version.mjs";
+import { readSkillVersion, readSkillRev, escapeSemverRe, installSkewWarning, installSkewWarnings, defaultInstallRoots } from "./lib/skill-version.mjs";
 import { decodeJsonBuffer, parseJsonText, readTextFile } from "./lib/json-read.mjs";
 import { decideWriteAuth, readPreauth } from "./lib/write-confirm.mjs";
 import { archiveOne, restoreOne } from "./archive-docs.mjs";
@@ -6032,6 +6045,17 @@ module.exports = { hello };
     }) === "replace",
     "0.7.54 auto always replaces adapter"
   );
+  assert(normalizeUpgradeFixHooks("candidate") === "candidate", "0.8.16 candidate policy");
+  assert(
+    decideFixHookAction({
+      mode: "candidate",
+      targetRel: ".cursor/hooks/git-commit-soft-gate.js",
+      diskText: customSoft,
+      renderedText: renderedSoft,
+      exists: true,
+    }) === "candidate",
+    "0.8.16 candidate decision leaves custom file"
+  );
   assert(typeof stripHookConstSkeleton(baseSoft) === "string", "0.7.54 stripHookConstSkeleton");
 
   // e2e: auto skip custom soft-gate on disk
@@ -6107,6 +6131,54 @@ module.exports = { hello };
       (sideJ.hooks_skipped_custom || []).some((p) => /git-commit-soft-gate/.test(p)),
       "0.7.54 sidecar lists soft-gate"
     );
+
+    // 0.8.16: candidate mode writes a review copy and leaves the original
+    fs.writeFileSync(
+      paramsPath,
+      JSON.stringify({
+        mode: "upgrade",
+        upgrade_fix_hooks: "candidate",
+        ladder: "L4",
+        domains: ["api"],
+        ai_tools: ["cursor"],
+        hooks_family: ["commit-gate-extended"],
+        on_exists: "skip",
+        expandFromManifest: true,
+        placeholders: {
+          REPO_NAME: "up54",
+          REPO_DESC: "up54",
+          DATE: "2026-10-29",
+          LADDER_TARGET: "L4",
+          AGENTS_VARIANT: "solo",
+          GLOB_PROFILE: "wide",
+          LAST_MODE: "upgrade",
+          CODE_PREFIXES: "src/",
+        },
+      }),
+      "utf8"
+    );
+    const rCand = runNode([
+      path.join(skillRoot, "scripts/render.mjs"),
+      "--confirm",
+      "确认写入",
+      "--root",
+      tmpAuto,
+      "--params",
+      paramsPath,
+    ]);
+    const afterCand = fs.readFileSync(path.join(hooksDir, "git-commit-soft-gate.js"), "utf8");
+    const candRel = path.join(
+      tmpAuto,
+      "docs/harness-eng/hooks-candidates/.cursor__hooks__git-commit-soft-gate.js"
+    );
+    assert(rCand.status === 0, "0.8.16 candidate upgrade render exits 0");
+    assert(afterCand.includes(customMarker), "0.8.16 candidate leaves original hook untouched");
+    assert(fs.existsSync(candRel), "0.8.16 candidate writes review copy");
+    assert(
+      /MIGRATION_SEG_RE|candidate/.test(fs.readFileSync(candRel, "utf8")),
+      "0.8.16 candidate carries rendered template text"
+    );
+    assert(/candidate/.test((rCand.stderr || "") + (rCand.stdout || "")), "0.8.16 candidate stderr tip");
 
     // force replace
     fs.writeFileSync(
@@ -6326,7 +6398,7 @@ module.exports = { hello };
     "0.7.57 dry-run 调用 decideFixHookAction"
   );
   assert(
-    /mature 占位补丁未写入/.test(renderSrc57),
+    /不做自动三方合并/.test(renderSrc57) && /upgrade_fix_hooks=candidate/.test(renderSrc57),
     "0.7.57 render skip 人话"
   );
   const upDiff57 = fs.readFileSync(path.join(skillRoot, "scripts/lib/upgrade-diff.mjs"), "utf8");
@@ -9343,6 +9415,742 @@ console.log("theme-gate-smoke-ok");
   assert(/0\.8\.12 → 0\.8\.13/.test(upgradeCorpus()), "0.8.13 upgrade.md");
   assert(logExists("0.8.13"), "0.8.13 _log note exists");
 }
+
+// --- 0.8.14: path binding · reconcile · install skew mode · dry-run ready · type_export snippet ---
+{
+  const harnessSrc814 = fs.readFileSync(path.join(skillRoot, "scripts/harness.mjs"), "utf8");
+  const plan814 = fs.readFileSync(path.join(skillRoot, "modes/write-plan.md"), "utf8");
+  assert(!/清除该文件/.test(harnessSrc814), "0.8.14 Usage drops 清除该文件");
+  assert(
+    /把该文件写成 preauth:\s*false/.test(harnessSrc814) && /不删除已跟踪文件/.test(harnessSrc814),
+    "0.8.14 Usage keeps preauth file as false"
+  );
+  assert(/preauth:\s*false/.test(plan814) && !/清除该文件/.test(plan814), "0.8.14 write-plan matches Usage");
+
+  const shiftRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-shift-"));
+  try {
+    const files = [
+      { id: "screen-clinical-calm-2", path: "apps/web/a.html", body: "AAA\n" },
+      { id: "screen-clinical-calm-3", path: "apps/web/b.html", body: "BBB\n" },
+      { id: "screen-clinical-calm-4", path: "apps/web/c.html", body: "CCC\n" },
+    ];
+    for (const f of files) {
+      fs.mkdirSync(path.join(shiftRoot, path.dirname(f.path)), { recursive: true });
+      fs.writeFileSync(path.join(shiftRoot, f.path), f.body, "utf8");
+      const truth = `docs/prototype/modules/${path.basename(f.path, ".html")}.md`;
+      fs.mkdirSync(path.join(shiftRoot, path.dirname(truth)), { recursive: true });
+      fs.writeFileSync(path.join(shiftRoot, truth), `# ${f.id}\n`, "utf8");
+      f.truth = truth;
+    }
+    fs.mkdirSync(path.join(shiftRoot, "docs/harness-eng/coverage-audit"), { recursive: true });
+    const shifted = [
+      {
+        unit_id: "screen-clinical-calm-2",
+        truth_path: files[1].truth,
+        evidence_path: files[1].path,
+        verdict: "pass",
+        reason: "路径错位但仍哈希匹配",
+        truth_sha256: sha256File(path.join(shiftRoot, files[1].truth)),
+        evidence_sha256: sha256File(path.join(shiftRoot, files[1].path)),
+      },
+      {
+        unit_id: "screen-clinical-calm-3",
+        truth_path: files[2].truth,
+        evidence_path: files[2].path,
+        verdict: "pass",
+        reason: "路径错位但仍哈希匹配",
+        truth_sha256: sha256File(path.join(shiftRoot, files[2].truth)),
+        evidence_sha256: sha256File(path.join(shiftRoot, files[2].path)),
+      },
+    ];
+    const auditFile = path.join(shiftRoot, "docs/harness-eng/coverage-audit/prototype.json");
+    fs.writeFileSync(auditFile, JSON.stringify({ units: shifted }, null, 2), "utf8");
+    const inv = { assets: files.map((f) => ({ id: f.id, path: f.path })) };
+    const expectedEvidence = inventoryExpectedEvidence("prototype", inv);
+    const unitIds = files.map((f) => f.id);
+    const v = validateAudit({ root: shiftRoot, domain: "prototype", unitIds, expectedEvidence });
+    const mismatch = (v.problems || []).filter((p) => p.kind === "evidence");
+    assert(
+      v.pass === 0 && !v.ok && mismatch.length >= 2,
+      "0.8.14 shifted evidence_path does not pass"
+    );
+    const dry = reconcileAudit({ root: shiftRoot, domain: "prototype", inventory: inv, write: false });
+    assert(
+      dry.ok && dry.written === false && dry.changes.length === 2 &&
+        /screen-clinical-calm-2/.test(fs.readFileSync(auditFile, "utf8")),
+      "0.8.14 reconcile dry-run lists migrations and does not write"
+    );
+    const written = reconcileAudit({ root: shiftRoot, domain: "prototype", inventory: inv, write: true });
+    assert(written.ok && written.written && written.changes.length === 2, "0.8.14 reconcile write migrates ids");
+    const after = JSON.parse(fs.readFileSync(auditFile, "utf8"));
+    const byId = Object.fromEntries((after.units || []).map((u) => [u.unit_id, u]));
+    assert(
+      byId["screen-clinical-calm-3"]?.evidence_path === "apps/web/b.html" &&
+        byId["screen-clinical-calm-3"]?.evidence_sha256 === shifted[0].evidence_sha256 &&
+        byId["screen-clinical-calm-3"]?.verdict === "pass",
+      "0.8.14 reconcile keeps hashes and verdicts"
+    );
+    const aligned = validateAudit({
+      root: shiftRoot,
+      domain: "prototype",
+      unitIds: ["screen-clinical-calm-3", "screen-clinical-calm-4"],
+      expectedEvidence,
+    });
+    assert(aligned.ok && aligned.pass === 2, "0.8.14 path-aligned reconciled rows pass");
+  } finally {
+    fs.rmSync(shiftRoot, { recursive: true, force: true });
+  }
+
+  const sharedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-shared-"));
+  try {
+    fs.mkdirSync(path.join(sharedRoot, "docs/harness-eng/coverage-audit"), { recursive: true });
+    const sharedAudit = path.join(sharedRoot, "docs/harness-eng/coverage-audit/pages.json");
+    const sharedUnits = [
+      { unit_id: "page-home", evidence_path: "apps/web/App.tsx", verdict: "pass", reason: "ok" },
+      { unit_id: "page-login", evidence_path: "apps/web/App.tsx", verdict: "pass", reason: "ok" },
+      { unit_id: "page-old", evidence_path: "apps/web/App.tsx", verdict: "pass", reason: "ok" },
+      { unit_id: "screen-old", evidence_path: "apps/web/Detail.tsx", verdict: "pass", reason: "ok" },
+    ];
+    fs.writeFileSync(sharedAudit, JSON.stringify({ units: sharedUnits }, null, 2), "utf8");
+    const sharedInv = {
+      assets: [
+        { id: "page-home", path: "apps/web/App.tsx" },
+        { id: "page-login", path: "apps/web/App.tsx" },
+        { id: "screen-detail", path: "apps/web/Detail.tsx" },
+      ],
+    };
+    const sharedDry = reconcileAudit({
+      root: sharedRoot,
+      domain: "pages",
+      inventory: sharedInv,
+      write: false,
+    });
+    assert(
+      sharedDry.changes.length === 1 &&
+        sharedDry.changes[0].from_id === "screen-old" &&
+        sharedDry.changes[0].to_id === "screen-detail" &&
+        sharedDry.ambiguous_audit.length === 1 &&
+        sharedDry.ambiguous_audit[0].unit_id === "page-old" &&
+        sharedDry.ambiguous_audit[0].candidates.includes("page-login") &&
+        sharedDry.ambiguous_audit[0].reason === "shared-evidence-path",
+      "0.8.14 rev 1 reconcile keeps shared-path ids and reports ambiguity"
+    );
+    const sharedWrite = reconcileAudit({
+      root: sharedRoot,
+      domain: "pages",
+      inventory: sharedInv,
+      write: true,
+    });
+    const sharedAfter = JSON.parse(fs.readFileSync(sharedAudit, "utf8")).units.map(
+      (u) => u.unit_id
+    );
+    assert(
+      sharedWrite.written === true &&
+        sharedAfter.includes("page-home") &&
+        sharedAfter.includes("page-login") &&
+        sharedAfter.includes("page-old") &&
+        sharedAfter.includes("screen-detail") &&
+        !sharedAfter.includes("screen-old"),
+      "0.8.14 rev 1 reconcile write migrates only unambiguous ids"
+    );
+  } finally {
+    fs.rmSync(sharedRoot, { recursive: true, force: true });
+  }
+
+  const modeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-mode-"));
+  try {
+    fs.mkdirSync(path.join(modeRoot, "docs/harness-eng"), { recursive: true });
+    fs.writeFileSync(
+      path.join(modeRoot, "docs/harness-eng/harness-meta.yaml"),
+      'last_mode: "upgrade"\n',
+      "utf8"
+    );
+    const modeScore = path.join(modeRoot, "score.json");
+    fs.writeFileSync(
+      modeScore,
+      JSON.stringify({ overall: 0, coverage: { percent: 0 } }),
+      "utf8"
+    );
+    const modeRun = runNode(
+      [
+        path.join(skillRoot, "scripts/fill-report-html.mjs"),
+        "--root",
+        modeRoot,
+        "--score",
+        modeScore,
+        "--mode",
+        "refresh",
+        "--no-score-copy",
+      ],
+      { cwd: modeRoot }
+    );
+    const modeLines = fs
+      .readFileSync(path.join(modeRoot, "docs/harness-eng/score-history.jsonl"), "utf8")
+      .trim()
+      .split(/\r?\n/);
+    const modeLast = JSON.parse(modeLines[modeLines.length - 1]);
+    assert(
+      modeRun.status === 0 && modeLast.mode === "refresh",
+      "0.8.14 rev 1 explicit --mode refresh beats meta.last_mode"
+    );
+  } finally {
+    fs.rmSync(modeRoot, { recursive: true, force: true });
+  }
+
+  const run814 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-run-"));
+  const inst814 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-inst-"));
+  const tgt814 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-tgt-"));
+  try {
+    fs.mkdirSync(path.join(run814, "_meta"), { recursive: true });
+    fs.mkdirSync(path.join(inst814, "_meta"), { recursive: true });
+    fs.writeFileSync(path.join(run814, "_meta/manifest.yaml"), 'version: "0.8.14"\nrev: 0\n', "utf8");
+    fs.writeFileSync(path.join(inst814, "_meta/manifest.yaml"), 'version: "0.8.5"\nrev: 0\n', "utf8");
+    const refreshMsg = installSkewWarning(run814, inst814, { mode: "refresh" });
+    assert(
+      refreshMsg && /refresh 以正在执行的这份为准/.test(refreshMsg) && !/upgrade 以正在执行的这份为准/.test(refreshMsg),
+      "0.8.14 refresh skew wording follows mode"
+    );
+    const upgradeMsg = installSkewWarning(run814, inst814, { mode: "upgrade" });
+    assert(upgradeMsg && /upgrade 以正在执行的这份为准/.test(upgradeMsg), "0.8.14 upgrade skew wording stays upgrade");
+    assert(
+      defaultInstallRoots().some((r) => /skills-manager-data[\\/]+skills[\\/]+harness-eng$/i.test(r)),
+      "0.8.14 defaultInstallRoots includes skills-manager-data"
+    );
+    fs.mkdirSync(path.join(tgt814, "docs/harness-eng"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tgt814, "docs/harness-eng/harness-meta.yaml"),
+      `skill_version: "${EXPECTED}"\ndomains: [api]\n`,
+      "utf8"
+    );
+    const skewEnv = { ...process.env, HARNESS_INSTALL_ROOTS: inst814 };
+    const dryRefresh814 = runNode(
+      [path.join(skillRoot, "scripts/harness.mjs"), "--mode", "refresh", "--root", tgt814, "--dry-run"],
+      { env: skewEnv }
+    );
+    assert(dryRefresh814.status === 0, "0.8.14 refresh --dry-run exits 0 with install fixture");
+    assert(
+      /安装副本版本与正在执行的技能不一致/.test(dryRefresh814.stderr || "") &&
+        /refresh 以正在执行的这份为准/.test(dryRefresh814.stderr || "") &&
+        !/upgrade 以正在执行的这份为准/.test(dryRefresh814.stderr || ""),
+      "0.8.14 refresh --dry-run prints mode-aware install skew"
+    );
+    const params814 = path.join(tgt814, "params.json");
+    fs.writeFileSync(params814, JSON.stringify({ ladder: "L0", on_exists: "skip" }), "utf8");
+    const dryUp814 = runNode(
+      [path.join(skillRoot, "scripts/harness.mjs"), "--mode", "upgrade", "--root", tgt814, "--params", params814, "--dry-run"],
+      { env: skewEnv }
+    );
+    assert(
+      /安装副本版本与正在执行的技能不一致/.test(dryUp814.stderr || "") &&
+        /upgrade 以正在执行的这份为准/.test(dryUp814.stderr || ""),
+      "0.8.14 upgrade --dry-run prints mode-aware install skew"
+    );
+  } finally {
+    fs.rmSync(run814, { recursive: true, force: true });
+    fs.rmSync(inst814, { recursive: true, force: true });
+    fs.rmSync(tgt814, { recursive: true, force: true });
+  }
+
+  const dryRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-dry-"));
+  try {
+    fs.mkdirSync(path.join(dryRoot, "docs/harness-eng"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dryRoot, "docs/harness-eng/harness-meta.yaml"),
+      `skill_version: "${EXPECTED}"\ndomains: [api]\n`,
+      "utf8"
+    );
+    fs.writeFileSync(path.join(dryRoot, "docs/harness-eng/fill-plan.yaml"), "batches: []\n", "utf8");
+    fs.writeFileSync(
+      path.join(dryRoot, "docs/harness-eng/score-latest.json"),
+      JSON.stringify({ ai_coding_ready: { ok: true, blockers: [] }, coverage_audit: { by_domain: {} } }),
+      "utf8"
+    );
+    const { exitCode, report } = runRefresh(dryRoot, { write: false, dryRun: true });
+    const hints = report.hints || [];
+    assert(exitCode === 0, "0.8.14 refresh dry-run on green disk exits 0");
+    assert(
+      report.dry_run === true && report.scored === false && hints.some((h) => /未计分/.test(h) && /dry-run 未跑门禁/.test(h)),
+      "0.8.14 refresh dry-run marks unscored"
+    );
+    assert(
+      report.ai_coding_ready === true &&
+        report.ai_coding_ready_source === "disk" &&
+        !hints.some((h) => /覆盖\/语义未就绪/.test(h)),
+      "0.8.14 refresh dry-run does not fake not-ready over disk green"
+    );
+  } finally {
+    fs.rmSync(dryRoot, { recursive: true, force: true });
+  }
+
+  const snippet814 = path.join(skillRoot, "templates/docs/client-api/type-export-note.snippet");
+  assert(
+    fs.existsSync(snippet814) && /type_export/.test(fs.readFileSync(snippet814, "utf8")),
+    "0.8.14 type_export snippet exists"
+  );
+  const teRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-te-"));
+  try {
+    const idx = path.join(teRoot, "docs/client-api/client-api.md");
+    fs.mkdirSync(path.dirname(idx), { recursive: true });
+    const original = "# Client API 索引\n\n> 本文件是索引，不是 SSOT。\n\n## 读文档说明\n\n- **索引**：本文件\n";
+    fs.writeFileSync(idx, original, "utf8");
+    const teDry = mergeTypeExportNote(teRoot, { write: false, skillRoot });
+    assert(teDry.action === "would_merge" && fs.readFileSync(idx, "utf8") === original, "0.8.14 type_export dry-run does not write");
+    const teWrote = mergeTypeExportNote(teRoot, { write: true, skillRoot });
+    const afterTe = fs.readFileSync(idx, "utf8");
+    assert(
+      teWrote.action === "merged" && afterTe.startsWith(original.trim()) && /type_export/.test(afterTe),
+      "0.8.14 type_export write appends without replacing body"
+    );
+    const teAgain = mergeTypeExportNote(teRoot, { write: true, skillRoot });
+    assert(teAgain.action === "present" && afterTe === fs.readFileSync(idx, "utf8"), "0.8.14 type_export does not duplicate");
+  } finally {
+    fs.rmSync(teRoot, { recursive: true, force: true });
+  }
+
+  const rule17Src = fs.readFileSync(path.join(skillRoot, "scripts/lib/sync-freshness.mjs"), "utf8");
+  assert(
+    /git mv/.test(rule17Src) && /不自动删/.test(rule17Src) && !/fs\.(renameSync|rmSync|unlinkSync)\(.*17-frontend/.test(rule17Src),
+    "0.8.14 rule 17 still warn + git mv only"
+  );
+  const r17 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-r17-"));
+  try {
+    const dir = path.join(r17, ".cursor", "rules");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "17-frontend-web.mdc"), "# 17\n", "utf8");
+    fs.writeFileSync(path.join(dir, "101-frontend-web.mdc"), "# 101\n", "utf8");
+    let msg = "";
+    const warned = warnRetiredRule17Coexistence(r17, { error: (m) => { msg += String(m); } });
+    assert(
+      warned.warned === true && /git mv/.test(msg) &&
+        fs.existsSync(path.join(dir, "17-frontend-web.mdc")) &&
+        fs.existsSync(path.join(dir, "101-frontend-web.mdc")),
+      "0.8.14 rule 17 coexistence remains warn-only"
+    );
+  } finally {
+    fs.rmSync(r17, { recursive: true, force: true });
+  }
+
+  const refreshSrc814b = fs.readFileSync(path.join(skillRoot, "scripts/lib/refresh.mjs"), "utf8");
+  assert(
+    /"--root",\s*absRoot,\s*"--score",\s*scoreOutAbs,\s*"--mode",\s*"refresh"/.test(refreshSrc814b),
+    "0.8.14 rev 1 refresh passes --mode refresh to report"
+  );
+  assert(
+    /inventoryIdsByEvidencePath/.test(refreshSrc814b) && /共享 evidence_path/.test(refreshSrc814b),
+    "0.8.14 rev 1 refresh warns shared evidence_path before reconcile"
+  );
+  const reconcileCli814 = fs.readFileSync(path.join(skillRoot, "scripts/reconcile-audit.mjs"), "utf8");
+  assert(
+    /共享 evidence_path/.test(reconcileCli814) && !/--domain all --write/.test(reconcileCli814),
+    "0.8.14 rev 1 reconcile CLI defaults to dry-run review"
+  );
+  assert(fs.existsSync(path.join(skillRoot, "scripts/reconcile-audit.mjs")), "0.8.14 reconcile-audit CLI exists");
+  assert(/\| 0\.8\.14 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.14 CHANGELOG");
+  assert(/0\.8\.14 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.14 VERIFY.md");
+  assert(/0\.8\.13 → 0\.8\.14/.test(upgradeCorpus()), "0.8.14 upgrade.md");
+  assert(logExists("0.8.14"), "0.8.14 _log note exists");
+}
+
+// --- 0.8.15: meta backfill · backend audit binding · rule17 targets · frontend dir · residual · t3 · refresh warnings · line numbers ---
+{
+  const meta815 = {
+    ladder: "L5",
+    domains: ["api", "func"],
+    agents_variant: "modules",
+    glob_profile: "focused",
+    ai_tools: ["cursor", "claude"],
+    agent_config: true,
+    rulehook: false,
+  };
+  const up815 = applyMetaDefaults({ domains: [] }, meta815, "upgrade");
+  assert(
+    up815.params.ladder === "L5" &&
+      up815.params.agents_variant === "modules" &&
+      up815.params.glob_profile === "focused" &&
+      Array.isArray(up815.params.ai_tools) &&
+      up815.params.domains.join(",") === "api,func" &&
+      up815.filled.includes("ladder") &&
+      up815.filled.includes("ai_tools"),
+    "0.8.15 upgrade backfills omitted meta keys"
+  );
+  const land815 = applyMetaDefaults({}, meta815, "land");
+  assert(
+    land815.filled.length === 0 && land815.params.agents_variant === undefined,
+    "0.8.15 land does not inherit meta"
+  );
+  const explicit815 = applyMetaDefaults({ agents_variant: "solo" }, meta815, "upgrade");
+  assert(explicit815.params.agents_variant === "solo", "0.8.15 explicit params win over meta");
+
+  const eApi815 = inventoryExpectedEvidence("api", {
+    endpoints: [
+      { http: "GET", path: "/a", evidence: "src/A.java#a" },
+      { http: "POST", path: "/b", evidence: "src/A.java#b" },
+    ],
+  });
+  assert(
+    Array.isArray(eApi815["GET /a"]) && eApi815["GET /a"][0] === "src/A.java",
+    "0.8.15 api evidence maps to #-less file"
+  );
+  const eDb815 = inventoryExpectedEvidence("db", {
+    tables: [
+      { name: "t1", evidence: "db/a.sql#CREATE:t1;db/b.sql#ALTER:t1" },
+      { name: "t2", evidence: "entity#@TableName:t2" },
+    ],
+  });
+  assert(
+    eDb815.t1.length === 2 && eDb815.t2 === undefined,
+    "0.8.15 db keeps multi-source paths and skips entity-only"
+  );
+  const eFunc815 = inventoryExpectedEvidence("func", {
+    modules: [
+      { services: [{ class: "WorkflowService", evidence: "a/WorkflowService.java" }] },
+      { services: [{ class: "WorkflowService", evidence: "b/WorkflowService.java" }] },
+    ],
+  });
+  assert(eFunc815.WorkflowService.length === 2, "0.8.15 duplicate simple class keeps both paths");
+  const eJobs815 = inventoryExpectedEvidence("jobs", {
+    tasks: [{ task_code: "SYNC_X", evidence: "src/SyncTaskCode.java#SYNC_X" }],
+  });
+  assert(eJobs815.SYNC_X[0] === "src/SyncTaskCode.java", "0.8.15 jobs evidence maps to file");
+
+  const evRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-ev-"));
+  try {
+    const write = (rel, body) => {
+      fs.mkdirSync(path.join(evRoot, path.dirname(rel)), { recursive: true });
+      fs.writeFileSync(path.join(evRoot, rel), body, "utf8");
+    };
+    write("src/A.java", "class A {}\n");
+    write("db/a.sql", "CREATE TABLE t1 (id int);\n");
+    write("db/b.sql", "ALTER TABLE t1 ADD x int;\n");
+    write("docs/api/modules/a.md", "# GET /a\n");
+    write("docs/db/table/t1.md", "# t1\n");
+    write(
+      "docs/api/.fill-work/inventory.json",
+      JSON.stringify({ endpoints: [{ http: "GET", path: "/a", evidence: "src/A.java#a" }] })
+    );
+    write(
+      "docs/db/.fill-work/inventory.json",
+      JSON.stringify({ tables: [{ name: "t1", evidence: "db/a.sql#CREATE:t1;db/b.sql#ALTER:t1" }] })
+    );
+    const apiRow = {
+      unit_id: "GET /a",
+      truth_path: "docs/api/modules/a.md",
+      evidence_path: "src/A.java",
+      verdict: "pass",
+      reason: "ok",
+      truth_sha256: sha256File(path.join(evRoot, "docs/api/modules/a.md")),
+      evidence_sha256: sha256File(path.join(evRoot, "src/A.java")),
+    };
+    const dbRow = {
+      unit_id: "t1",
+      truth_path: "docs/db/table/t1.md",
+      evidence_path: "db/b.sql",
+      verdict: "pass",
+      reason: "ok",
+      truth_sha256: sha256File(path.join(evRoot, "docs/db/table/t1.md")),
+      evidence_sha256: sha256File(path.join(evRoot, "db/b.sql")),
+    };
+    write("docs/harness-eng/coverage-audit/api.json", JSON.stringify({ units: [apiRow] }));
+    write("docs/harness-eng/coverage-audit/db.json", JSON.stringify({ units: [dbRow] }));
+    const apiInv = JSON.parse(
+      fs.readFileSync(path.join(evRoot, "docs/api/.fill-work/inventory.json"), "utf8")
+    );
+    const dbInv = JSON.parse(
+      fs.readFileSync(path.join(evRoot, "docs/db/.fill-work/inventory.json"), "utf8")
+    );
+    const vApi = validateAudit({
+      root: evRoot,
+      domain: "api",
+      unitIds: ["GET /a"],
+      expectedEvidence: inventoryExpectedEvidence("api", apiInv),
+    });
+    const vDb = validateAudit({
+      root: evRoot,
+      domain: "db",
+      unitIds: ["t1"],
+      expectedEvidence: inventoryExpectedEvidence("db", dbInv),
+    });
+    assert(vApi.ok && vApi.pass === 1, "0.8.15 api audit binds inventory file");
+    assert(vDb.ok && vDb.pass === 1, "0.8.15 db audit accepts ALTER path");
+    const allDomains815 = domainsToRun(evRoot, "all");
+    assert(
+      allDomains815.includes("api") && allDomains815.includes("db"),
+      `0.8.15 reconcile --domain all includes backend (got ${allDomains815.join(",")})`
+    );
+    const recApi815 = reconcileAudit({ root: evRoot, domain: "api", write: false });
+    assert(
+      recApi815.ok && recApi815.unmatched_audit.length === 0 && recApi815.changes.length === 0,
+      "0.8.15 reconcile api no longer path-not-in-inventory"
+    );
+  } finally {
+    fs.rmSync(evRoot, { recursive: true, force: true });
+  }
+
+  const r17815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-r17-"));
+  try {
+    const put = (rel, body) => {
+      fs.mkdirSync(path.join(r17815, path.dirname(rel)), { recursive: true });
+      fs.writeFileSync(path.join(r17815, rel), body, "utf8");
+    };
+    put("docs/agent-config/rules/17-frontend-web.mdc", "#17\n");
+    put(".cursor/rules/17-frontend-web.mdc", "#17\n");
+    put(".trae/rules/17-frontend-web.md", "#17\n");
+    put(".cursor/rules/101-frontend-web.mdc", "#101\n");
+    let msg815 = "";
+    warnRetiredRule17Coexistence(r17815, { error: (m) => { msg815 += String(m); } });
+    const moves815 = (msg815.match(/git mv /g) || []).length;
+    assert(
+      moves815 === 1 && /agent-config\/rules\/17-frontend-web\.mdc/.test(msg815) && /sync\.mjs/.test(msg815),
+      `0.8.15 rule17 migrates SSOT once and leaves hosts to sync (moves=${moves815})`
+    );
+  } finally {
+    fs.rmSync(r17815, { recursive: true, force: true });
+  }
+
+  const r17Host815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-r17h-"));
+  try {
+    for (const [rel, body] of [
+      [".cursor/rules/17-frontend-web.mdc", "#17\n"],
+      [".trae/rules/17-frontend-web.md", "#17\n"],
+      [".cursor/rules/101-frontend-web.mdc", "#101\n"],
+    ]) {
+      fs.mkdirSync(path.join(r17Host815, path.dirname(rel)), { recursive: true });
+      fs.writeFileSync(path.join(r17Host815, rel), body, "utf8");
+    }
+    let hostMsg815 = "";
+    warnRetiredRule17Coexistence(r17Host815, { error: (m) => { hostMsg815 += String(m); } });
+    const dests = [...hostMsg815.matchAll(/git mv \S+ (\S+)/g)].map((m) => m[1]);
+    assert(
+      dests.length === 2 && new Set(dests).size === 2,
+      `0.8.15 host-only rule17 archive targets stay unique (got ${dests.join(",")})`
+    );
+  } finally {
+    fs.rmSync(r17Host815, { recursive: true, force: true });
+  }
+
+  const fe815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-fe-"));
+  try {
+    fs.mkdirSync(path.join(fe815, "sms-ai-web"), { recursive: true });
+    fs.mkdirSync(path.join(fe815, "sms-ai"), { recursive: true });
+    fs.writeFileSync(path.join(fe815, "sms-ai-web/package.json"), '{"name":"x"}\n', "utf8");
+    fs.writeFileSync(path.join(fe815, "sms-ai-web/AGENTS.md"), "# web\n", "utf8");
+    fs.writeFileSync(path.join(fe815, "sms-ai/pom.xml"), "<project/>\n", "utf8");
+    assert(
+      inferFrontendDir(fe815, ["sms-ai", "sms-ai-web"]) === "sms-ai-web",
+      "0.8.15 inferFrontendDir picks sms-ai-web"
+    );
+    const ph815 = ensureStandardPlaceholders(
+      { module_dirs: ["sms-ai", "sms-ai-web"] },
+      {},
+      fe815
+    );
+    assert(ph815.FRONTEND_DIR === "sms-ai-web", "0.8.15 FRONTEND_DIR follows inference");
+  } finally {
+    fs.rmSync(fe815, { recursive: true, force: true });
+  }
+
+  const res815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-res-"));
+  try {
+    fs.mkdirSync(path.join(res815, "docs/design"), { recursive: true });
+    fs.writeFileSync(path.join(res815, "docs/design/design.md"), "# design\n", "utf8");
+    const doms815 = resolveResidualDomains(res815, {
+      planDomains: ["api", "func", "db", "redis", "jobs"],
+    });
+    assert(doms815.includes("design"), "0.8.15 residual unions on-disk frontend domains");
+    assert(activeDiskDomains(res815).includes("design"), "0.8.15 activeDiskDomains sees docs index");
+    const explicitRes815 = resolveResidualDomains(res815, {
+      planDomains: ["api"],
+      cliDomains: ["api"],
+    });
+    assert(explicitRes815.join(",") === "api", "0.8.15 explicit residual domains win");
+  } finally {
+    fs.rmSync(res815, { recursive: true, force: true });
+  }
+
+  const checks815 = loadSessionLiveChecks();
+  assert(validateChecksDoc(checks815).ok, "0.8.15 session-live checks 1.2 valid with t3");
+  assert(
+    canonicalHost("acp") === "t3" && canonicalHost("t3code") === "t3" && getHostSpec("t3-code")?.id === "t3",
+    "0.8.15 t3 host aliases resolve"
+  );
+  const obs815 = evaluateObservations(skillRoot, {
+    host: "acp",
+    mcp: { tools_seen: ["t3_code"], readonly_call: { ok: true } },
+    rules: {
+      self_report: { ok: true, quoted: "Never do … → P1" },
+      scope: { matched_injected: true, unmatched_weak: true },
+    },
+    githooks: { skip_auto: false },
+  });
+  assert(
+    obs815.host === "t3" &&
+      obs815.checks.find((c) => c.id === "hooks_trigger")?.status === "skipped_no_live_surface" &&
+      obs815.claims.mcp_gate_path_a === true &&
+      obs815.claims.human_gates_ok === true,
+    "0.8.15 t3 host records MCP pass and skips hooks without failing gates"
+  );
+
+  const ws815 = summarizeInventoryWarnings([
+    "table sys_file: entity-only",
+    { code: "id_collision", message: "prototype id 碰撞" },
+    { module: "api", warning: "no controllers" },
+  ]);
+  assert(
+    ws815[0] === "table sys_file: entity-only" &&
+      ws815[1] === "id_collision: prototype id 碰撞" &&
+      ws815[2] === "no controllers",
+    "0.8.15 inventory warnings keep code + message"
+  );
+  const refreshSrc815 = fs.readFileSync(path.join(skillRoot, "scripts/lib/refresh.mjs"), "utf8");
+  assert(
+    /steps\.push\(\{[\s\S]{0,160}status: r\.status,[\s\S]{0,80}warnings,/.test(refreshSrc815),
+    "0.8.15 refresh steps carry inventory warnings"
+  );
+
+  const nd815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-nd-"));
+  try {
+    fs.writeFileSync(
+      path.join(nd815, "AGENTS.md"),
+      ["# Root", "## Never do", "- a", "- b → P1", "- c", "## Next", ""].join("\n"),
+      "utf8"
+    );
+    const nd = scanNeverDoPn(nd815);
+    const warn815 = (nd.findings || []).find((f) => f.code === "never_do_missing_pn");
+    assert(
+      warn815 && warn815.lines.join(",") === "3,5" && /第 3、5 行/.test(warn815.message),
+      "0.8.15 Never do warning carries absolute line numbers"
+    );
+  } finally {
+    fs.rmSync(nd815, { recursive: true, force: true });
+  }
+
+  const reconcileCli815 = fs.readFileSync(path.join(skillRoot, "scripts/reconcile-audit.mjs"), "utf8");
+  assert(
+    /INVENTORY_SCAN_DOMAINS/.test(reconcileCli815) && !/for \(const d of FRONTEND_COVERAGE_DOMAINS\)/.test(reconcileCli815),
+    "0.8.15 reconcile CLI --domain all scans inventory domains"
+  );
+  const harnessSrc815 = fs.readFileSync(path.join(skillRoot, "scripts/harness.mjs"), "utf8");
+  assert(
+    /r\.error\.code[\s\S]{0,120}启动失败/.test(harnessSrc815) && /label: "render\.mjs"/.test(harnessSrc815),
+    "0.8.15 harness prints spawn errors"
+  );
+  assert(/\| 0\.8\.15 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.15 CHANGELOG");
+  assert(/0\.8\.15 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.15 VERIFY.md");
+  assert(/0\.8\.14 → 0\.8\.15/.test(upgradeCorpus()), "0.8.15 upgrade.md");
+  assert(logExists("0.8.15"), "0.8.15 _log note exists");
+}
+
+// --- 0.8.16: hook candidate · skill seed drift · sync zero-plan / legacy skill notes ---
+{
+  const seedRoot816 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0816-seed-"));
+  try {
+    const tplSkill = path.join(
+      skillRoot,
+      "templates/agent-config/skills/frontend-web/SKILL.md"
+    );
+    const rel = "docs/agent-config/skills/frontend-web/SKILL.md";
+    fs.mkdirSync(path.dirname(path.join(seedRoot816, rel)), { recursive: true });
+    fs.copyFileSync(tplSkill, path.join(seedRoot816, rel));
+    fs.mkdirSync(path.join(seedRoot816, "docs/agent-config/skills/desc-template-import"), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(seedRoot816, "docs/agent-config/skills/desc-template-import/SKILL.md"),
+      "# repo owned\n",
+      "utf8"
+    );
+    const same816 = compareSkillSeeds(seedRoot816, skillRoot);
+    assert(
+      same816.skills.find((s) => s.name === "frontend-web")?.status === "same" &&
+        same816.skills.find((s) => s.name === "desc-template-import")?.status === "target_only",
+      "0.8.16 skill seed same + target_only classified"
+    );
+    fs.appendFileSync(path.join(seedRoot816, rel), "\nDRIFT\n", "utf8");
+    const stale816 = compareSkillSeeds(seedRoot816, skillRoot);
+    const fe816 = stale816.skills.find((s) => s.name === "frontend-web");
+    assert(fe816.status === "stale" && fe816.drift_files === 1, "0.8.16 skill seed stale detected");
+    const hint816 = skillSeedDiffHint(fe816);
+    assert(
+      /git diff --no-index/.test(hint816) &&
+        hint816.replace(/\\/g, "/").includes(rel),
+      "0.8.16 skill seed diff hint points at target copy"
+    );
+    assert(/frontend-web/.test(formatSkillSeedDrift(stale816)), "0.8.16 skill seed warning names skill");
+    const cli816 = runNode(
+      [
+        path.join(skillRoot, "scripts/check-skill-seeds.mjs"),
+        "--root",
+        seedRoot816,
+        "--json",
+        "--fail-on-drift",
+      ],
+      { cwd: seedRoot816 }
+    );
+    assert(cli816.status === 2 && /"status": "stale"/.test(cli816.stdout || ""), "0.8.16 check-skill-seeds CLI drift exit 2");
+  } finally {
+    fs.rmSync(seedRoot816, { recursive: true, force: true });
+  }
+
+  const syncFx816 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0816-sync-"));
+  try {
+    fs.cpSync(path.join(skillRoot, "scripts/fixtures/l5-sync-codex"), syncFx816, {
+      recursive: true,
+    });
+    const legacyRel = ".cursor/skills/contract-sync/SKILL.md";
+    fs.mkdirSync(path.dirname(path.join(syncFx816, legacyRel)), { recursive: true });
+    fs.copyFileSync(
+      path.join(syncFx816, "docs/agent-config/skills/contract-sync/SKILL.md"),
+      path.join(syncFx816, legacyRel)
+    );
+    fs.writeFileSync(path.join(syncFx816, ".cursor/skills/GENERATED.md"), "# GENERATED\n", "utf8");
+    const legacyCheck = runNode(
+      [path.join(syncFx816, "scripts/agent-config/sync.mjs"), "--check"],
+      { cwd: syncFx816 }
+    );
+    assert(
+      legacyCheck.status === 0 &&
+        /与 SSOT 同内容，可 git rm/.test(legacyCheck.stderr || "") &&
+        /legacy 标记；无 SSOT/.test(legacyCheck.stderr || ""),
+      "0.8.16 sync annotates legacy skill copies"
+    );
+    const syncPath816 = path.join(syncFx816, "scripts/agent-config/sync.mjs");
+    const empty816 = fs
+      .readFileSync(syncPath816, "utf8")
+      .replace(/const AI_TOOLS = .*?;/s, "const AI_TOOLS = [];");
+    fs.writeFileSync(syncPath816, empty816, "utf8");
+    const zero816 = runNode([syncPath816, "--check"], { cwd: syncFx816 });
+    assert(
+      zero816.status === 1 && /管理清单为 0/.test(zero816.stderr || ""),
+      "0.8.16 sync --check fails loudly on zero plan"
+    );
+  } finally {
+    fs.rmSync(syncFx816, { recursive: true, force: true });
+  }
+
+  const harnessSrc816 = fs.readFileSync(path.join(skillRoot, "scripts/harness.mjs"), "utf8");
+  assert(
+    /warnSkillSeedDrift\(args\.root, skillRoot\)/.test(harnessSrc816),
+    "0.8.16 upgrade warns skill seed drift"
+  );
+  const fixSrc816 = fs.readFileSync(
+    path.join(skillRoot, "scripts/lib/upgrade-fix-hooks.mjs"),
+    "utf8"
+  );
+  const renderSrc816 = fs.readFileSync(path.join(skillRoot, "scripts/render.mjs"), "utf8");
+  assert(
+    /candidate/.test(fixSrc816) && /hooks-candidates/.test(renderSrc816),
+    "0.8.16 hook candidate mode wired"
+  );
+  assert(
+    /无独立 CLI/.test(fs.readFileSync(path.join(skillRoot, "fill/fill-gate.md"), "utf8")),
+    "0.8.16 fill-gate documents no standalone CLI"
+  );
+  assert(/\| 0\.8\.16 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.16 CHANGELOG");
+  assert(/0\.8\.16 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.16 VERIFY.md");
+  assert(/0\.8\.15 → 0\.8\.16/.test(upgradeCorpus()), "0.8.16 upgrade.md");
+  assert(logExists("0.8.16"), "0.8.16 _log note exists");
+}
+
 
 console.log(`ok: ${ok.length}`);
 for (const m of ok) console.log(`  ✓ ${m}`);
