@@ -8,6 +8,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| 0.8.14 rev 1 | 2026-11-30 | 0.8.14 实战总析新增问题收口：`reconcile-audit` 遇共享 `evidence_path` 不再把正确 id 并到第一个，无法判定的行列歧义且不迁移；CLI 示例改为 dry-run，refresh orphan hint 点名共享路径域 · refresh 调报告时显式 `--mode refresh`，升版后首次 `score-history.mode` 不再记成 `upgrade` |
 | 0.8.14 | 2026-11-27 | 0.8.13 实战总析仍待完善项收口：取消预授权 Usage 改为写成 preauth: false、不删除已跟踪文件 · validateAudit 绑定库存 evidence_path，错位不得计 pass · 官方 reconcile-audit 按路径迁移 unit_id（默认 dry-run）· 安装副本告警文案跟 mode，默认扫描 skills-manager-data 惯例路径 · refresh --dry-run 标明未计分并回读磁盘 ready，不再误报「覆盖/语义未就绪」· 厚仓 skip 时可单独合并 type_export 索引片段，不整文覆盖 client-api.md |
 | 0.8.13 | 2026-11-27 | 0.8.11 实战报告缺陷收口：覆盖真实性记录改为规范化内容哈希（去 BOM、CRLF/CR 归一 LF；二进制按原字节），校验同时接受旧原始字节与等价行尾变体，Windows `autocrlf` 不再把 audit 判 stale · 原型 id 去重改为全局查重，预置 `x-2` 不会与补号撞车 · 重复 `unit_id` 只计一次，不再虚高审计通过数 · `确认预授权`/`取消预授权` 只需 `--root`，不再因缺 `--mode` 只打 Usage · 历史迁移与验收语料随包进 `archive/`，安装/钉住副本 selfcheck 不再 59 条红 · refresh 也提示安装副本错位，并覆盖 `.cursor/.trae/.claude/.codex/.qoder/.codebuddy/.workbuddy`（可用 `HARNESS_INSTALL_ROOTS` 追加）· refresh 写 `harness-meta.last_mode` · audit 孤儿 `unit_id` 在 score 与 refresh hint 中可见（不自动搬移） |
 | 0.8.12 | 2026-11-27 | L4 gitignore snippet 不再忽略 `docs/harness-eng/report-latest.html`、`run-latest.json`、`score-history.jsonl`（可入库；render 只追加、不删目标仓里已有的这三行）。诊断台「各项指标」默认展开并与雷达等高；按钮切诊断摘要；备注改图标悬停；列头布局收紧 |

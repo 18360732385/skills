@@ -5,7 +5,11 @@
 import fs from "fs";
 import { loadAudit, auditAbs } from "./coverage-audit.mjs";
 import { readTextFile } from "./json-read.mjs";
-import { inventoryExpectedEvidence, inventoryUnitIds } from "./coverage-identity.mjs";
+import {
+  inventoryExpectedEvidence,
+  inventoryIdsByEvidencePath,
+  inventoryUnitIds,
+} from "./coverage-identity.mjs";
 import { loadDomainInventory } from "./inventory-paths.mjs";
 
 function normRel(p) {
@@ -26,15 +30,12 @@ export function reconcileAudit(input) {
       changes: [],
       missing_inventory: [],
       unmatched_audit: [],
+      ambiguous_audit: [],
       written: false,
     };
   }
   const expected = inventoryExpectedEvidence(domain, inv);
-  const idByPath = new Map();
-  for (const [id, p] of Object.entries(expected || {})) {
-    const key = normRel(p);
-    if (key && !idByPath.has(key)) idByPath.set(key, id);
-  }
+  const idsByPath = inventoryIdsByEvidencePath(domain, inv);
   const loaded = loadAudit(root, domain);
   if (loaded.parse_error) {
     return {
@@ -44,6 +45,7 @@ export function reconcileAudit(input) {
       changes: [],
       missing_inventory: [],
       unmatched_audit: [],
+      ambiguous_audit: [],
       written: false,
     };
   }
@@ -58,21 +60,24 @@ export function reconcileAudit(input) {
         evidence_path: expected[id] || "",
       })),
       unmatched_audit: [],
+      ambiguous_audit: [],
       written: false,
     };
   }
   const units = loaded.units.map((row) => ({ ...row }));
   const changes = [];
   const unmatched_audit = [];
+  const ambiguous_audit = [];
   const seenPaths = new Set();
   for (const row of units) {
     const ev = normRel(row.evidence_path);
+    const from = row.unit_id != null ? String(row.unit_id) : "";
     if (!ev) {
       unmatched_audit.push({ unit_id: row.unit_id, reason: "no-evidence-path" });
       continue;
     }
-    const currentId = idByPath.get(ev);
-    if (!currentId) {
+    const candidates = idsByPath.get(ev) || [];
+    if (!candidates.length) {
       unmatched_audit.push({
         unit_id: row.unit_id,
         evidence_path: ev,
@@ -80,8 +85,19 @@ export function reconcileAudit(input) {
       });
       continue;
     }
+    // Shared evidence_path cannot identify one id. Keep a row that already
+    // points at one of the candidates; otherwise leave it for manual review.
+    if (candidates.length > 1 && !candidates.includes(from)) {
+      ambiguous_audit.push({
+        unit_id: from,
+        evidence_path: ev,
+        candidates,
+        reason: "shared-evidence-path",
+      });
+      continue;
+    }
     seenPaths.add(ev);
-    const from = row.unit_id != null ? String(row.unit_id) : "";
+    const currentId = candidates.length === 1 ? candidates[0] : from;
     if (from !== currentId) {
       changes.push({ from_id: from, to_id: currentId, evidence_path: ev });
       row.unit_id = currentId;
@@ -114,6 +130,7 @@ export function reconcileAudit(input) {
     changes,
     missing_inventory,
     unmatched_audit,
+    ambiguous_audit,
     written,
   };
 }

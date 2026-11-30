@@ -256,6 +256,18 @@ export function inventoryUnitIds(domain, inv) {
   return uniqueIds(inventoryUnitRows(domain, inv));
 }
 
+/** Map normalized evidence path → all inventory unit ids sharing it. */
+export function inventoryIdsByEvidencePath(domain, inv) {
+  const out = new Map();
+  for (const [id, p] of Object.entries(inventoryExpectedEvidence(domain, inv))) {
+    const key = String(p || "").replace(/\\/g, "/").replace(/^\.\//, "");
+    if (!key) continue;
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push(id);
+  }
+  return out;
+}
+
 /** Map unit_id → inventory evidence path when the domain has a stable file path. */
 export function inventoryExpectedEvidence(domain, inv) {
   const out = {};

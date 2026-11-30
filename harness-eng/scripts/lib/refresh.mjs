@@ -11,6 +11,8 @@ import { findHarnessMetaFile } from "./harness-meta.mjs";
 import { parseMetaDomains, defaultContractDomains } from "./domains.mjs";
 import { readInventoryMeta, writeLastMode } from "./inventory-meta.mjs";
 import { inventoryScanDomains } from "./frontend-coverage.mjs";
+import { loadDomainInventory } from "./inventory-paths.mjs";
+import { inventoryIdsByEvidencePath } from "./coverage-identity.mjs";
 import { parseFillScoreJson } from "./json-read.mjs";
 import { mergeTypeExportNote } from "./merge-type-export-note.mjs";
 
@@ -213,13 +215,24 @@ export function runRefresh(root, opts = {}) {
   const blockers = scoreReport?.ai_coding_ready?.blockers || [];
   const fillPlanPath = path.join(absRoot, "docs", "harness-eng", "fill-plan.yaml");
   const hints = [];
-  const orphanDomains = Object.entries(scoreReport?.coverage_audit?.by_domain || {})
-    .filter(([, row]) => row && row.orphan_count > 0)
-    .map(([d, row]) => `${d}:${row.orphan_count}`);
+  const orphanRows = Object.entries(scoreReport?.coverage_audit?.by_domain || {}).filter(
+    ([, row]) => row && row.orphan_count > 0
+  );
+  const orphanDomains = orphanRows.map(([d, row]) => `${d}:${row.orphan_count}`);
   if (orphanDomains.length) {
+    const sharedDomains = orphanRows
+      .map(([d]) => d)
+      .filter((d) => {
+        const inv = loadDomainInventory(absRoot, d);
+        if (!inv) return false;
+        return [...inventoryIdsByEvidencePath(d, inv).values()].some((ids) => ids.length > 1);
+      });
+    const sharedNote = sharedDomains.length
+      ? `；其中 ${sharedDomains.join("、")} 存在共享 evidence_path，reconcile 只迁移路径唯一的行，其余会列为歧义且不合并`
+      : "";
     hints.push(
-      `coverage-audit 有旧 unit_id 不在当前清单（文件可能改名）：${orphanDomains.join("、")}；` +
-        "请用 scripts/reconcile-audit.mjs 按 evidence_path 对账（默认 dry-run，加 --write 才迁 id；refresh 不会自动搬移）"
+      `coverage-audit 有旧 unit_id 不在当前清单（文件可能改名）：${orphanDomains.join("、")}${sharedNote}；` +
+        "请用 scripts/reconcile-audit.mjs 按 evidence_path 对账（默认 dry-run，确认后再加 --write；refresh 不会自动搬移）"
     );
   }
   if (dryRun) {
@@ -246,9 +259,10 @@ export function runRefresh(root, opts = {}) {
     );
   }
   if (!dryRun && write && scoreReport && fs.existsSync(scoreOutAbs)) {
+    // Explicit mode: the first refresh after upgrade must not inherit last_mode=upgrade.
     const hr = runNode(
       "fill-report-html.mjs",
-      ["--root", absRoot, "--score", scoreOutAbs],
+      ["--root", absRoot, "--score", scoreOutAbs, "--mode", "refresh"],
       absRoot
     );
     steps.push({

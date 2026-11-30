@@ -9431,6 +9431,102 @@ console.log("theme-gate-smoke-ok");
     fs.rmSync(shiftRoot, { recursive: true, force: true });
   }
 
+  const sharedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-shared-"));
+  try {
+    fs.mkdirSync(path.join(sharedRoot, "docs/harness-eng/coverage-audit"), { recursive: true });
+    const sharedAudit = path.join(sharedRoot, "docs/harness-eng/coverage-audit/pages.json");
+    const sharedUnits = [
+      { unit_id: "page-home", evidence_path: "apps/web/App.tsx", verdict: "pass", reason: "ok" },
+      { unit_id: "page-login", evidence_path: "apps/web/App.tsx", verdict: "pass", reason: "ok" },
+      { unit_id: "page-old", evidence_path: "apps/web/App.tsx", verdict: "pass", reason: "ok" },
+      { unit_id: "screen-old", evidence_path: "apps/web/Detail.tsx", verdict: "pass", reason: "ok" },
+    ];
+    fs.writeFileSync(sharedAudit, JSON.stringify({ units: sharedUnits }, null, 2), "utf8");
+    const sharedInv = {
+      assets: [
+        { id: "page-home", path: "apps/web/App.tsx" },
+        { id: "page-login", path: "apps/web/App.tsx" },
+        { id: "screen-detail", path: "apps/web/Detail.tsx" },
+      ],
+    };
+    const sharedDry = reconcileAudit({
+      root: sharedRoot,
+      domain: "pages",
+      inventory: sharedInv,
+      write: false,
+    });
+    assert(
+      sharedDry.changes.length === 1 &&
+        sharedDry.changes[0].from_id === "screen-old" &&
+        sharedDry.changes[0].to_id === "screen-detail" &&
+        sharedDry.ambiguous_audit.length === 1 &&
+        sharedDry.ambiguous_audit[0].unit_id === "page-old" &&
+        sharedDry.ambiguous_audit[0].candidates.includes("page-login") &&
+        sharedDry.ambiguous_audit[0].reason === "shared-evidence-path",
+      "0.8.14 rev 1 reconcile keeps shared-path ids and reports ambiguity"
+    );
+    const sharedWrite = reconcileAudit({
+      root: sharedRoot,
+      domain: "pages",
+      inventory: sharedInv,
+      write: true,
+    });
+    const sharedAfter = JSON.parse(fs.readFileSync(sharedAudit, "utf8")).units.map(
+      (u) => u.unit_id
+    );
+    assert(
+      sharedWrite.written === true &&
+        sharedAfter.includes("page-home") &&
+        sharedAfter.includes("page-login") &&
+        sharedAfter.includes("page-old") &&
+        sharedAfter.includes("screen-detail") &&
+        !sharedAfter.includes("screen-old"),
+      "0.8.14 rev 1 reconcile write migrates only unambiguous ids"
+    );
+  } finally {
+    fs.rmSync(sharedRoot, { recursive: true, force: true });
+  }
+
+  const modeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-mode-"));
+  try {
+    fs.mkdirSync(path.join(modeRoot, "docs/harness-eng"), { recursive: true });
+    fs.writeFileSync(
+      path.join(modeRoot, "docs/harness-eng/harness-meta.yaml"),
+      'last_mode: "upgrade"\n',
+      "utf8"
+    );
+    const modeScore = path.join(modeRoot, "score.json");
+    fs.writeFileSync(
+      modeScore,
+      JSON.stringify({ overall: 0, coverage: { percent: 0 } }),
+      "utf8"
+    );
+    const modeRun = runNode(
+      [
+        path.join(skillRoot, "scripts/fill-report-html.mjs"),
+        "--root",
+        modeRoot,
+        "--score",
+        modeScore,
+        "--mode",
+        "refresh",
+        "--no-score-copy",
+      ],
+      { cwd: modeRoot }
+    );
+    const modeLines = fs
+      .readFileSync(path.join(modeRoot, "docs/harness-eng/score-history.jsonl"), "utf8")
+      .trim()
+      .split(/\r?\n/);
+    const modeLast = JSON.parse(modeLines[modeLines.length - 1]);
+    assert(
+      modeRun.status === 0 && modeLast.mode === "refresh",
+      "0.8.14 rev 1 explicit --mode refresh beats meta.last_mode"
+    );
+  } finally {
+    fs.rmSync(modeRoot, { recursive: true, force: true });
+  }
+
   const run814 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-run-"));
   const inst814 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-inst-"));
   const tgt814 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-tgt-"));
@@ -9564,6 +9660,20 @@ console.log("theme-gate-smoke-ok");
     fs.rmSync(r17, { recursive: true, force: true });
   }
 
+  const refreshSrc814b = fs.readFileSync(path.join(skillRoot, "scripts/lib/refresh.mjs"), "utf8");
+  assert(
+    /"--root",\s*absRoot,\s*"--score",\s*scoreOutAbs,\s*"--mode",\s*"refresh"/.test(refreshSrc814b),
+    "0.8.14 rev 1 refresh passes --mode refresh to report"
+  );
+  assert(
+    /inventoryIdsByEvidencePath/.test(refreshSrc814b) && /共享 evidence_path/.test(refreshSrc814b),
+    "0.8.14 rev 1 refresh warns shared evidence_path before reconcile"
+  );
+  const reconcileCli814 = fs.readFileSync(path.join(skillRoot, "scripts/reconcile-audit.mjs"), "utf8");
+  assert(
+    /共享 evidence_path/.test(reconcileCli814) && !/--domain all --write/.test(reconcileCli814),
+    "0.8.14 rev 1 reconcile CLI defaults to dry-run review"
+  );
   assert(fs.existsSync(path.join(skillRoot, "scripts/reconcile-audit.mjs")), "0.8.14 reconcile-audit CLI exists");
   assert(/\| 0\.8\.14 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.14 CHANGELOG");
   assert(/0\.8\.14 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.14 VERIFY.md");

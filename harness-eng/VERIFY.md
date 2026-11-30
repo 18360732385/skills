@@ -20,6 +20,15 @@
 | 规则 17 与 101 并存仍只告警 + `git mv`，不静默改名 | 有 |
 | upgrade `## 0.8.13 → 0.8.14`；CHANGELOG 0.8.14 | 有 |
 
+## 0.8.14 rev 1 增量验收（实战总析新增问题）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.14` / `rev` 1；templates `rev` 1；sync 三份 `HARNESS_ENG_REV` 1 | 有 |
+| 共享 `evidence_path`：audit 行已是候选 id 时保持不变；无法判定的行列 `ambiguous_audit`，`--write` 不迁移 | 有 |
+| `reconcile-audit` CLI 示例默认 dry-run，并提示共享路径不自动迁移；refresh orphan hint 点名共享路径域 | 有 |
+| 升版后首次 refresh 调 `fill-report-html` 显式 `--mode refresh`，`score-history.mode` 不再沿用 `last_mode=upgrade` | 有 |
+
 ## 0.8.13 增量验收（实战报告缺陷收口）
 
 | 项 | 期望 |

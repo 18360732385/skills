@@ -4,7 +4,7 @@
  *
  * HARNESS_SYNC_TMPL_ID: 0.8.14
  * HARNESS_ENG_VERSION: 0.8.14
- * HARNESS_ENG_REV: 0
+ * HARNESS_ENG_REV: 1
  *
  * 用法：
  *   node scripts/agent-config/sync.mjs          # 生成/刷新所有工具目录（幂等）
@@ -46,7 +46,7 @@ const SSOT = path.join(ROOT, "docs", "agent-config");
 const CHECK_ONLY = process.argv.includes("--check");
 const HARNESS_SYNC_TMPL_ID = "0.8.14";
 const HARNESS_ENG_VERSION = "0.8.14";
-const HARNESS_ENG_REV = 0;
+const HARNESS_ENG_REV = 1;
 
 /** 本仓启用的 AI 工具（land/upgrade 时按 Q_AI_TOOL 渲染；手改请改这里再跑 sync） */
 const AI_TOOLS = ["cursor","claude"];

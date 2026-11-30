@@ -6,7 +6,10 @@
  *
  * Usage:
  *   node scripts/reconcile-audit.mjs --root <TARGET> --domain prototype
- *   node scripts/reconcile-audit.mjs --root <TARGET> --domain all --write
+ *   node scripts/reconcile-audit.mjs --root <TARGET> --domain all
+ *
+ * Default is dry-run. Review the output (including ambiguous rows), then add
+ * --write yourself. Shared evidence_path rows are never auto-migrated.
  */
 import fs from "fs";
 import path from "path";
@@ -39,7 +42,8 @@ function printHelp() {
   console.log(`Usage: node scripts/reconcile-audit.mjs --root <TARGET> [--domain <id|all>] [--write] [--json]
 
 按 evidence_path 把 coverage-audit 行的 unit_id 迁到当前库存 id。
-默认 dry-run；加 --write 才落盘。不改哈希、不改编造 verdict、不新增行。
+默认 dry-run；确认输出后自行加 --write 才落盘。不改哈希、不编造 verdict、不新增行。
+共享 evidence_path（一个文件对应多个 id）不自动迁移，会列为歧义行待人工选择。
 `);
 }
 
@@ -69,17 +73,29 @@ export function main(argv = process.argv) {
   if (args.json) {
     console.log(JSON.stringify(payload, null, 2));
   } else {
+    let ambiguous = 0;
     for (const r of reports) {
       const n = (r.changes || []).length;
+      const amb = (r.ambiguous_audit || []).length;
+      ambiguous += amb;
       const verb = r.written ? "已迁移" : "将迁移";
       console.log(
-        `${r.domain}: ${verb} ${n} 条 unit_id；缺行 ${ (r.missing_inventory || []).length }；无法匹配 ${(r.unmatched_audit || []).length}`
+        `${r.domain}: ${verb} ${n} 条 unit_id；缺行 ${ (r.missing_inventory || []).length }；无法匹配 ${(r.unmatched_audit || []).length}；共享路径歧义 ${amb}（未迁移）`
       );
       for (const c of r.changes || []) {
         console.log(`  ${c.from_id} → ${c.to_id}  (${c.evidence_path})`);
       }
+      for (const a of r.ambiguous_audit || []) {
+        console.log(
+          `  ! ${a.unit_id || "(空)"} (${a.evidence_path}) 对应多个 id：${(a.candidates || []).join("、")}；需人工选择`
+        );
+      }
     }
-    if (!args.write) console.error("reconcile-audit: dry-run（未写盘）。确认后加 --write。");
+    if (!args.write) {
+      console.error("reconcile-audit: dry-run（未写盘）。确认后加 --write；共享 evidence_path 行不会被自动迁移。");
+    } else if (ambiguous > 0) {
+      console.error(`reconcile-audit: ${ambiguous} 条共享 evidence_path 歧义未迁移，请人工处理。`);
+    }
   }
   const failed = reports.some((r) => r.ok === false);
   process.exit(failed ? 1 : 0);

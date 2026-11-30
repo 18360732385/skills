@@ -82,6 +82,8 @@
 
 ## 0.8.13 → 0.8.14 迁移要点
 
+> rev 1 补丁：`reconcile-audit` 遇共享 `evidence_path` 不再把正确 id 并到第一个，无法判定的行列歧义不迁移；refresh 调报告时显式 `--mode refresh`，升版后首次 `score-history.mode` 不再记成 `upgrade`。
+
 1. **meta**：`skill_version` → `0.8.14`
 2. **audit**：`validateAudit` 会核对 `evidence_path` 与当前库存资产路径；错位不再记 pass。可用 `node scripts/reconcile-audit.mjs --root <TARGET> --domain prototype` 先 dry-run，确认后加 `--write` 按路径迁移 `unit_id`（不改哈希，refresh 不会自动搬移）
 3. **写盘文案**：`取消预授权` 把 `write-auth.yaml` 写成 `preauth: false`，不删除已跟踪文件
