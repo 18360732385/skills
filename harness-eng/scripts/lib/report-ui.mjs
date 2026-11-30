@@ -1423,10 +1423,29 @@ function buildDiagnose(score, domainStories, missTop, decisionKpis) {
   const gateKpis = (decisionKpis || []).filter((k) =>
     ["skeleton_ready", "coverage_ready", "semantic_ready", "fill_plan"].includes(k.id)
   );
+  const invWarnings = Array.isArray(score.inventory_warnings)
+    ? score.inventory_warnings
+    : [];
+  if (invWarnings.length) {
+    const byDomain = {};
+    for (const w of invWarnings) {
+      const d = (w && w.domain) || "other";
+      byDomain[d] = (byDomain[d] || 0) + 1;
+    }
+    const summary = Object.entries(byDomain)
+      .map(([d, n]) => `${d}×${n}`)
+      .join("、");
+    story.push({
+      id: "inventory",
+      tone: "warn",
+      text: `inventory 告警 ${invWarnings.length} 条（${summary}）；非阻断，明细见下方「inventory 告警」`,
+    });
+  }
   return {
     story,
     gate_lamps: gateKpis,
     lagging_domain: slimLagging(lagging),
+    inventory_warnings: invWarnings.slice(0, 50),
   };
 }
 

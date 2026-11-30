@@ -55,7 +55,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"
@@ -71,7 +71,7 @@ hosts:
           how: "Agent 复述根 AGENTS 一条 Never do（弱证据，易幻觉）"
         - id: rules_scope_probe
           strength: medium
-          how: "读带 globs 规则的匹配路径应注入；明显不匹配路径应弱/不注入（观测 matched_injected / unmatched_weak）"
+          how: "读带 globs 规则的匹配路径应注入；明显不匹配路径应弱/不注入（观测 matched_injected / unmatched_weak + 两条真实路径；缺路径证据只算 unproven）"
 
   claude:
     family: claude
@@ -110,7 +110,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"
@@ -165,7 +165,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"
@@ -226,7 +226,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"
@@ -287,7 +287,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"
@@ -350,7 +350,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"
@@ -403,7 +403,7 @@ hosts:
       probes:
         - id: githooks_path
           strength: medium
-          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）；宿主注入时比对 --local，pass 并记 host_override"
         - id: githooks_precommit
           strength: medium
           how: "磁盘存在 .githooks/pre-commit"

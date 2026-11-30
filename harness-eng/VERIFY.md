@@ -1,10 +1,26 @@
-# harness-eng 验收记录（0.8.16）
+# harness-eng 验收记录（0.8.17）
 
 > **维护者验收**（非上手教程）。静态对照 + 运行时 fixture。真实 land/resume/fill 仍须在目标仓由 Agent 执行并遵守确认闸门。上手见 [QUICKSTART.md](QUICKSTART.md) / [guide/使用手册.md](guide/使用手册.md)。
 
 ## 版本
 
-当前 **0.8.16**（5.11 观察收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+当前 **0.8.17**（0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+
+## 0.8.17 增量验收（0.8.16 实战缺陷，只修必要项）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.17` / `rev` 0；templates `version` 0.8.17 / `rev` 0 | 有 |
+| session-live `githooks_path` 同时读 effective 与 `--local`；宿主注入时 pass + `host_override`/note，`githooks_ok` 恢复 true | 有 |
+| `fill-score` 输出 `inventory_warnings[{domain,code,message,path}]`（含 entity-only / 旧 id 碰撞） | 有 |
+| 报告诊断台把 inventory 告警写进 story，并有「inventory 告警（明细，非阻断）」折叠 | 有 |
+| refresh `steps[]` 保留 `warnings[]` 与结构化 `warning_items[]` | 有 |
+| prototype id 碰撞使用相对路径 SHA1 短后缀；同目录重复扫描 id 不变，不再报 `id_collision` | 有 |
+| `reconcile-audit` 对 entity-only（inventory 有 id、无文件证据）记 `entity_only`，不计「无法匹配」 | 有 |
+| `upgrade_fix_hooks=candidate` 内容与渲染相同 → `unchanged`，不写候选副本 | 有 |
+| 预授权写 `created_at`/`expires_at`（24h）；过期失效并提示重新确认；旧文件无 expires_at 仍兼容 | 有 |
+| `rules_scope_probe` 布尔全真但缺 `matched_path`/`unmatched_path` → unproven（不再 pass） | 有 |
+| upgrade `## 0.8.16 → 0.8.17`；CHANGELOG 0.8.17 | 有 |
 
 ## 0.8.16 增量验收（实战 5.11 观察与技能资产）
 

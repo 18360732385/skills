@@ -46,6 +46,7 @@ import {
   isUpgradeFixHookTarget,
   shouldReplaceFixHook,
   decideFixHookAction,
+  isFixHookContentUnchanged,
   UPGRADE_FIX_HOOK_SCRIPTS,
 } from "./lib/upgrade-fix-hooks.mjs";
 import { mavenCmdsForModule as mavenCmdsForModuleLib, listPomModules } from "./lib/maven-cmds.mjs";
@@ -433,14 +434,6 @@ function maybeChmodExecutable(abs, targetRel) {
   } catch {
     /* Windows / 只读盘：忽略；ladder 自检会提示 git update-index --chmod=+x */
   }
-}
-
-/** Normalize text for identical-content compare (EOL + trailing whitespace). */
-function normalizeRenderedForCompare(text) {
-  return String(text || "")
-    .replace(/\r\n/g, "\n")
-    .replace(/[ \t]+$/gm, "")
-    .replace(/\n+$/, "\n");
 }
 
 function writeRenderedFile(abs, content, targetRel) {
@@ -1755,6 +1748,19 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
   if (dryRun) {
     if (isFixHook && exists) {
       const fixMode = normalizeUpgradeFixHooks(opts.params?.upgrade_fix_hooks);
+      // 0.8.17: identical content is unchanged under every policy, including candidate.
+      if (isFixHookContentUnchanged(disk, rendered)) {
+        recordHooksReviewed(targetRel, "unchanged");
+        log.push({
+          target: targetRel,
+          action: "unchanged",
+          status: "unchanged",
+          dryRun: true,
+          exists,
+          id: item.id || undefined,
+        });
+        return;
+      }
       const decided = decideFixHookAction({
         mode: fixMode,
         targetRel,
@@ -1799,10 +1805,7 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
         return;
       }
       // 0.8.7: 内容相同不进将写入列表（与 hooks_reviewed=unchanged 同一说法）
-      if (
-        disk &&
-        normalizeRenderedForCompare(disk) === normalizeRenderedForCompare(rendered)
-      ) {
+      if (isFixHookContentUnchanged(disk, rendered)) {
         recordHooksReviewed(targetRel, "unchanged");
         log.push({
           target: targetRel,
@@ -1855,6 +1858,17 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
     // 0.7.57: skip 人话与 dry-run 共用 decideFixHookAction
     if (isFixHook && exists) {
       const fixMode = normalizeUpgradeFixHooks(opts.params?.upgrade_fix_hooks);
+      // 0.8.17: do not write a candidate copy when the file already matches rendered text.
+      if (isFixHookContentUnchanged(disk, rendered)) {
+        maybeChmodExecutable(abs, targetRel);
+        recordHooksReviewed(targetRel, "unchanged");
+        log.push({
+          target: targetRel,
+          action: "replace",
+          status: "unchanged",
+        });
+        return;
+      }
       const decided = decideFixHookAction({
         mode: fixMode,
         targetRel,
@@ -1894,10 +1908,7 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
       }
     }
     if (exists) {
-      if (
-        disk &&
-        normalizeRenderedForCompare(disk) === normalizeRenderedForCompare(rendered)
-      ) {
+      if (isFixHookContentUnchanged(disk, rendered)) {
         maybeChmodExecutable(abs, targetRel);
         recordHooksReviewed(targetRel, "unchanged");
         log.push({

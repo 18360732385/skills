@@ -192,26 +192,56 @@ function hasNonEmptyDir(root, rel) {
   }
 }
 
-/**
- * Auto-probe githooks (no Agent observation required).
- * @returns {{ hooksPath: string|null, pathOk: boolean, precommitOk: boolean }}
- */
-export function probeGithooks(root) {
-  let hooksPath = null;
+function gitConfigGet(cwd, scopeArgs) {
   try {
-    const r = spawnSync("git", ["config", "--get", "core.hooksPath"], {
-      cwd: root,
+    const r = spawnSync("git", ["config", ...scopeArgs, "--get", "core.hooksPath"], {
+      cwd,
       encoding: "utf8",
       windowsHide: true,
     });
-    if (r.status === 0) hooksPath = String(r.stdout || "").trim() || null;
+    if (r.status === 0) return String(r.stdout || "").trim() || null;
   } catch {
-    hooksPath = null;
+    /* ignore */
   }
-  const norm = String(hooksPath || "").replace(/\\/g, "/");
-  const pathOk = !!(norm && /(^|[\/])\.githooks(\/|$)/.test(norm));
+  return null;
+}
+
+function pointsToGithooks(value) {
+  const norm = String(value || "").replace(/\\/g, "/");
+  return !!(norm && /(^|[\/])\.githooks(\/|$)/.test(norm));
+}
+
+/**
+ * Classify effective vs repo-local core.hooksPath. Hosts such as T3 inject
+ * GIT_CONFIG_PARAMETERS (commit-attribution hooks), so the effective value may
+ * differ from the repo's own config; the repo is still configured correctly.
+ * @returns {{ pathOk: boolean, localPathOk: boolean, hostOverride: boolean }}
+ */
+export function classifyGithooksPaths(effective, local) {
+  const effectivePathOk = pointsToGithooks(effective);
+  const localPathOk = pointsToGithooks(local);
+  const norm = (v) => String(v || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const hostOverride = !!(effective && local && norm(effective) !== norm(local));
+  return {
+    pathOk: effectivePathOk || localPathOk,
+    localPathOk,
+    hostOverride,
+  };
+}
+
+/**
+ * Auto-probe githooks (no Agent observation required).
+ * @returns {{ hooksPath: string|null, localHooksPath: string|null, pathOk: boolean, localPathOk: boolean, hostOverride: boolean, precommitOk: boolean }}
+ */
+export function probeGithooks(root) {
+  const hooksPath = gitConfigGet(root, []);
+  const localHooksPath = gitConfigGet(root, ["--local"]);
+  const { pathOk, localPathOk, hostOverride } = classifyGithooksPaths(
+    hooksPath,
+    localHooksPath
+  );
   const precommitOk = fs.existsSync(path.join(root, ".githooks", "pre-commit"));
-  return { hooksPath, pathOk, precommitOk };
+  return { hooksPath, localHooksPath, pathOk, localPathOk, hostOverride, precommitOk };
 }
 
 /** List skill directory names under .agents/skills/ (exclude GENERATED.md). */
@@ -402,7 +432,14 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
     const skipAuto = obs.githooks?.skip_auto === true;
     let pathStatus = STATUS.UNPROVEN;
     let preStatus = STATUS.UNPROVEN;
-    let gh = { hooksPath: null, pathOk: false, precommitOk: false };
+    let gh = {
+      hooksPath: null,
+      localHooksPath: null,
+      pathOk: false,
+      localPathOk: false,
+      hostOverride: false,
+      precommitOk: false,
+    };
     if (!skipAuto) {
       gh = probeGithooks(root);
       if (typeof obs.githooks?.path_ok === "boolean") {
@@ -424,13 +461,24 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
             : STATUS.FAIL
           : STATUS.UNPROVEN;
     }
+    const ghNotes = [];
+    if (obs.githooks?.note) ghNotes.push(String(obs.githooks.note));
+    if (gh.hostOverride) {
+      ghNotes.push(
+        `宿主注入 effective=${gh.hooksPath || "(unset)"}；仓内 local=${gh.localHooksPath || "(unset)"}（本会话 commit 不跑 .githooks）`
+      );
+    } else if (!gh.pathOk) {
+      ghNotes.push(`core.hooksPath=${gh.hooksPath || "(unset)"} 未指向 .githooks`);
+    }
     results.push({
       id: "githooks_path",
       surface: "githooks",
       strength: "medium",
       status: pathStatus,
       hooksPath: gh.hooksPath,
-      note: obs.githooks?.note || "",
+      local_hooks_path: gh.localHooksPath,
+      host_override: gh.hostOverride,
+      note: ghNotes.join("；"),
     });
     results.push({
       id: "githooks_precommit",
@@ -472,13 +520,19 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
   if (hostHasProbe(spec, "rules", "rules_scope_probe")) {
     const scope = obs.rules?.scope || {};
     let scopeStatus = STATUS.UNPROVEN;
+    let scopeNote = scope.note || "medium; does not alone authorize behavior_pass_claim";
     const hasMatched = typeof scope.matched_injected === "boolean";
     const hasUnmatched = typeof scope.unmatched_weak === "boolean";
+    const matchedPath = String(scope.matched_path || "").trim();
+    const unmatchedPath = String(scope.unmatched_path || "").trim();
     if (hasMatched && hasUnmatched) {
-      scopeStatus =
-        scope.matched_injected === true && scope.unmatched_weak === true
-          ? STATUS.PASS
-          : STATUS.FAIL;
+      if (scope.matched_injected === true && scope.unmatched_weak === true) {
+        // Both booleans alone are claims; require the two paths as evidence.
+        if (matchedPath && unmatchedPath) scopeStatus = STATUS.PASS;
+        else scopeNote = "缺 matched_path/unmatched_path 路径证据，布尔值不单独算 pass";
+      } else {
+        scopeStatus = STATUS.FAIL;
+      }
     } else if (hasMatched || hasUnmatched) {
       scopeStatus = STATUS.FAIL;
     }
@@ -487,9 +541,9 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
       surface: "rules",
       strength: "medium",
       status: scopeStatus,
-      matched_path: scope.matched_path || null,
-      unmatched_path: scope.unmatched_path || null,
-      note: scope.note || "medium; does not alone authorize behavior_pass_claim",
+      matched_path: matchedPath || null,
+      unmatched_path: unmatchedPath || null,
+      note: scopeNote,
     });
   }
 

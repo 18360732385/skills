@@ -56,6 +56,7 @@ audit 只读默认不写。对用户优先中文（**可 AI coding** / **金标�
 | `suggest_upgrade` | 建议下一 harness 阶与原因 |
 | `run-latest.json` / `round` | 批次轮次；report 默认加载并写入 history |
 | `morph_scale` | 形态尺度版本（`0.7`）；history 不换算 |
+| `inventory_warnings` | 各域 inventory `warnings[]` 的结构化副本（`domain/code/message/path`）；非阻断，诊断台展示明细 |
 
 ## 双轴分 + 分层 ready
 

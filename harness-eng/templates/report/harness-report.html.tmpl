@@ -1853,6 +1853,15 @@
             </details>
           </div>
         </div>
+        <details id="inventory-warnings" class="fold hidden">
+          <summary>inventory 告警（明细，非阻断）</summary>
+          <div class="fold-body">
+            <table>
+              <thead><tr><th>域</th><th>代码</th><th>路径</th><th>说明</th></tr></thead>
+              <tbody id="inventory-warnings-body"></tbody>
+            </table>
+          </div>
+        </details>
         <div class="stories hidden" id="stories"></div>
       </section>
 
@@ -2686,6 +2695,18 @@
       $("diagnose-story").innerHTML = diagStory.map(function (s) {
         return '<li class="' + esc(s.tone || "") + '">' + linkTerms(s.text || "", termIndex) + "</li>";
       }).join("");
+    }
+
+    var invWarns = (ui.diagnose && ui.diagnose.inventory_warnings) || [];
+    if (invWarns.length) {
+      $("inventory-warnings-body").innerHTML = invWarns.map(function (w) {
+        return (
+          "<tr><td>" + esc(w.domain || "—") + "</td><td>" + esc(w.code || "—") +
+          '</td><td class="mono">' + esc(w.path || "") + "</td><td>" +
+          esc(w.message || "") + "</td></tr>"
+        );
+      }).join("");
+      show($("inventory-warnings"));
     }
 
     if (ui.lagging_domain && ui.lagging_domain.tone === "warn" && ui.lagging_domain.story) {
