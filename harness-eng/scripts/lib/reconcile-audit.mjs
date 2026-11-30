@@ -31,11 +31,13 @@ export function reconcileAudit(input) {
       missing_inventory: [],
       unmatched_audit: [],
       ambiguous_audit: [],
+      entity_only: [],
       written: false,
     };
   }
   const expected = inventoryExpectedEvidence(domain, inv);
   const idsByPath = inventoryIdsByEvidencePath(domain, inv);
+  const knownIds = new Set(inventoryUnitIds(domain, inv));
   const loaded = loadAudit(root, domain);
   if (loaded.parse_error) {
     return {
@@ -46,6 +48,7 @@ export function reconcileAudit(input) {
       missing_inventory: [],
       unmatched_audit: [],
       ambiguous_audit: [],
+      entity_only: [],
       written: false,
     };
   }
@@ -61,6 +64,7 @@ export function reconcileAudit(input) {
       })),
       unmatched_audit: [],
       ambiguous_audit: [],
+      entity_only: [],
       written: false,
     };
   }
@@ -68,6 +72,7 @@ export function reconcileAudit(input) {
   const changes = [];
   const unmatched_audit = [];
   const ambiguous_audit = [];
+  const entity_only = [];
   for (const row of units) {
     const ev = normRel(row.evidence_path);
     const from = row.unit_id != null ? String(row.unit_id) : "";
@@ -77,6 +82,16 @@ export function reconcileAudit(input) {
     }
     const candidates = idsByPath.get(ev) || [];
     if (!candidates.length) {
+      // `entity#@TableName:x` has no file evidence; a row citing the doc path is
+      // expected, not a migration failure.
+      if (from && knownIds.has(from) && !(expected[from] || []).length) {
+        entity_only.push({
+          unit_id: from,
+          evidence_path: ev,
+          reason: "entity-only",
+        });
+        continue;
+      }
       unmatched_audit.push({
         unit_id: row.unit_id,
         evidence_path: ev,
@@ -141,6 +156,7 @@ export function reconcileAudit(input) {
     missing_inventory,
     unmatched_audit,
     ambiguous_audit,
+    entity_only,
     written,
   };
 }

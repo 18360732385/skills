@@ -83,8 +83,11 @@ export function main(argv = process.argv) {
       ambiguous += amb;
       const verb = r.written ? "已迁移" : "将迁移";
       console.log(
-        `${r.domain}: ${verb} ${n} 条 unit_id；缺行 ${ (r.missing_inventory || []).length }；无法匹配 ${(r.unmatched_audit || []).length}；共享路径歧义 ${amb}（未迁移）`
+        `${r.domain}: ${verb} ${n} 条 unit_id；缺行 ${ (r.missing_inventory || []).length }；无法匹配 ${(r.unmatched_audit || []).length}；entity-only 预期 ${(r.entity_only || []).length}；共享路径歧义 ${amb}（未迁移）`
       );
+      for (const e of r.entity_only || []) {
+        console.log(`  · ${e.unit_id} (${e.evidence_path}) entity-only，不迁移`);
+      }
       for (const c of r.changes || []) {
         console.log(`  ${c.from_id} → ${c.to_id}  (${c.evidence_path})`);
       }

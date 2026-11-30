@@ -119,6 +119,19 @@ function normalizeEol(text) {
 }
 
 /**
+ * Whether the on-disk hook already equals what this render would write.
+ * Used to avoid candidate copies / replace churn for unchanged files.
+ * @param {string} diskText
+ * @param {string} renderedText
+ * @returns {boolean}
+ */
+export function isFixHookContentUnchanged(diskText, renderedText) {
+  if (!diskText || !String(diskText).trim()) return false;
+  if (!renderedText || !String(renderedText).trim()) return false;
+  return normalizeEol(diskText) === normalizeEol(renderedText);
+}
+
+/**
  * Strip placeholder-driven const/let assignments (incl. multi-line) and leading shebang / block comments.
  * @param {string} text
  * @returns {string}

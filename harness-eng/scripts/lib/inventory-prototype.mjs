@@ -18,6 +18,7 @@
  */
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { isCliMain } from "./cli-main.mjs";
 import { resolveInventoryOutPath } from "./inventory-paths.mjs";
 import { exitFromReport, pushWarning } from "./exit-codes.mjs";
@@ -186,25 +187,44 @@ function collectExternalLinks(root) {
   return links;
 }
 
-function uniquifyAssetIds(assets, report) {
+function pathSuffix(p, len = 6) {
+  return crypto
+    .createHash("sha1")
+    .update(String(p || "").replace(/\\/g, "/"))
+    .digest("hex")
+    .slice(0, len);
+}
+
+function uniquifyAssetIds(assets) {
+  const baseCounts = new Map();
+  for (const asset of assets) {
+    const base = String(asset.id || "");
+    baseCounts.set(base, (baseCounts.get(base) || 0) + 1);
+  }
   const used = new Set();
   for (const asset of assets) {
     const base = String(asset.id || "");
     let id = base;
-    let n = 1;
-    // 0.8.13: suffix until globally free — a pre-existing `x-2` must not be re-used.
-    while (used.has(id)) {
-      n += 1;
-      id = `${base}-${n}`;
+    if ((baseCounts.get(base) || 0) > 1) {
+      // 0.8.17: order-independent suffix from the asset path. Non-ASCII names
+      // collapse to the same slug; an ordinal would shift ids between scans.
+      const suffix = pathSuffix(asset.path || asset.url || base);
+      id = `${base}-${suffix}`;
+      let n = 1;
+      while (used.has(id)) {
+        n += 1;
+        id = `${base}-${suffix}-${n}`;
+      }
+    } else {
+      let n = 1;
+      // A suffixed id may still collide with a real base slug; keep ids unique.
+      while (used.has(id)) {
+        n += 1;
+        id = `${base}-${n}`;
+      }
     }
     used.add(id);
-    if (id === base) continue;
     asset.id = id;
-    pushWarning(report, {
-      code: "id_collision",
-      message: `prototype id 碰撞，已改为 ${asset.id}`,
-      path: asset.path || asset.url || base,
-    });
   }
 }
 
@@ -317,7 +337,7 @@ export function main(argv = process.argv) {
       message: "No prototype assets discovered (proto dirs / files / links)",
     });
   }
-  uniquifyAssetIds(assets, report);
+  uniquifyAssetIds(assets);
 
   const shards = shardAssets(assets, args.shardSize);
   report.assets = assets;

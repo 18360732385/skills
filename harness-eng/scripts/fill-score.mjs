@@ -37,6 +37,7 @@ import {
 import { readGitHead, isInventoryStale } from "./lib/git-head.mjs";
 import { inventoryArgv } from "./lib/refresh.mjs";
 import { readJsonFile, parseFillScoreJson } from "./lib/json-read.mjs";
+import { normalizeWarnings } from "./lib/exit-codes.mjs";
 import { spawnSync } from "child_process";
 import {
   applyStrictGateDefaults,
@@ -1468,6 +1469,22 @@ function main() {
     }
   }
   report.inventory_stale = staleDomains;
+  // 0.8.17: inventory exit-2 warnings were only visible in refresh stdout/hints.
+  // Persist them (structured) so score JSON / report can show them.
+  const inventoryWarnings = [];
+  const seenInventoryWarnings = new Set();
+  for (const d of domains) {
+    const inv = liveByDomain[d];
+    if (!inv) continue;
+    for (const w of normalizeWarnings(inv.warnings)) {
+      const row = { domain: d, ...w };
+      const key = `${d}\u0000${row.code || ""}\u0000${row.message}\u0000${row.path}`;
+      if (seenInventoryWarnings.has(key)) continue;
+      seenInventoryWarnings.add(key);
+      inventoryWarnings.push(row);
+    }
+  }
+  report.inventory_warnings = inventoryWarnings;
   report.coverage_by_domain = coverageByDomain(root, report.coverage, liveByDomain);
   // Prefer live api endpoint count when rescanned
   if (liveByDomain.api?.endpoints && report.coverage) {

@@ -14,6 +14,7 @@ import { inventoryScanDomains } from "./frontend-coverage.mjs";
 import { loadDomainInventory } from "./inventory-paths.mjs";
 import { inventoryIdsByEvidencePath } from "./coverage-identity.mjs";
 import { parseFillScoreJson } from "./json-read.mjs";
+import { normalizeWarnings } from "./exit-codes.mjs";
 import { mergeTypeExportNote } from "./merge-type-export-note.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -165,6 +166,8 @@ export function runRefresh(root, opts = {}) {
       domain: d,
       status: r.status,
       warnings,
+      // 0.8.17: keep the structured form too (code/message/path) for score/report.
+      warning_items: normalizeWarnings(invReport?.warnings),
       stats: invReport?.stats ?? null,
       stderr_tail: (r.stderr || "").slice(-400),
     });

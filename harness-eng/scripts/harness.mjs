@@ -274,7 +274,7 @@ Canonical Agent write entry (0.6.0+).
   --confirm <词>: 写盘令牌。接受 确认写入 / 按计划执行 / 执行 WritePlan / LGTM /
     只执行 L0…L5 / 去掉 14 后执行。确认预授权、预授权后续写盘 只写入
     docs/harness-eng/write-auth.yaml，不授权本轮。取消预授权 把该文件写成 preauth: false，不删除已跟踪文件。
-    已落盘 preauth: true 时后续写盘可省略 --confirm。--dry-run / 只读模式不需要。
+    已落盘 preauth: true 时后续写盘可省略 --confirm；预授权默认 24h 过期（expires_at）。--dry-run / 只读模式不需要。
     确认预授权 / 取消预授权 只需 --root，不必带 --mode / --params。
     裸「确认」不接受。
   backfill: 读探针 findings → stdout WritePlan（不写盘）；见 modes/backfill.md。

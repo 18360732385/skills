@@ -35,8 +35,8 @@
 | **Human gates** | **gate** | 用户确认面板/trust 已开 → `ok: true`；未开/未知 → `unproven` + reason_code（**不用 fail**） |
 | MCP | **强** | 工具列表见到应有 server **且** 主环境只读调用成功 |
 | Hooks | **强** | `git commit --dry-run` 见注入；面板未开 → unproven。L3 软提醒不拦截由此覆盖 |
-| Rules | **弱** / 作用域 **中** | 磁盘 + 复述；作用域双探；不单独授权行为 PASS |
-| Githooks | **中** | hooksPath + pre-commit（脚本可自探） |
+| Rules | **弱** / 作用域 **中** | 磁盘 + 复述；作用域双探须附 `matched_path`/`unmatched_path`（缺路径记 unproven）；不单独授权行为 PASS |
+| Githooks | **中** | hooksPath（effective 或 `--local`）+ pre-commit（脚本可自探）；宿主注入时 pass + `host_override` |
 | Codex skills / Starlark | **中** | skills 可见；Starlark **仅观测** |
 
 **reason_code**：`panel_mcp_off` · `hooks_panel_off` · `hooks_not_applied` · `mcp_approval_pending` · `workspace_untrusted` · `hooks_untrusted`

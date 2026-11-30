@@ -76,7 +76,7 @@ Q_SEED: 是
 3. WritePlan 技术摘要标注：`预授权: 是`（只在用户说了预授权词时；`Q_PREAUTH` 不算）
 4. 用户说「取消预授权」→ `--confirm 取消预授权`，文件改为 `preauth: false`
 
-**预授权 ≠ 本轮写盘**：`确认预授权` 只授权后续轮次；本轮仍须 `确认写入`。生效记录在目标仓 `docs/harness-eng/write-auth.yaml`（`preauth: true`）。`取消预授权` 把该文件写成 `preauth: false`。`Q_PREAUTH` 只表示计划里要不要请求预授权，【推荐】为否；`全部推荐` 不会把它收成已授权。
+**预授权 ≠ 本轮写盘**：`确认预授权` 只授权后续轮次；本轮仍须 `确认写入`。生效记录在目标仓 `docs/harness-eng/write-auth.yaml`（`preauth: true` + `expires_at`，默认 24h）。过期即失效，须重新 `确认预授权`；旧文件无 `expires_at` 仍兼容但会提示重认。`取消预授权` 把该文件写成 `preauth: false`。`Q_PREAUTH` 只表示计划里要不要请求预授权，【推荐】为否；`全部推荐` 不会把它收成已授权。
 
 写盘命令：
 

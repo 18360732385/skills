@@ -80,6 +80,18 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.16 → 0.8.17 迁移要点
+
+1. **meta**：`skill_version` → `0.8.17`
+2. **session-live githooks**：`githooks_path` 同时读 effective 与 `--local`。T3/ACP 注入 `GIT_CONFIG_PARAMETERS` 时不再假 fail；检查项带 `host_override=true`，note 说明本会话 commit 不跑 `.githooks`
+3. **inventory 告警**：`fill-score` 把库存 `warnings[]` 写为 `inventory_warnings[{domain,code,message,path}]`；报告诊断台新增明细折叠。refresh 的 `steps[]` 同时保留 `warning_items[]`
+4. **prototype id**：碰撞不再按扫描顺序 `-2`，改为仓库相对路径 SHA1 短后缀；重跑 refresh 后 id 会变一次，原有 audit 行用 `reconcile-audit --write` 按 `evidence_path` 迁移
+5. **reconcile**：entity-only（inventory 有 id、无文件证据）单列 `entity_only`，不再算「无法匹配」
+6. **candidate**：`upgrade_fix_hooks=candidate` 对与渲染结果相同的文件记 `unchanged`，不再写候选副本
+7. **预授权**：`write-auth.yaml` 新增 `created_at`/`expires_at`（24h）；过期失效并提示重新确认。旧文件无 `expires_at` 仍兼容
+8. **rules_scope**：`rules_scope_probe` 必须有 `matched_path`/`unmatched_path` 才 pass；布尔值单独记 unproven
+9. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.17`）后再 sync
+
 ## 0.8.15 → 0.8.16 迁移要点
 
 1. **meta**：`skill_version` → `0.8.16`

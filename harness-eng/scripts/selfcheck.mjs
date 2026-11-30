@@ -177,7 +177,9 @@ import {
   evaluateObservations,
   validateChecksDoc,
   canonicalHost,
+  classifyGithooksPaths,
 } from "./lib/live-probes.mjs";
+import { normalizeWarnings } from "./lib/exit-codes.mjs";
 import { mergeTypeExportNote } from "./lib/merge-type-export-note.mjs";
 import {
   ensureDbMdMaintenance,
@@ -198,7 +200,7 @@ import { runChecks05 } from "./lib/selfcheck/checks-0.5.mjs";
 import { runChecks06 } from "./lib/selfcheck/checks-0.6.mjs";
 import { readSkillVersion, readSkillRev, escapeSemverRe, installSkewWarning, installSkewWarnings, defaultInstallRoots } from "./lib/skill-version.mjs";
 import { decodeJsonBuffer, parseJsonText, readTextFile } from "./lib/json-read.mjs";
-import { decideWriteAuth, readPreauth } from "./lib/write-confirm.mjs";
+import { decideWriteAuth, readPreauth, applyPreauth } from "./lib/write-confirm.mjs";
 import { archiveOne, restoreOne } from "./archive-docs.mjs";
 
 if (process.argv.includes("--help") || process.argv.includes("-h")) {
@@ -9053,13 +9055,30 @@ console.log("theme-gate-smoke-ok");
       protoRoot,
       "--quiet",
     ]);
-    assert(proto.status === 2, `0.8.9 prototype collision exits 2 (got ${proto.status} ${(proto.stderr || "").slice(-200)})`);
+    assert(proto.status === 0, `0.8.9 prototype collision no longer exits 2 (got ${proto.status} ${(proto.stderr || "").slice(-200)})`);
     const protoJson = JSON.parse(proto.stdout);
     const ids = (protoJson.assets || []).map((a) => a.id);
     assert(ids.length === 2 && new Set(ids).size === 2, `0.8.9 prototype ids unique (got ${ids.join(",")})`);
     assert(
-      (protoJson.warnings || []).some((w) => w.code === "id_collision"),
-      "0.8.9 prototype id_collision warning"
+      ids.every((id) => /^docs-ui-prototypes-foo-[0-9a-f]{6}$/.test(id)),
+      `0.8.17 prototype ids use stable path-hash suffix (got ${ids.join(",")})`
+    );
+    assert(
+      !(protoJson.warnings || []).some((w) => w.code === "id_collision"),
+      "0.8.17 prototype collision no longer needs id_collision warning"
+    );
+    const protoAgain = runNode([
+      path.join(skillRoot, "scripts/fill-inventory.mjs"),
+      "--domain",
+      "prototype",
+      "--root",
+      protoRoot,
+      "--quiet",
+    ]);
+    const idsAgain = (JSON.parse(protoAgain.stdout).assets || []).map((a) => a.id);
+    assert(
+      idsAgain.join(",") === ids.join(","),
+      "0.8.17 prototype ids deterministic across scans"
     );
   } finally {
     fs.rmSync(protoRoot, { recursive: true, force: true });
@@ -9978,7 +9997,12 @@ console.log("theme-gate-smoke-ok");
     mcp: { tools_seen: ["t3_code"], readonly_call: { ok: true } },
     rules: {
       self_report: { ok: true, quoted: "Never do … → P1" },
-      scope: { matched_injected: true, unmatched_weak: true },
+      scope: {
+        matched_injected: true,
+        unmatched_weak: true,
+        matched_path: "src/main/java/com/x/web/DemoController.java",
+        unmatched_path: "src/main/java/com/x/legacy/Old.java",
+      },
     },
     githooks: { skip_auto: false },
   });
@@ -9986,8 +10010,22 @@ console.log("theme-gate-smoke-ok");
     obs815.host === "t3" &&
       obs815.checks.find((c) => c.id === "hooks_trigger")?.status === "skipped_no_live_surface" &&
       obs815.claims.mcp_gate_path_a === true &&
-      obs815.claims.human_gates_ok === true,
+      obs815.claims.human_gates_ok === true &&
+      obs815.checks.find((c) => c.id === "rules_scope_probe")?.status === "pass",
     "0.8.15 t3 host records MCP pass and skips hooks without failing gates"
+  );
+  const obsScopeNoPaths817 = evaluateObservations(skillRoot, {
+    host: "acp",
+    mcp: { tools_seen: ["t3_code"], readonly_call: { ok: true } },
+    rules: {
+      self_report: { ok: true, quoted: "Never do … → P1" },
+      scope: { matched_injected: true, unmatched_weak: true },
+    },
+    githooks: { skip_auto: false },
+  });
+  assert(
+    obsScopeNoPaths817.checks.find((c) => c.id === "rules_scope_probe")?.status === "unproven",
+    "0.8.17 rules_scope_probe requires matched/unmatched path evidence"
   );
 
   const ws815 = summarizeInventoryWarnings([
@@ -10149,6 +10187,242 @@ console.log("theme-gate-smoke-ok");
   assert(/0\.8\.16 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.16 VERIFY.md");
   assert(/0\.8\.15 → 0\.8\.16/.test(upgradeCorpus()), "0.8.16 upgrade.md");
   assert(logExists("0.8.16"), "0.8.16 _log note exists");
+}
+
+// --- 0.8.17: host hooksPath override · inventory warnings · stable ids · entity-only · preauth TTL ---
+{
+  const ghHost817 = classifyGithooksPaths(
+    "C:/Users/x/.trae/cli/hooks/commit-attribution/v10/profile",
+    ".githooks"
+  );
+  assert(
+    ghHost817.pathOk && ghHost817.localPathOk && ghHost817.hostOverride,
+    "0.8.17 host-injected hooksPath still counts as configured"
+  );
+  const ghEff817 = classifyGithooksPaths(".githooks", null);
+  assert(
+    ghEff817.pathOk && !ghEff817.hostOverride,
+    "0.8.17 effective hooksPath alone passes without override flag"
+  );
+
+  const nw817 = normalizeWarnings([
+    "table sys_file: entity-only",
+    { code: "id_collision", message: "x", path: "p.html" },
+    { module: "api", warning: "no controllers" },
+    null,
+  ]);
+  assert(
+    nw817.length === 3 &&
+      nw817[0].message === "table sys_file: entity-only" &&
+      nw817[0].code === null &&
+      nw817[1].code === "id_collision" &&
+      nw817[1].path === "p.html" &&
+      nw817[2].message === "no controllers",
+    "0.8.17 inventory warnings normalize to code/message/path"
+  );
+
+  const ui817 = buildReportUi({
+    overall: 90,
+    ai_coding_ready: { ok: true },
+    inventory_warnings: [
+      { domain: "db", code: null, message: "table sys_file: entity-only", path: "" },
+      { domain: "prototype", code: "id_collision", message: "x", path: "p.html" },
+    ],
+  });
+  assert(
+    ui817.diagnose.inventory_warnings.length === 2 &&
+      /inventory 告警 2 条/.test(ui817.diagnose.story.map((s) => s.text).join("\n")),
+    "0.8.17 report diagnose surfaces inventory warnings"
+  );
+  const tmpl817 = fs.readFileSync(
+    path.join(skillRoot, "templates/report/harness-report.html.tmpl"),
+    "utf8"
+  );
+  assert(
+    /inventory-warnings-body/.test(tmpl817) && /inventory 告警（明细，非阻断）/.test(tmpl817),
+    "0.8.17 report shell renders inventory warnings fold"
+  );
+  const scoreSrc817 = fs.readFileSync(path.join(skillRoot, "scripts/fill-score.mjs"), "utf8");
+  assert(
+    /report\.inventory_warnings = inventoryWarnings/.test(scoreSrc817),
+    "0.8.17 fill-score persists inventory warnings"
+  );
+  const refreshSrc817 = fs.readFileSync(path.join(skillRoot, "scripts/lib/refresh.mjs"), "utf8");
+  assert(
+    /warning_items: normalizeWarnings/.test(refreshSrc817),
+    "0.8.17 refresh step keeps structured warning_items"
+  );
+
+  const candRoot817 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-cand-"));
+  try {
+    const paramsPath817 = path.join(candRoot817, "params.json");
+    fs.writeFileSync(
+      paramsPath817,
+      JSON.stringify({
+        mode: "upgrade",
+        upgrade_fix_hooks: "candidate",
+        ladder: "L4",
+        domains: ["api"],
+        ai_tools: ["claude"],
+        hooks_family: ["commit-gate-extended"],
+        on_exists: "skip",
+        expandFromManifest: true,
+        placeholders: {
+          REPO_NAME: "c817",
+          REPO_DESC: "c817",
+          DATE: "2026-11-30",
+          LADDER_TARGET: "L4",
+          AGENTS_VARIANT: "solo",
+          GLOB_PROFILE: "wide",
+          LAST_MODE: "upgrade",
+          CODE_PREFIXES: "src/",
+        },
+      }),
+      "utf8"
+    );
+    const first817 = runNode([
+      path.join(skillRoot, "scripts/render.mjs"),
+      "--confirm",
+      "确认写入",
+      "--root",
+      candRoot817,
+      "--params",
+      paramsPath817,
+    ]);
+    assert(first817.status === 0, "0.8.17 adapter bootstrap render exits 0");
+    const adapterRel817 = ".claude/hooks/claude-adapter.js";
+    const adapterAbs817 = path.join(candRoot817, adapterRel817);
+    const adapterCand817 = path.join(
+      candRoot817,
+      "docs/harness-eng/hooks-candidates/.claude__hooks__claude-adapter.js"
+    );
+    assert(fs.existsSync(adapterAbs817), "0.8.17 adapter bootstrap writes hook");
+    fs.appendFileSync(adapterAbs817, "\n// local customization\n", "utf8");
+    const second817 = runNode([
+      path.join(skillRoot, "scripts/render.mjs"),
+      "--confirm",
+      "确认写入",
+      "--root",
+      candRoot817,
+      "--params",
+      paramsPath817,
+    ]);
+    assert(second817.status === 0, "0.8.17 customized adapter render exits 0");
+    assert(fs.existsSync(adapterCand817), "0.8.17 customized adapter gets candidate");
+    fs.writeFileSync(adapterAbs817, fs.readFileSync(adapterCand817, "utf8"), "utf8");
+    fs.rmSync(adapterCand817, { force: true });
+    const third817 = runNode([
+      path.join(skillRoot, "scripts/render.mjs"),
+      "--confirm",
+      "确认写入",
+      "--root",
+      candRoot817,
+      "--params",
+      paramsPath817,
+    ]);
+    assert(third817.status === 0, "0.8.17 identical adapter render exits 0");
+    assert(
+      !fs.existsSync(adapterCand817),
+      "0.8.17 identical adapter is not re-copied as candidate"
+    );
+    const side817 = JSON.parse(
+      fs.readFileSync(
+        path.join(candRoot817, "docs/harness-eng/hooks-fix-skip.json"),
+        "utf8"
+      )
+    );
+    assert(
+      (side817.hooks_reviewed || []).some(
+        (x) => x.path === adapterRel817 && x.action === "unchanged"
+      ),
+      "0.8.17 identical adapter recorded as unchanged"
+    );
+  } finally {
+    fs.rmSync(candRoot817, { recursive: true, force: true });
+  }
+
+  const rec817 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-rec-"));
+  try {
+    fs.mkdirSync(path.join(rec817, "docs/db/.fill-work"), { recursive: true });
+    fs.mkdirSync(path.join(rec817, "docs/harness-eng/coverage-audit"), { recursive: true });
+    fs.writeFileSync(
+      path.join(rec817, "docs/db/.fill-work/inventory.json"),
+      JSON.stringify({
+        ok: true,
+        tables: [{ name: "sys_file", evidence: "entity#@TableName:sys_file" }],
+      }),
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(rec817, "docs/harness-eng/coverage-audit/db.json"),
+      JSON.stringify({
+        units: [
+          {
+            unit_id: "sys_file",
+            evidence_path: "docs/db/table/38-sys_file.md",
+            verdict: "pass",
+          },
+        ],
+      }),
+      "utf8"
+    );
+    const recOut = reconcileAudit({ root: rec817, domain: "db" });
+    assert(
+      recOut.entity_only.length === 1 &&
+        recOut.entity_only[0].unit_id === "sys_file" &&
+        recOut.entity_only[0].reason === "entity-only" &&
+        recOut.unmatched_audit.length === 0,
+      "0.8.17 reconcile classifies entity-only rows as expected"
+    );
+  } finally {
+    fs.rmSync(rec817, { recursive: true, force: true });
+  }
+
+  const auth817 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-auth-"));
+  try {
+    applyPreauth(auth817, "set");
+    const authText817 = fs.readFileSync(
+      path.join(auth817, "docs/harness-eng/write-auth.yaml"),
+      "utf8"
+    );
+    const exp817 = /expires_at:\s*"([^"]+)"/.exec(authText817);
+    assert(
+      exp817 && Date.parse(exp817[1]) > Date.now() + 20 * 3600 * 1000,
+      "0.8.17 preauth records a ~24h expiry"
+    );
+    fs.writeFileSync(
+      path.join(auth817, "docs/harness-eng/write-auth.yaml"),
+      'preauth: true\nexpires_at: "2000-01-01T00:00:00.000Z"\n',
+      "utf8"
+    );
+    const expiredRead817 = readPreauth(auth817);
+    assert(
+      expiredRead817.present && !expiredRead817.on && expiredRead817.expired,
+      "0.8.17 expired preauth is not on"
+    );
+    const blocked817 = decideWriteAuth({ writes: true, root: auth817 });
+    assert(
+      blocked817.ok === false && /已过期/.test(blocked817.message),
+      "0.8.17 expired preauth asks for re-confirm"
+    );
+    fs.writeFileSync(
+      path.join(auth817, "docs/harness-eng/write-auth.yaml"),
+      "preauth: true\n",
+      "utf8"
+    );
+    const legacy817 = readPreauth(auth817);
+    assert(
+      legacy817.on === true && legacy817.legacy === true,
+      "0.8.17 legacy preauth without expiry is still honored"
+    );
+  } finally {
+    fs.rmSync(auth817, { recursive: true, force: true });
+  }
+
+  assert(/\| 0\.8\.17 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.17 CHANGELOG");
+  assert(/0\.8\.17 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.17 VERIFY.md");
+  assert(/0\.8\.16 → 0\.8\.17/.test(upgradeCorpus()), "0.8.17 upgrade.md");
+  assert(logExists("0.8.17"), "0.8.17 _log note exists");
 }
 
 

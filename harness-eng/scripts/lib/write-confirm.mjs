@@ -8,6 +8,8 @@ import path from "path";
 import { readTextFile } from "./json-read.mjs";
 
 export const PREAUTH_REL = "docs/harness-eng/write-auth.yaml";
+/** 0.8.17: persisted preauth is a session-scoped convenience, not a permanent grant. */
+export const PREAUTH_TTL_HOURS = 24;
 
 export const WRITE_PHRASES = ["确认写入", "按计划执行", "执行 WritePlan", "LGTM"];
 export const PREAUTH_PHRASES = ["确认预授权", "预授权后续写盘"];
@@ -29,18 +31,30 @@ export function preauthPath(root) {
 }
 
 export function readPreauth(root) {
-  if (!root) return { present: false, on: false };
+  const empty = { present: false, on: false, expired: false, expires_at: null, legacy: false };
+  if (!root) return empty;
   const abs = preauthPath(root);
-  if (!fs.existsSync(abs)) return { present: false, on: false };
+  if (!fs.existsSync(abs)) return empty;
   let text = "";
   try {
     text = readTextFile(abs);
   } catch {
-    return { present: false, on: false };
+    return empty;
   }
   const m = text.match(/^preauth:\s*(true|false)\s*$/m);
-  if (!m) return { present: false, on: false };
-  return { present: true, on: m[1] === "true" };
+  if (!m) return empty;
+  const em = text.match(/^expires_at:\s*(.+?)\s*$/m);
+  const expiresAt = em ? String(em[1]).replace(/^["']|["']$/g, "").trim() : "";
+  const expiresMs = expiresAt ? Date.parse(expiresAt) : NaN;
+  // Missing expires_at → legacy file, honored; malformed/past → expired.
+  const expired = expiresAt ? !(Number.isFinite(expiresMs) && expiresMs > Date.now()) : false;
+  return {
+    present: true,
+    on: m[1] === "true" && !expired,
+    expired,
+    expires_at: expiresAt || null,
+    legacy: !expiresAt,
+  };
 }
 
 export function applyPreauth(root, mutate) {
@@ -48,7 +62,19 @@ export function applyPreauth(root, mutate) {
   const abs = preauthPath(root);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   if (mutate === "set") {
-    fs.writeFileSync(abs, "preauth: true\nphrase: 确认预授权\n", "utf8");
+    const now = new Date();
+    const expires = new Date(now.getTime() + PREAUTH_TTL_HOURS * 3600 * 1000);
+    fs.writeFileSync(
+      abs,
+      [
+        "preauth: true",
+        "phrase: 确认预授权",
+        `created_at: "${now.toISOString()}"`,
+        `expires_at: "${expires.toISOString()}"`,
+        "",
+      ].join("\n"),
+      "utf8"
+    );
     return;
   }
   fs.writeFileSync(abs, "preauth: false\n", "utf8");
@@ -89,14 +115,23 @@ export function decideWriteAuth(opts = {}) {
     return { ok: true, exitCode: 0, mutate: null, message: note };
   }
 
-  const persisted = readPreauth(opts.root).on && !hasCancel;
+  const pre = readPreauth(opts.root);
+  const persisted = pre.on && !hasCancel;
   if (hasWrite || persisted) {
     const bits = [];
     if (mutate === "set") {
-      bits.push("harness: 已记录预授权（docs/harness-eng/write-auth.yaml）。后续写盘可省略 --confirm。");
+      bits.push(
+        `harness: 已记录预授权（docs/harness-eng/write-auth.yaml，${PREAUTH_TTL_HOURS}h 内有效）。后续写盘可省略 --confirm。`
+      );
     }
     if (mutate === "clear") bits.push("harness: 已取消预授权。");
-    if (!hasWrite && persisted) bits.push("harness: 沿用已落盘预授权。");
+    if (!hasWrite && persisted) {
+      bits.push(
+        pre.expires_at
+          ? `harness: 沿用已落盘预授权（有效期至 ${pre.expires_at}）。`
+          : "harness: 沿用已落盘预授权（旧文件无 expires_at，建议重新确认以启用有效期）。"
+      );
+    }
     return { ok: true, exitCode: 0, mutate, message: bits.join("\n") };
   }
   if (hasPre) {
@@ -105,6 +140,14 @@ export function decideWriteAuth(opts = {}) {
       exitCode: 0,
       mutate,
       message: "harness: 已记录预授权。本轮未写盘；要写本轮再加 --confirm 确认写入。",
+    };
+  }
+  if (pre.expired && !hasCancel) {
+    return {
+      ok: false,
+      exitCode: 1,
+      mutate: null,
+      message: `harness: 预授权已过期（expires_at ${pre.expires_at}）。请重新 --confirm 确认预授权。`,
     };
   }
   if (hasCancel) {

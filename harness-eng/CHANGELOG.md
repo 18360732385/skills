@@ -1,13 +1,14 @@
 # harness-eng CHANGELOG
 
 版本策略（自 **0.1.2** 起）：对外 `manifest.version` / `harness-meta.skill_version` 使用本组号。  
-**列车**：当前 **0.8.16**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
+**列车**：当前 **0.8.17**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
 版本明细与历史档案为**仓库级档案**：随全仓 git 可见，`npx skills add` 安装**不含**；布局见仓库根 `README.md`「仓库级档案与发版」节。本表为索引。  
 **版本身份**：行为变更优先升 `version`；同一 `version` 内追加修复必须升 `_meta/manifest.yaml` 的 `rev`（新 version 从 0 起）。0.8.1 的三条历史补丁行未升 manifest，仅作记录，不是现行范例。  
-当前包：**0.8.16**（5.11 观察收口：sync 0 清单诊断 · legacy skill 副本标注 · hook candidate 中间选项 · skill 种子漂移检查 · fill-gate 无独立 CLI 说明）。
+当前包：**0.8.17**（0.8.16 实战缺陷收口：宿主 hooksPath 假红 · inventory 告警可见性 · 稳定原型 id · entity-only 对账 · candidate 去重 · 预授权过期）。
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| 0.8.17 | 2026-11-30 | 0.8.16 实战缺陷收口，只修实测必要项：session-live 的 `githooks_path` 同时读 effective 与 `--local`，T3 等宿主注入 `GIT_CONFIG_PARAMETERS` 时不再假 fail（pass + `host_override`/note；`githooks_ok` 恢复）· `fill-score` 把各域 inventory `warnings[]` 归一为 `inventory_warnings[{domain,code,message,path}]` 写入 score JSON，报告诊断台新增明细折叠；refresh `steps[]` 同时保留结构化 `warning_items` · prototype id 碰撞改用仓库相对路径 SHA1 短后缀（不再按扫描顺序 `-2`，跨机稳定；碰撞告警消失）· `reconcile-audit` 把 inventory 有 id 但无文件证据的 entity-only 行单列 `entity_only`，不再报 `path-not-in-inventory` · `upgrade_fix_hooks=candidate` 遇到与渲染结果相同的文件记 `unchanged`，不再写无意义候选 · 预授权 `write-auth.yaml` 写 `created_at`/`expires_at`（24h），过期即失效并要求重新 `确认预授权`（旧文件无 expires_at 仍兼容）· `rules_scope_probe` 必须有 `matched_path`/`unmatched_path` 才算 pass，布尔值单独记 unproven |
 | 0.8.16 | 2026-11-30 | 实战报告 5.11 观察收口：`sync` 管理清单为 0 时打印 AI_TOOLS/SSOT 诊断，`--check` 此时 exit 1（不再把 0 当「无漂移」）· legacy 宿主 skills 副本逐条标注「与 SSOT 同内容，可 git rm / 不同先 diff / 宿主自有保留」，不自动删除 · 新增 `upgrade_fix_hooks=candidate`：结构定制 hook 保持原文件，另写 `docs/harness-eng/hooks-candidates/<flat>` 供人工合并（不做不安全的三方自动合并）· 新增只读 `scripts/check-skill-seeds.mjs`（目标 SSOT skills vs 模板种子，stale/missing/diff hint；upgrade 收尾自动告警）· `fill/fill-gate.md` 明示无独立 CLI，入口是 `fill-score --focus gate` · L5 模板 README 补 legacy skill 生命周期与漂移校验 |
 | 0.8.15 | 2026-11-30 | 实战总析 10 项缺陷收口：upgrade/resume 未显式传的 `ladder/domains/agents_variant/glob_profile/ai_tools/agent_config/rulehook` 沿用磁盘 meta，render 默认值不再覆盖 · `inventoryExpectedEvidence` 扩到后端五域（evidence `#` 前文件；db 多来源/重名类任一命中），`validateAudit` 接受路径集合，`reconcile-audit --domain all` 覆盖全部有 inventory/audit 的域 · `harness.mjs` 转发子进程时打印 spawn `EPERM/ENOENT` · rule17 退役只 `git mv` SSOT，宿主副本交 sync prune（不再 6 条命令争用同名归档）· `FRONTEND_DIR` 从 module_dirs/磁盘推断（`sms-ai-web` 不再写成 `frontend`）· `fill-plan --residual` 合并 plan.domains + 磁盘已启用前端域 · session-live 新增 `t3`(ACP) 宿主（hooks 记 skipped、无面板闸）· refresh 解析 inventory 告警并写入 `steps[].warnings`/hints（db entity-only、prototype id 碰撞）· content-shell-scan Never do 告警带行号 |
 | 0.8.14 rev 1 | 2026-11-30 | 0.8.14 实战总析新增问题收口：`reconcile-audit` 遇共享 `evidence_path` 不再把正确 id 并到第一个，无法判定的行列歧义且不迁移；CLI 示例改为 dry-run，refresh orphan hint 点名共享路径域 · refresh 调报告时显式 `--mode refresh`，升版后首次 `score-history.mode` 不再记成 `upgrade` |
