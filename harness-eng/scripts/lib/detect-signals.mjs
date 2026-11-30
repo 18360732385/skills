@@ -307,6 +307,67 @@ function docsRepoHints(root) {
 }
 
 /**
+ * 0.8.15: infer the frontend module dir for the rule-101 pointer / GLOB_FRONTEND.
+ * Explicit params win; otherwise prefer a module with package.json whose name or
+ * package deps look frontend. Returns repo-relative path or null.
+ * @param {string} root
+ * @param {string[]} [moduleDirs]
+ * @returns {string|null}
+ */
+export function inferFrontendDir(root, moduleDirs = []) {
+  if (!root) return null;
+  const candidates = [];
+  const add = (rel) => {
+    const n = String(rel || "")
+      .replace(/\\/g, "/")
+      .replace(/^\.\//, "")
+      .replace(/\/+$/, "");
+    if (n && n !== "." && !candidates.includes(n)) candidates.push(n);
+  };
+  for (const m of Array.isArray(moduleDirs) ? moduleDirs : []) add(m);
+  add("frontend");
+  add("web");
+  add("ui");
+  add("apps/web");
+  let names = [];
+  try {
+    names = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  } catch {
+    names = [];
+  }
+  for (const name of names) {
+    if (name.startsWith(".") || name === "node_modules") continue;
+    add(name);
+    if (name === "apps") {
+      try {
+        for (const sub of fs.readdirSync(path.join(root, "apps"), { withFileTypes: true })) {
+          if (sub.isDirectory()) add(`apps/${sub.name}`);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  let best = null;
+  let bestScore = 0;
+  for (const rel of candidates) {
+    const abs = path.join(root, rel);
+    const pkg = path.join(abs, "package.json");
+    if (!isFile(pkg)) continue;
+    let score = 0;
+    if (packageJsonLooksFrontend(pkg)) score += 3;
+    if (/(?:^|[\/_.-])(web|frontend|ui|client|app)$/i.test(rel)) score += 2;
+    if (isFile(path.join(abs, "AGENTS.md"))) score += 1;
+    if (isFile(path.join(abs, "index.html"))) score += 1;
+    if (score > bestScore) {
+      bestScore = score;
+      best = rel;
+    }
+  }
+  return bestScore > 0 ? best : null;
+}
+
+/**
  * 0.8.0 repo_kind 三分（detect.md 规格）。
  * 代码成分为主、README/AGENTS 文档补盲；冲突或全无 → repo_kind=null（Agent 须问 Q_REPO_KIND）。
  * @returns {{ repo_kind: string|null, monorepo: boolean, code_fe: boolean, code_be: boolean, docs_fe: boolean, docs_be: boolean }}

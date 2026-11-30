@@ -33,6 +33,25 @@ function runNode(scriptRel, argv, cwd) {
   };
 }
 
+/**
+ * 0.8.15: inventory exit 2 means "written with warnings" (entity-only table,
+ * prototype id collision, missing sql-root...). Keep them machine-readable on the
+ * step and surface a short hint instead of a bare `status: 2`.
+ * @param {unknown[]} warnings
+ * @returns {string[]}
+ */
+export function summarizeInventoryWarnings(warnings) {
+  return (Array.isArray(warnings) ? warnings : [])
+    .map((w) => {
+      if (typeof w === "string") return w;
+      if (!w || typeof w !== "object") return String(w || "");
+      const code = w.code ? `${w.code}: ` : "";
+      const msg = w.message || w.warning || w.skip || "";
+      return `${code}${msg}`.trim() || JSON.stringify(w);
+    })
+    .filter(Boolean);
+}
+
 function loadDomains(root) {
   const found = findHarnessMetaFile(root);
   if (!found) return defaultContractDomains().filter((d) => d === "api" || d === "func");
@@ -126,6 +145,7 @@ export function runRefresh(root, opts = {}) {
   const domains = loadDomains(absRoot);
 
   const inventoryDomains = inventoryScanDomains(domains);
+  const inventoryNotes = [];
 
   for (const d of inventoryDomains) {
     if (dryRun) {
@@ -138,12 +158,26 @@ export function runRefresh(root, opts = {}) {
       inventoryArgv(d, absRoot, { noWrite: !write }),
       absRoot
     );
+    const invReport = parseFillScoreJson(r.stdout);
+    const warnings = summarizeInventoryWarnings(invReport?.warnings);
     steps.push({
       step: "inventory",
       domain: d,
       status: r.status,
+      warnings,
+      stats: invReport?.stats ?? null,
       stderr_tail: (r.stderr || "").slice(-400),
     });
+    if (r.status === 2) {
+      const shown = warnings.slice(0, 3).join("；");
+      inventoryNotes.push(
+        `inventory ${d} exit 2（有告警${warnings.length ? `，${warnings.length} 条` : ""}）：${shown || "详见 steps[].warnings"}`
+      );
+    } else if (r.status !== 0) {
+      inventoryNotes.push(
+        `inventory ${d} 失败（exit ${r.status}）：${(r.stderr || r.stdout || "no output").trim().slice(-200)}`
+      );
+    }
     // api/func 失败不立即 abort（无代码时常见）；记录即可
   }
 
@@ -214,7 +248,7 @@ export function runRefresh(root, opts = {}) {
     : null;
   const blockers = scoreReport?.ai_coding_ready?.blockers || [];
   const fillPlanPath = path.join(absRoot, "docs", "harness-eng", "fill-plan.yaml");
-  const hints = [];
+  const hints = [...inventoryNotes];
   const orphanRows = Object.entries(scoreReport?.coverage_audit?.by_domain || {}).filter(
     ([, row]) => row && row.orphan_count > 0
   );

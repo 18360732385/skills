@@ -256,19 +256,52 @@ export function inventoryUnitIds(domain, inv) {
   return uniqueIds(inventoryUnitRows(domain, inv));
 }
 
-/** Map normalized evidence path → all inventory unit ids sharing it. */
-export function inventoryIdsByEvidencePath(domain, inv) {
-  const out = new Map();
-  for (const [id, p] of Object.entries(inventoryExpectedEvidence(domain, inv))) {
-    const key = String(p || "").replace(/\\/g, "/").replace(/^\.\//, "");
-    if (!key) continue;
-    if (!out.has(key)) out.set(key, []);
-    out.get(key).push(id);
+/** Normalize one inventory evidence path (repo-relative, forward slashes). */
+export function normEvidencePath(p) {
+  return String(p || "").replace(/\\/g, "/").replace(/^\.\//, "").trim();
+}
+
+/**
+ * Evidence strings carry anchors (`path#METHOD`, `path#CREATE:table`) and may join
+ * several sources with `;`. Audit rows cite the plain file, so keep only file-like heads.
+ * `entity#@TableName:x` (blocked entity without SQL) has no file and stays unbound.
+ */
+export function evidenceFilePaths(raw) {
+  const out = [];
+  for (const part of String(raw || "").split(";")) {
+    const p = normEvidencePath(part.split("#")[0]);
+    if (!p || p === "entity") continue;
+    if (!/\.[A-Za-z0-9]+$/.test(p)) continue;
+    if (!out.includes(p)) out.push(p);
   }
   return out;
 }
 
-/** Map unit_id → inventory evidence path when the domain has a stable file path. */
+function addExpectedPaths(map, id, paths) {
+  if (!id || !paths.length) return;
+  if (!map[id]) map[id] = [];
+  for (const p of paths) if (!map[id].includes(p)) map[id].push(p);
+}
+
+/** Map normalized evidence path → all inventory unit ids sharing it. */
+export function inventoryIdsByEvidencePath(domain, inv) {
+  const out = new Map();
+  for (const [id, paths] of Object.entries(inventoryExpectedEvidence(domain, inv))) {
+    for (const p of paths) {
+      if (!p) continue;
+      if (!out.has(p)) out.set(p, []);
+      out.get(p).push(id);
+    }
+  }
+  return out;
+}
+
+/**
+ * Map unit_id → accepted inventory evidence file path(s).
+ * Frontend: asset.path. Backend: evidence head before `#` (api/func/db/redis/jobs).
+ * A shared simple id (e.g. two WorkflowService classes) keeps every candidate path.
+ * @returns {Record<string, string[]>}
+ */
 export function inventoryExpectedEvidence(domain, inv) {
   const out = {};
   if (!inv || typeof inv !== "object") return out;
@@ -279,8 +312,37 @@ export function inventoryExpectedEvidence(domain, inv) {
     }
     for (const a of assets) {
       if (!a || !a.id || !a.path) continue;
-      const id = String(a.id);
-      if (!out[id]) out[id] = String(a.path).replace(/\\/g, "/").replace(/^\.\//, "");
+      addExpectedPaths(out, String(a.id), [normEvidencePath(a.path)]);
+    }
+    return out;
+  }
+  if (domain === "api" && Array.isArray(inv.endpoints)) {
+    for (const e of inv.endpoints) {
+      if (!e) continue;
+      addExpectedPaths(out, apiUnitId(e.http || e.method, e.path), evidenceFilePaths(e.evidence));
+    }
+  } else if (domain === "func" && Array.isArray(inv.modules)) {
+    for (const m of inv.modules || []) {
+      for (const s of m?.services || []) {
+        const id = s && (s.class || s.name || s.className);
+        if (id) addExpectedPaths(out, String(id), evidenceFilePaths(s.evidence));
+      }
+    }
+  } else if (domain === "db" && Array.isArray(inv.tables)) {
+    for (const t of inv.tables) {
+      const id = t && (t.name || t.table);
+      if (id) addExpectedPaths(out, String(id), evidenceFilePaths(t.evidence));
+    }
+  } else if (domain === "redis" && Array.isArray(inv.keys)) {
+    for (const k of inv.keys) {
+      if (!k || k.redis === false) continue;
+      const id = k.pattern || k.key;
+      if (id) addExpectedPaths(out, String(id), evidenceFilePaths(k.evidence));
+    }
+  } else if (domain === "jobs" && Array.isArray(inv.tasks)) {
+    for (const t of inv.tasks) {
+      const id = t && (t.task_code || t.id);
+      if (id) addExpectedPaths(out, String(id), evidenceFilePaths(t.evidence));
     }
   }
   return out;

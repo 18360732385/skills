@@ -17,7 +17,7 @@ import { fileURLToPath } from "url";
 import { isCliMain } from "./lib/cli-main.mjs";
 import { reconcileAudit } from "./lib/reconcile-audit.mjs";
 import { loadDomainInventory } from "./lib/inventory-paths.mjs";
-import { FRONTEND_COVERAGE_DOMAINS } from "./lib/frontend-coverage.mjs";
+import { INVENTORY_SCAN_DOMAINS } from "./lib/frontend-coverage.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -42,20 +42,23 @@ function printHelp() {
   console.log(`Usage: node scripts/reconcile-audit.mjs --root <TARGET> [--domain <id|all>] [--write] [--json]
 
 按 evidence_path 把 coverage-audit 行的 unit_id 迁到当前库存 id。
+--domain all 覆盖所有有 inventory/audit 的域（后端 api|func|db|redis|jobs + 前端五域）。
+后端 evidence 取库存 evidence 的 # 前文件（db 多来源时任一命中即可）；entity-only 行不绑定。
 默认 dry-run；确认输出后自行加 --write 才落盘。不改哈希、不编造 verdict、不新增行。
 共享 evidence_path（一个文件对应多个 id）不自动迁移，会列为歧义行待人工选择。
 `);
 }
 
-function domainsToRun(root, domain) {
+/** `--domain all` = every domain that has an inventory or an audit record (backend + frontend). */
+export function domainsToRun(root, domain) {
   if (domain && domain !== "all") return [domain];
   const found = [];
-  for (const d of FRONTEND_COVERAGE_DOMAINS) {
+  for (const d of INVENTORY_SCAN_DOMAINS) {
     const inv = loadDomainInventory(root, d);
     const audit = path.join(root, "docs", "harness-eng", "coverage-audit", `${d}.json`);
     if (inv || fs.existsSync(audit)) found.push(d);
   }
-  return found.length ? found : FRONTEND_COVERAGE_DOMAINS;
+  return found.length ? found : INVENTORY_SCAN_DOMAINS;
 }
 
 export function main(argv = process.argv) {

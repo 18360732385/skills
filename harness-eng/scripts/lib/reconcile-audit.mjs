@@ -57,7 +57,7 @@ export function reconcileAudit(input) {
       changes: [],
       missing_inventory: inventoryUnitIds(domain, inv).map((id) => ({
         unit_id: id,
-        evidence_path: expected[id] || "",
+        evidence_path: (expected[id] || [])[0] || "",
       })),
       unmatched_audit: [],
       ambiguous_audit: [],
@@ -68,7 +68,6 @@ export function reconcileAudit(input) {
   const changes = [];
   const unmatched_audit = [];
   const ambiguous_audit = [];
-  const seenPaths = new Set();
   for (const row of units) {
     const ev = normRel(row.evidence_path);
     const from = row.unit_id != null ? String(row.unit_id) : "";
@@ -96,17 +95,28 @@ export function reconcileAudit(input) {
       });
       continue;
     }
-    seenPaths.add(ev);
     const currentId = candidates.length === 1 ? candidates[0] : from;
     if (from !== currentId) {
       changes.push({ from_id: from, to_id: currentId, evidence_path: ev });
       row.unit_id = currentId;
     }
   }
+  const pathsByAuditId = new Map();
+  for (const row of units) {
+    const id = String(row.unit_id ?? "");
+    if (!id) continue;
+    if (!pathsByAuditId.has(id)) pathsByAuditId.set(id, new Set());
+    pathsByAuditId.get(id).add(normRel(row.evidence_path));
+  }
   const missing_inventory = [];
-  for (const [id, p] of Object.entries(expected || {})) {
-    if (!seenPaths.has(normRel(p))) {
-      missing_inventory.push({ unit_id: id, evidence_path: normRel(p) });
+  for (const [id, rawPaths] of Object.entries(expected || {})) {
+    const accepted = (Array.isArray(rawPaths) ? rawPaths : [rawPaths])
+      .map(normRel)
+      .filter(Boolean);
+    if (!accepted.length) continue;
+    const got = pathsByAuditId.get(id);
+    if (!got || !accepted.some((p) => got.has(p))) {
+      missing_inventory.push({ unit_id: id, evidence_path: accepted[0] });
     }
   }
   let written = false;

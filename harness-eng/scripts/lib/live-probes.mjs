@@ -49,6 +49,7 @@ export const HUMAN_GATES_BY_HOST = Object.freeze({
   trae: ["mcp_settings_on", "hooks_settings_on"],
   workbuddy: ["hooks_panel_applied", "mcp_first_approval"],
   codex: ["workspace_trusted", "hooks_trusted"],
+  t3: [],
 });
 export const STATUS = Object.freeze({
   PASS: "pass",
@@ -58,7 +59,20 @@ export const STATUS = Object.freeze({
   SKIPPED_NO_LIVE_SURFACE: "skipped_no_live_surface",
 });
 
-const BUILTIN_HOSTS = ["cursor", "claude", "codex", "qoder", "trae", "workbuddy"];
+const BUILTIN_HOSTS = ["cursor", "claude", "codex", "qoder", "trae", "workbuddy", "t3"];
+
+/** 0.8.15: T3 Code speaks ACP; accept the common spellings as one host id. */
+const HOST_ALIASES = Object.freeze({
+  t3: "t3",
+  t3code: "t3",
+  "t3-code": "t3",
+  acp: "t3",
+});
+
+export function canonicalHost(raw) {
+  const id = String(raw || "").trim().toLowerCase();
+  return HOST_ALIASES[id] || id;
+}
 
 /**
  * @param {string} [skillRoot]
@@ -80,7 +94,7 @@ export function listBuiltinHosts(checks = loadSessionLiveChecks()) {
 }
 
 export function getHostSpec(hostId, checks = loadSessionLiveChecks()) {
-  const id = String(hostId || "").trim().toLowerCase();
+  const id = canonicalHost(hostId);
   if (!id) return null;
   if (checks.hosts?.[id]) return { id, ...checks.hosts[id] };
   return null;
@@ -91,6 +105,11 @@ export function getHostSpec(hostId, checks = loadSessionLiveChecks()) {
  * @returns {{ recommended: string|null, candidates: string[], note: string }}
  */
 export function recommendLiveHost(root, checks = loadSessionLiveChecks()) {
+  // 0.8.15: T3 Code / ACP sets these in the host process; the marker is stronger
+  // than repo disk hints because it names the session host directly.
+  if (process.env.T3_ACP_MCP_NODE || process.env.T3_ACP_MCP_CALL) {
+    return { recommended: "t3", candidates: ["t3"], note: "T3 Code/ACP env marker" };
+  }
   const candidates = [];
   for (const id of listBuiltinHosts(checks)) {
     const spec = checks.hosts[id];
@@ -219,7 +238,7 @@ function hostHasProbe(spec, surface, id) {
  * @param {object} obs — see modes/session-live.md observations
  */
 export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()) {
-  const host = String(obs.host || obs.live_host || "").trim().toLowerCase();
+  const host = canonicalHost(obs.host || obs.live_host);
   const spec = getHostSpec(host, checks);
   const now = obs.observed_at || new Date().toISOString();
   const aiTools = Array.isArray(obs.ai_tools) ? obs.ai_tools : [];
@@ -364,15 +383,18 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
   } else if (hooksObs.panel_disabled === true) {
     hooksStatus = STATUS.UNPROVEN;
   }
+  const hooksUnsupported = spec.hooks?.supported === false;
   results.push({
     id: "hooks_trigger",
     surface: "hooks",
     strength: "strong",
-    status: hooksStatus,
+    status: hooksUnsupported ? STATUS.SKIPPED_NO_LIVE_SURFACE : hooksStatus,
     event_hint: spec.hooks?.event_hint,
     matcher_hint: spec.hooks?.matcher_hint,
     command: hooksObs.command || spec.hooks?.probes?.[0]?.safe_command || null,
-    note: hooksObs.note || spec.hooks?.note || "",
+    note: hooksUnsupported
+      ? spec.hooks?.note || "host has no repo hooks surface"
+      : hooksObs.note || spec.hooks?.note || "",
   });
 
   // --- Githooks (auto unless skip_auto) ---
@@ -503,8 +525,8 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
     results.find((c) => c.id === "githooks_path")?.status === STATUS.PASS &&
     results.find((c) => c.id === "githooks_precommit")?.status === STATUS.PASS;
   const gateChecks = results.filter((c) => c.surface === "human_gates");
-  const humanGatesOk =
-    gateChecks.length > 0 && gateChecks.every((c) => c.status === STATUS.PASS);
+  // No gates (e.g. T3/ACP host) means nothing is blocked, not "unproven".
+  const humanGatesOk = gateChecks.every((c) => c.status === STATUS.PASS);
 
   return {
     schema: "session-live/v1.2",

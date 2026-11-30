@@ -371,3 +371,53 @@ hosts:
           strength: medium
           safe: observe_only
           how: "观测危险命令是否被 forbid/prompt；禁止真跑 git push --force / reset --hard"
+
+  # 0.8.15: T3 Code / ACP 宿主（--host t3|acp|t3code）。MCP 工具由宿主进程注入，
+  # 无仓内面板；host hooks 不适用（记 skipped_no_live_surface，不假装 fail）。
+  t3:
+    family: acp
+    detect_hints: []
+    human_gates:
+      note: "T3 Code 无 IDE Settings 面板；无面板闸（human_gates 为空 → ok）"
+      probes: []
+    mcp:
+      secret_paths: []
+      example_paths: []
+      note: "T3 Code/ACP 的 MCP 由宿主注入；勿拿仓内 .mcp.json 当本宿主证据"
+      probes:
+        - id: mcp_tools_seen
+          strength: strong
+          how: "本会话工具列表里的 MCP server ∩ 应有矩阵（如 mcp__t3_code__*）"
+        - id: mcp_readonly_call
+          strength: strong
+          how: "对主环境只读调用成功（或 calibrate-live 记入观测）"
+    hooks:
+      supported: false
+      note: "T3 Code/ACP 不加载仓内 hooks.json；本面 skipped_no_live_surface"
+      probes:
+        - id: hooks_trigger
+          strength: strong
+          safe_command: "git commit --dry-run"
+          expect: "不适用（宿主无 repo hooks 面）"
+    githooks:
+      probes:
+        - id: githooks_path
+          strength: medium
+          how: "git config core.hooksPath 指向 .githooks（或含 .githooks）"
+        - id: githooks_precommit
+          strength: medium
+          how: "磁盘存在 .githooks/pre-commit"
+    rules:
+      disk_paths:
+        - "AGENTS.md"
+        - "docs/agent-config/skills"
+      probes:
+        - id: rules_disk
+          strength: weak
+          how: "根 AGENTS.md 或 docs/agent-config/skills 非空"
+        - id: rules_self_report
+          strength: weak
+          how: "复述 Never do 一条（弱证据，易幻觉）"
+        - id: rules_scope_probe
+          strength: medium
+          how: "AGENTS/skills 作用域：匹配路径约束可见；无关路径弱（弱-中证据）"

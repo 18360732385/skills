@@ -90,16 +90,32 @@ export function scanNeverDoPn(root) {
   const rest = agents.slice(neverIdx);
   const nextH2 = rest.search(/\n##\s+/);
   const block = nextH2 > 0 ? rest.slice(0, nextH2) : rest;
-  const bullets = block.split(/\r?\n/).filter((l) => /^-\s+/.test(l.trim()));
-  const noBacklink = bullets.filter(
-    (l) => !/TODO\(harness-eng\)/.test(l) && !/→\s*P\d+/.test(l)
-  );
-  if (noBacklink.length) {
+  // 0.8.15: keep absolute line numbers so findings are directly actionable.
+  // Count newlines before the heading (slice + split would add a trailing empty line).
+  const blockStartLine = (agents.slice(0, neverIdx).match(/\n/g) || []).length + 1;
+  const blockLines = block.split(/\r?\n/);
+  const noBacklinkItems = [];
+  for (let i = 0; i < blockLines.length; i++) {
+    const line = blockLines[i];
+    if (!/^-\s+/.test(line.trim())) continue;
+    if (/TODO\(harness-eng\)/.test(line)) continue;
+    if (/→\s*P\d+/.test(line)) continue;
+    noBacklinkItems.push({
+      line: blockStartLine + i,
+      text: line.trim().slice(0, 160),
+    });
+  }
+  const bullets = blockLines.filter((l) => /^-\s+/.test(l.trim()));
+  if (noBacklinkItems.length) {
+    const shown = noBacklinkItems.slice(0, 10).map((x) => x.line);
+    const more = noBacklinkItems.length > shown.length ? " 等" : "";
     findings.push({
       level: "warn",
       code: "never_do_missing_pn",
-      message: `Never do 有 ${noBacklink.length} 行无「→ Pn」回链`,
-      count: noBacklink.length,
+      message: `Never do 有 ${noBacklinkItems.length} 行无「→ Pn」回链（第 ${shown.join("、")} 行${more}）`,
+      count: noBacklinkItems.length,
+      lines: noBacklinkItems.map((x) => x.line),
+      items: noBacklinkItems,
     });
   }
   const refs = [...block.matchAll(/→\s*(P\d+)/g)].map((m) => m[1]);

@@ -100,6 +100,12 @@ function normalizeExpectedEvidence(raw) {
   return null;
 }
 
+/** Expected evidence may be one path or an accepted set (db CREATE+ALTER, duplicate ids). */
+function expectedPathList(raw) {
+  if (raw == null) return [];
+  return (Array.isArray(raw) ? raw : [raw]).map(normRel).filter(Boolean);
+}
+
 /**
  * @param {{ root: string, domain: string, unitIds: string[], expectedEvidence?: object }} input
  */
@@ -183,13 +189,13 @@ export function validateAudit(input) {
     }
     const expectedRel =
       expectedMap && Object.prototype.hasOwnProperty.call(expectedMap, id)
-        ? normRel(expectedMap[id])
-        : "";
-    if (expectedRel && evidenceRel !== expectedRel) {
+        ? expectedPathList(expectedMap[id])
+        : [];
+    if (expectedRel.length && !expectedRel.includes(evidenceRel)) {
       problems.push({
         unit_id: id,
         kind: "evidence",
-        expected: expectedRel,
+        expected: expectedRel.join(" | "),
         actual: evidenceRel,
       });
       continue;

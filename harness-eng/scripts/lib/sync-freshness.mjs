@@ -363,6 +363,7 @@ export const RULE17_COEXIST_DIRS = [
  * 0.8.2 patch (D11) / 0.8.4 / 0.8.5: 存量仓升级后旧 rule 17 与新 rule 101 并存（同域双触发）。
  * 只警告 + 给出退役命令（确认闸门纪律：不自动删）。
  * 0.8.5：同时扫 .mdc 与宿主镜像 .md（claude/qoder/trae/codebuddy）；确认后 git mv 归档。
+ * 0.8.15：仅 SSOT 走 git mv；宿主镜像由 sync prune（多行命令不再争用同名归档目标）。
  * @returns {{ warned: boolean, old17: boolean, new101: boolean, paths: string[] }}
  */
 export function warnRetiredRule17Coexistence(root, log = console) {
@@ -393,14 +394,48 @@ export function warnRetiredRule17Coexistence(root, log = console) {
       paths: found17,
     };
   }
-  const cmds = found17.map(
-    (rel) =>
-      `git mv ${rel} docs/harness-eng/archive/${path.posix.basename(rel)}`
-  );
+  // 0.8.15: only the SSOT needs git mv; host mirrors are generated and pruned by
+  // sync. Emitting one `git mv` per host made all six commands share the same
+  // archive basename, so commands 2..6 failed with "destination already exists".
+  const SSOT_RULE_DIR = "docs/agent-config/rules/";
+  const ssot = found17.filter((rel) => rel.startsWith(SSOT_RULE_DIR));
+  const hosts = found17.filter((rel) => !rel.startsWith(SSOT_RULE_DIR));
+  const cmds = [];
+  let note = "";
+  if (ssot.length) {
+    for (const rel of ssot) {
+      cmds.push(`git mv ${rel} docs/harness-eng/archive/${path.posix.basename(rel)}`);
+    }
+    if (hosts.length) {
+      note =
+        `宿主副本（${hosts.join("、")}）由 node scripts/agent-config/sync.mjs 自动清理；` +
+        "勿逐个 git mv（archive 目标同名会互相覆盖）。";
+    }
+  } else {
+    const used = new Set();
+    for (const rel of hosts) {
+      const base = path.posix.basename(rel);
+      const ext = path.posix.extname(base);
+      const stem = base.slice(0, base.length - ext.length);
+      const dirTag = rel
+        .split("/")
+        .filter(Boolean)
+        .slice(0, -1)
+        .join("-")
+        .replace(/^\./, "")
+        .replace(/[^A-Za-z0-9-]+/g, "-");
+      let dest = `docs/harness-eng/archive/${stem}.${dirTag}${ext}`;
+      let n = 1;
+      while (used.has(dest)) dest = `docs/harness-eng/archive/${stem}.${dirTag}-${++n}${ext}`;
+      used.add(dest);
+      cmds.push(`git mv ${rel} ${dest}`);
+    }
+  }
   log.error(
     "harness: 旧前端规则 17-frontend-web 与 101-frontend-web 并存（同域双触发，D11）。" +
       "经确认后退役旧规则（含宿主 .mdc/.md 落点 + SSOT）：\n  " +
-      cmds.join("\n  ")
+      cmds.join("\n  ") +
+      (note ? `\n  ${note}` : "")
   );
   return { warned: true, old17: true, new101: true, paths: found17 };
 }
