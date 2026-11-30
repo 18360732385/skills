@@ -1,10 +1,19 @@
-# release-eng 验收记录（0.4.8）
+# release-eng 验收记录（0.4.9）
 
 > 静态对照 + `scripts/selfcheck.mjs`。**非 harness land**。历史见 [CHANGELOG.md](CHANGELOG.md) / [`../_log/release-eng/`](../_log/release-eng/)。
 
 ## 版本
 
-当前 **0.4.8**（方括号文件名链接转义与 HTML 还原；其下 0.4.7 收口定版缺口，0.4.6 读取端接受 UTF-16）。权威号见 [`_meta/manifest.yaml`](_meta/manifest.yaml)。
+当前 **0.4.9**（去掉文档 UTF-8 BOM；其下 0.4.8 方括号文件名链接转义与 HTML 还原，0.4.7 收口定版缺口）。权威号见 [`_meta/manifest.yaml`](_meta/manifest.yaml)。
+
+## 0.4.9 增量验收
+
+| 检查 | 结果 |
+|---|---|
+| `node scripts/selfcheck.mjs` exit 0 | 有 |
+| `SKILL.md` / `README.md` / `AGENT-INDEX.md` / `guide/*.md` 首字节不再是 `EF BB BF` | 有 |
+| contract 层扫 skill 目录全部 `*.md`（`fixtures/` 除外），无 BOM | 有（contract） |
+| `node scripts/sync-skill-version.mjs --check` 无漂移 | 有 |
 
 ## 0.4.8 增量验收
 
