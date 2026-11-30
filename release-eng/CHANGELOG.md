@@ -7,6 +7,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| [0.4.9](../_log/release-eng/0.4/0.4.9.md) | 2026-11-30 | 去掉 `SKILL.md` / `README.md` / `AGENT-INDEX.md` 与 guide 的 UTF-8 BOM；contract 层加全树 `*.md` 无 BOM 断言 |
 | [0.4.8](../_log/release-eng/0.4/0.4.8.md) | 2026-11-27 | 方括号文件名链接：文字转义 `\[` `\]`、URL 百分号编码，HTML 还原；旧的未转义写法仍兼容 |
 | [0.4.7](../_log/release-eng/0.4/0.4.7.md) | 2026-11-27 | 定版缺口：Spring JDBC 占位、任务候选、已归档身份、经典 Flyway 启发式、样表类型与说明口径 |
 | [0.4.6](../_log/release-eng/0.4/0.4.6.md) | 2026-11-27 | 读取发版单、索引、freeze JSON、SQL 与配置时接受 UTF-8 与 UTF-16（PowerShell `>` 的 BOM）。写出仍是 UTF-8 |

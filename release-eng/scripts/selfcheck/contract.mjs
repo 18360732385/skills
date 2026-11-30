@@ -1,6 +1,7 @@
 /**
  * @layer contract — 文件/manifest/CLI 契约（快）
  */
+import fs from "fs";
 import { spawnSync } from "child_process";
 import path from "path";
 
@@ -41,6 +42,35 @@ export async function runContract(kit) {
   ]) {
     assert(exists(f), `exists ${f}`);
   }
+
+  // 文档禁止 UTF-8 BOM（frontmatter 解析 / 跨宿主同步）；fixtures 是用户输入样本，不扫
+  function mdFiles(dir, acc = []) {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (
+        ent.name === "fixtures" ||
+        ent.name === "node_modules" ||
+        ent.name === "_tmp_selfcheck"
+      ) {
+        continue;
+      }
+      const p = path.join(dir, ent.name);
+      if (ent.isDirectory()) mdFiles(p, acc);
+      else if (ent.name.endsWith(".md")) acc.push(p);
+    }
+    return acc;
+  }
+  const bomDocs = mdFiles(skillRoot).filter((p) => {
+    const b = fs.readFileSync(p).subarray(0, 3);
+    return b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
+  });
+  assert(
+    bomDocs.length === 0,
+    `no UTF-8 BOM in *.md${
+      bomDocs.length
+        ? ` (${bomDocs.map((p) => path.relative(skillRoot, p)).join(", ")})`
+        : ""
+    }`
+  );
 
   const skill = read("SKILL.md") || "";
   assert(skill.includes(PIN), `SKILL pins ${PIN}`);
