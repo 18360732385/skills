@@ -24,6 +24,7 @@
  */
 import fs from "fs";
 import path from "path";
+import { spawnSync } from "child_process";
 import { fileURLToPath } from "url";
 import { isCliMain } from "./lib/cli-main.mjs";
 import { parse as parseYaml, stringify as stringifyYaml } from "./lib/yaml.mjs";
@@ -434,6 +435,26 @@ function maybeChmodExecutable(abs, targetRel) {
   } catch {
     /* Windows / 只读盘：忽略；ladder 自检会提示 git update-index --chmod=+x */
   }
+  ensureGitExecBit(abs);
+}
+
+/**
+ * Windows 上 chmodSync 不改 git 索引：已跟踪的可执行文件若仍是 100644，则 update-index --chmod=+x，
+ * 否则 mac/linux 克隆出的 pre-commit 没有执行位。非 git 仓 / 未跟踪 / 出错一律静默跳过。
+ */
+function ensureGitExecBit(abs) {
+  const top = spawnSync("git", ["-C", path.dirname(abs), "rev-parse", "--show-toplevel"], {
+    encoding: "utf8",
+  });
+  if (top.status !== 0 || !top.stdout.trim()) return;
+  const root = top.stdout.trim();
+  const rel = path.relative(root, abs).split(path.sep).join("/");
+  const ls = spawnSync("git", ["-C", root, "ls-files", "--stage", "--", rel], { encoding: "utf8" });
+  if (ls.status !== 0) return;
+  const entry = ls.stdout.split(/\s+/)[0];
+  if (entry === "100644") {
+    spawnSync("git", ["-C", root, "update-index", "--chmod=+x", "--", rel]);
+  }
 }
 
 function writeRenderedFile(abs, content, targetRel) {
@@ -664,11 +685,15 @@ function stripFrontmatter(src) {
 }
 
 /**
- * Cursor .mdc → 宿主 .md。
- * - qoder/claude：strip frontmatter，globs/alwaysApply 降级为正文提示。
+ * Cursor .mdc → 宿主 .md（L3 直渲镜像）。
  * - trae / workbuddy(codebuddy)：保留 YAML frontmatter（alwaysApply / globs / description）。
+ * - claude / qoder：改写为官方 path-scoped frontmatter（`paths:` 列表，逐项加引号）；这两个宿主
+ *   无 frontmatter 即永远生效，绝不输出 `alwaysApply: false`。alwaysApply:true 不输出 FM。
+ * - 未指明宿主：strip frontmatter（globs/alwaysApply 降级为正文提示）。
  */
-function transformMdcToHostMd(raw, { preserveFrontmatter = false } = {}) {
+const PATHS_FM_HOSTS = new Set(["claude", "qoder"]);
+
+function transformMdcToHostMd(raw, { preserveFrontmatter = false, host = "" } = {}) {
   if (preserveFrontmatter) return raw;
   const m = String(raw || "").match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
   if (!m) return raw;
@@ -678,6 +703,14 @@ function transformMdcToHostMd(raw, { preserveFrontmatter = false } = {}) {
     if (kv) fm[kv[1]] = kv[2].trim();
   }
   const body = raw.slice(m[0].length);
+  if (PATHS_FM_HOSTS.has(host)) {
+    const globs = String(fm.globs || "")
+      .split(",")
+      .map((g) => g.trim())
+      .filter(Boolean);
+    if (fm.alwaysApply === "true" || !globs.length) return body;
+    return `---\npaths:\n${globs.map((g) => `  - ${JSON.stringify(g)}`).join("\n")}\n---\n` + body;
+  }
   const bits = [];
   if (fm.alwaysApply === "true") bits.push("> 适用范围：始终应用\n");
   if (fm.globs) bits.push(`> 适用路径：\`${fm.globs}\`\n`);
@@ -1324,7 +1357,7 @@ function expandFromManifest(manifestPath, params, root) {
 
 /**
  * 将已展开的 .cursor/rules/*.mdc 镜像到 qoder/trae/workbuddy。
- * qoder/claude → .md（strip FM）；trae/workbuddy → .md（保留 FM）。
+ * qoder/claude → .md（官方 `paths:` frontmatter）；trae/workbuddy → .md（保留 FM）。
  */
 function expandHostRuleMirrors(files, params, agentConfig, actionForTarget, root) {
   if (agentConfig) return [];
@@ -1674,6 +1707,7 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
     rendered = transformMdcToHostMd(rendered, {
       preserveFrontmatter:
         rel.startsWith(".trae/rules/") || rel.startsWith(".codebuddy/rules/"),
+      host: rel.startsWith(".claude/rules/") ? "claude" : rel.startsWith(".qoder/rules/") ? "qoder" : "",
     });
   }
   if (

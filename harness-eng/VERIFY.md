@@ -10,7 +10,13 @@
 
 | 项 | 期望 |
 |---|---|
-| manifest `0.8.17` / `rev` 0；templates `version` 0.8.17 / `rev` 0 | 有 |
+| manifest `0.8.17` / `rev` 1（rev 0 首发，rev 1 为审计技能侧收口）；templates `version` 0.8.17 / `rev` 1 | 有 |
+| **rev 1** claude / qoder 规则镜像带官方 `paths:` frontmatter（逐项加引号）；`alwaysApply: true` 规则无 frontmatter；trae / codebuddy 仍保留原 FM | 有 |
+| **rev 1** 镜像规则相对链接按宿主目录重定基；目标不存在 / 绝对 / 锚点链接不动 | 有 |
+| **rev 1** adapter 命令末位带宿主超时秒数；子脚本超时随之伸缩，被杀时 stderr 报 `timed out` 并 fail-open；缺省仍 10s | 有 |
+| **rev 1** render 对 git 已跟踪 hook 落索引 `100755`（Windows 实测） | 有 |
+| **rev 1** `codebuddy` 别名键单独出现时 `.codebuddy/` 仍被托管 | 有 |
+| **rev 1** `content-shell-scan` 对 rule 未索引 / rules 断链 / jobs 任务规模 / mysql guard 正则不一致各出 warn | 有 |
 | session-live `githooks_path` 同时读 effective 与 `--local`；宿主注入时 pass + `host_override`/note，`githooks_ok` 恢复 true | 有 |
 | `fill-score` 输出 `inventory_warnings[{domain,code,message,path}]`（含 entity-only / 旧 id 碰撞） | 有 |
 | 报告诊断台把 inventory 告警写进 story，并有「inventory 告警（明细，非阻断）」折叠 | 有 |

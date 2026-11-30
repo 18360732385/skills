@@ -2,7 +2,9 @@
 /**
  * Claude Code hook 协议适配器（SSOT：docs/agent-config/hooks/，各工具目录为生成物）。
  *
- * 用法：node claude-adapter.js <mode> <script>
+ * 用法：node claude-adapter.js <mode> <script> [timeoutSec]
+ *   timeoutSec（可选）= 宿主给本 hook 的超时秒数（settings.json hooks[].timeout 同值）；
+ *   子脚本超时 = (timeoutSec - 0.5s)，缺省 10s。写死短超时会把门禁脚本先杀掉再静默放行。
  * Claude 与 Cursor 的 hook 输入/输出协议不同，本适配器做双向翻译后调用仓内统一脚本：
  * - shell-gate    PreToolUse(Bash|RunCommand；视宿主) → {command} → {permission, agent_message}
  * - mcp-guard     PreToolUse(mcp__*)    → {mcp_server_name, tool_name, tool_input} → {permission, ...}
@@ -43,16 +45,32 @@ function out(obj) {
   process.exit(0);
 }
 
+/** 子脚本超时：宿主超时减 500ms 留余量；未传则 10s。 */
+function childTimeoutMs(sec) {
+  const n = Number(sec);
+  return n > 0 ? Math.max(1000, n * 1000 - 500) : 10000;
+}
+
 /** 以 Cursor 协议运行目标脚本，返回其 stdout 解析结果（失败返回 null） */
-function runScript(script, payload) {
+function runScript(script, payload, timeoutMs) {
   const scriptPath = path.join(__dirname, script);
   const r = spawnSync(process.execPath, [scriptPath], {
     input: JSON.stringify(payload),
     encoding: "utf8",
-    timeout: 10000,
+    timeout: timeoutMs,
     windowsHide: true,
   });
-  if (r.error || r.status !== 0 || !r.stdout) return null;
+  if (r.error) {
+    try {
+      process.stderr.write(
+        `[claude-adapter] ${script} ${r.error.code === "ETIMEDOUT" ? `timed out after ${timeoutMs}ms` : `spawn failed: ${r.error.message}`} (fail-open)\n`
+      );
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }
+  if (r.status !== 0 || !r.stdout) return null;
   try {
     return JSON.parse(r.stdout.trim().split(/\r?\n/).pop());
   } catch {
@@ -134,7 +152,7 @@ const MODES = {
 
 (async () => {
   try {
-    const [mode, script] = process.argv.slice(2);
+    const [mode, script, timeoutSec] = process.argv.slice(2);
     const m = MODES[mode];
     if (!m || !script) out({});
     const raw = await readStdin();
@@ -144,7 +162,7 @@ const MODES = {
     } catch {
       out({});
     }
-    const reply = runScript(script, m.toPayload(payload));
+    const reply = runScript(script, m.toPayload(payload), childTimeoutMs(timeoutSec));
     out(m.fromReply(reply));
   } catch {
     out({});

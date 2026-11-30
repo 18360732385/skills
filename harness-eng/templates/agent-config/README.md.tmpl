@@ -13,7 +13,7 @@
 
 | 路径 | 说明 |
 |---|---|
-| `rules/*.mdc` | Cursor 原生 frontmatter 规则；qoder/claude strip；trae/workbuddy 保留 FM |
+| `rules/*.mdc` | Cursor 原生 frontmatter 规则；claude/qoder 改写为官方 `paths:` frontmatter（按需加载）；trae/workbuddy 保留 FM |
 | `hooks/hooks.config.json` | hook 资产与各工具事件映射；无等价事件机制的工具不生成、不降级模拟 |
 | `hooks/*.js` | 统一 Cursor 协议脚本；Claude 族（claude/qoder/trae）经 `claude-adapter.js` 双向翻译 |
 | `mcp/servers.json` | （可选）MCP server SSOT；**含密即 vendored_shared 团队约定**，example_only 仓勿建 |

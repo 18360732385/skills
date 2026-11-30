@@ -4,7 +4,7 @@
  * allow=放行无输出；ask=确认（人类/护栏依据）；deny=仅阻断「高危环境且会话已多次 ask」。
  * 测试/验收环境宽松，预发/生产类环境趋严（环境名取自 GUARDED_SERVERS 正则捕获组）。
  *
- * 渲染占位：MYSQL_GUARD_SERVERS —— 受护栏 server 名正则（默认 mysql-(dev|test|uat)）。
+ * 渲染占位：MYSQL_GUARD_SERVERS —— 受护栏 server 名正则（land 默认 mysql-(local|dev|test|uat)；meta mysql_guard_servers 可覆盖）。
  *
  * 输入（Cursor beforeMCPExecution 协议）：
  *   { mcp_server_name, tool_name, tool_input: { arguments / sql / query / statement } }

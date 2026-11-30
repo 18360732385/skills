@@ -80,6 +80,7 @@ meta: ladder=… domains=… agents_variant=… glob_profile=… skill_version=�
 | 根 AGENTS 与分册严重漂移且无冲突裁决 | |
 | **分册 AGENTS 空壳**（`agents_variant=modules` 时分册仍大面积 `TODO(harness-eng)` 且无「改动路径速查」实表） | L0 **内容**缺口（不拦阶梯）；移交精填分册；**可跑** `node scripts/content-shell-scan.mjs --root <TARGET>` |
 | **Never do 无 Pn 回链**（红线行存在却无 `→ P\d+`） | L2 内容缺口；Never do 须 `一句话 → Pn`；**可跑** content-shell-scan |
+| **索引 / 契约漂移**（根 AGENTS 未索引 `rules/NN-*.mdc`；rules 内相对链接目标不存在；`jobs.md` 任务规模 ≠ `tasks/` 文件数；meta `mysql_guard_servers` ≠ guard 脚本正则） | L2 内容缺口；按 warn 逐条对齐真相；**可跑** content-shell-scan（`harness_warns=`） |
 | **路径速查空壳**（仍仅示例 / 大面积「待补」，且活跃 Pn ≥3） | L2 运营缺口；从 Never do / 改动路径补速查 |
 | **meta.ai_tools 与入口/镜像 rules 不一致**（入口缺失必记；`1x-contract-sync` 仅对 Codex / L0–L2 未镜像宿主必查。L3+/L5 全量镜像宿主看本宿主 `*-sync*`，缺 1x 不记此反模式） | |
 | `pitfalls.md` 稳定 ID 重号（`Pn` 重复、语义不同） | |

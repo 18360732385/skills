@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * content-shell-scan — audit 旁路：分册 AGENTS 空壳 + Never do↔Pn（不写盘）。
+ * content-shell-scan — audit 旁路：分册 AGENTS 空壳 + Never do↔Pn + 索引补检（不写盘）。
  *
  * Usage:
  *   node scripts/content-shell-scan.mjs --root <TARGET> [--json] [--help]
@@ -23,7 +23,9 @@ const HELP = `content-shell-scan — harness-eng audit 内容扫描（只读）
 
 说明:
   扫描子目录 AGENTS.md 的 TODO(harness-eng) 密度与「改动路径速查」实表；
-  扫描根 AGENTS Never do 的 → Pn 回链（对齐 lint-pitfalls warn 语义）。
+  扫描根 AGENTS Never do 的 → Pn 回链（对齐 lint-pitfalls warn 语义）；
+  补检：根 AGENTS 未索引的 rule、jobs 任务规模 vs tasks/ 文件数、
+        meta mysql_guard_servers vs guard 脚本正则、rules 内断链（均 warn）。
   exit 0 始终（findings 在输出里）；不改契约文件。
   规格见 modes/audit-report.md · modes/session-live.md
 `;
