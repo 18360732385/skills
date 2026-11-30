@@ -1,5 +1,6 @@
 /**
  * 0.7.54: upgrade_fix_hooks policy — replace | skip | auto.
+ * 0.8.16: candidate — leave the customized file, write a rendered candidate for manual merge.
  * auto: adapters always replace; other fix-hooks skip when structural customization detected.
  */
 import fs from "fs";
@@ -75,7 +76,7 @@ function endOfDeclaration(text, start) {
 
 /**
  * @param {unknown} raw
- * @returns {"replace"|"skip"|"auto"}
+ * @returns {"replace"|"skip"|"auto"|"candidate"}
  */
 export function normalizeUpgradeFixHooks(raw) {
   if (raw == null || raw === "") return "auto";
@@ -85,6 +86,9 @@ export function normalizeUpgradeFixHooks(raw) {
   }
   if (s === "false" || s === "skip" || s === "0" || s === "no" || s === "off") {
     return "skip";
+  }
+  if (s === "candidate" || s === "merge-candidate" || s === "preview") {
+    return "candidate";
   }
   if (s === "auto") return "auto";
   return "auto";
@@ -167,6 +171,8 @@ export function shouldReplaceFixHook(opts = {}) {
   }
   if (mode === "skip") return false;
   if (mode === "replace") return true;
+  // candidate still needs the replace action path so applyOne can gate + write the sidecar
+  if (mode === "candidate") return true;
   // auto
   if (UPGRADE_FIX_HOOK_ALWAYS_REPLACE.has(base)) return true;
   return true; // tentative replace; structural gate in applyOne
@@ -175,7 +181,7 @@ export function shouldReplaceFixHook(opts = {}) {
 /**
  * Final action after render is known.
  * @param {{ mode?: unknown, targetRel: string, diskText?: string, renderedText?: string, exists?: boolean }} opts
- * @returns {"create"|"replace"|"skip"}
+ * @returns {"create"|"replace"|"skip"|"candidate"}
  */
 export function decideFixHookAction(opts = {}) {
   const mode = normalizeUpgradeFixHooks(opts.mode);
@@ -184,6 +190,7 @@ export function decideFixHookAction(opts = {}) {
   if (!opts.exists) return "create";
   if (mode === "skip") return "skip";
   if (mode === "replace") return "replace";
+  if (mode === "candidate") return "candidate";
   // auto
   if (UPGRADE_FIX_HOOK_ALWAYS_REPLACE.has(base)) return "replace";
   if (

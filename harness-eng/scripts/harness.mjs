@@ -52,6 +52,7 @@ import {
   retireObsoleteWrappers,
 } from "./lib/obsolete-wrappers.mjs";
 import { runMetaStableCheck } from "./lib/meta-stable.mjs";
+import { warnSkillSeedDrift } from "./lib/skill-seeds.mjs";
 import { decodeJsonBuffer, parseJsonText, readJsonFile } from "./lib/json-read.mjs";
 import { applyPreauth, confirmKind, decideWriteAuth } from "./lib/write-confirm.mjs";
 import {
@@ -371,6 +372,46 @@ function loadMeta(root) {
   }
 }
 
+/** Keys owned by harness-meta; an omitted upgrade param must not fall back to render defaults. */
+const META_BACKFILL_KEYS = [
+  "ladder",
+  "domains",
+  "agents_variant",
+  "glob_profile",
+  "ai_tools",
+  "agent_config",
+  "rulehook",
+];
+
+function isUnsetParam(v) {
+  return v == null || v === "" || (Array.isArray(v) && v.length === 0);
+}
+
+/**
+ * 0.8.15: resume|upgrade 未显式传的 meta 键沿用磁盘 harness-meta。
+ * Without this, render's defaults (solo/standard/[]/L0) silently downgrade an
+ * existing install when the caller only passes a minimal params file.
+ * @param {object} params
+ * @param {object|null} meta parsed harness-meta
+ * @param {string} mode
+ * @returns {{ params: object, filled: string[] }}
+ */
+export function applyMetaDefaults(params, meta, mode) {
+  const next = { ...(params || {}) };
+  if (!meta || (mode !== "resume" && mode !== "upgrade")) {
+    return { params: next, filled: [] };
+  }
+  const filled = [];
+  for (const key of META_BACKFILL_KEYS) {
+    if (!isUnsetParam(next[key])) continue;
+    const v = meta[key];
+    if (isUnsetParam(v)) continue;
+    next[key] = v;
+    filled.push(key);
+  }
+  return { params: next, filled };
+}
+
 /** params 显式 true / L5，或目标仓 meta 已标 agent_config / L5。 */
 export function resolveLandAgentConfig(params, meta) {
   if (params && (params.agent_config === true || params.agent_config === "true")) return true;
@@ -445,12 +486,21 @@ function runSync(root) {
 }
 
 /** 0.7.26 DU-4: child chatter → stderr so harness stdout stays JSON-parseable when needed. */
-function forward(r, { stdoutToStderr = false } = {}) {
+function forward(r, { stdoutToStderr = false, label = "子进程" } = {}) {
+  // 0.8.15: spawnSync 失败（EPERM/ENOENT）时 status=null、stdout/stderr 为空；
+  // 不打印 r.error 会让 harness 静默 exit 1。
+  if (r && r.error) {
+    const code = r.error.code || r.error.errno || "spawn";
+    console.error(`harness: ${label}启动失败（${code}）：${r.error.message || r.error}`);
+  }
   if (r.stdout) {
     if (stdoutToStderr) process.stderr.write(r.stdout);
     else process.stdout.write(r.stdout);
   }
   if (r.stderr) process.stderr.write(r.stderr);
+  if (r.status === null && !r.error) {
+    console.error(`harness: ${label}未返回退出码（被信号终止或未启动）`);
+  }
   return r.status === null ? 1 : r.status;
 }
 
@@ -601,10 +651,16 @@ export function main(argv = process.argv) {
 
   const loaded = loadParams(args.params);
   enforceWriteAuth(args, true);
-  const applied = applyModeDefaults(loaded, mode, args.params);
+  const meta = loadMeta(args.root);
+  const backfilled = applyMetaDefaults(loaded, meta, mode);
+  if (backfilled.filled.length) {
+    console.error(
+      `harness: mode=${mode} 未显式传 ${backfilled.filled.join(", ")}，沿用 harness-meta 既有值（防默认值覆盖）`
+    );
+  }
+  const applied = applyModeDefaults(backfilled.params, mode, args.params);
   const params = applied.params;
   args.params = applied.paramsPath;
-  const meta = loadMeta(args.root);
   const agentConfig = resolveLandAgentConfig(params, meta);
 
   announceMode(mode);
@@ -629,7 +685,7 @@ export function main(argv = process.argv) {
     if (args.checkFreshness) {
       process.exit(runFreshnessCheck(args.root, skillRoot));
     }
-    const st = forward(runRender(args));
+    const st = forward(runRender(args), { label: "render.mjs" });
     if (st === 0) {
       maybeMigrateScorePolicy(args.root, mode, args.dryRun);
       maybeApplyGateProfile(args.root, params, mode, args.dryRun);
@@ -646,6 +702,7 @@ export function main(argv = process.argv) {
           migrateDocs: args.migrateDocs,
           coverageMode: args.migrateCoverage,
         });
+        warnSkillSeedDrift(args.root, skillRoot);
       }
     }
     process.exit(st);
@@ -658,7 +715,7 @@ export function main(argv = process.argv) {
 
   const beforeFresh = compareSyncFreshness(args.root, skillRoot);
   const rendered = runRender(args);
-  const renderStatus = forward(rendered);
+  const renderStatus = forward(rendered, { label: "render.mjs" });
   if (renderStatus !== 0) process.exit(renderStatus);
 
   maybeMigrateScorePolicy(args.root, mode, args.dryRun);
@@ -691,7 +748,7 @@ export function main(argv = process.argv) {
 
   const synced = runSync(args.root);
   // sync 的 [agent-config] 行不得污染 stdout（Agent 可能 JSON.parse land 输出）
-  const syncStatus = forward(synced, { stdoutToStderr: true });
+  const syncStatus = forward(synced, { stdoutToStderr: true, label: "scripts/agent-config/sync.mjs" });
   if (syncStatus === 0) {
     tipGitHooks(args.root, mode);
     if (mode === "upgrade") {
@@ -705,6 +762,7 @@ export function main(argv = process.argv) {
         migrateDocs: args.migrateDocs,
         coverageMode: args.migrateCoverage,
       });
+      warnSkillSeedDrift(args.root, skillRoot);
     }
   }
   process.exit(syncStatus);
