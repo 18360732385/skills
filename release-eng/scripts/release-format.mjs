@@ -246,7 +246,11 @@ export function featurePhraseFromBranch(source, slugCn = DEFAULT_REPO_PROFILE.br
   if (!raw || raw === "无/未识别") return "未识别来源分支";
   const parts = raw.split("/").filter(Boolean);
   const last = parts[parts.length - 1] || raw;
-  const slug = last.replace(/^\d{6}-/, "").replace(/^\d{4}-\d{2}-\d{2}-/, "");
+  // 去 2026-11-26- / 000- / 261130 等工单与日期前缀/后缀，摘要不再是一串编号
+  const slug = last
+    .replace(/^\d{4}-\d{2}-\d{2}-/, "")
+    .replace(/^\d+[-_]/, "")
+    .replace(/-\d{6}$/, "");
   const key = slug.toLowerCase();
   if (slugCn[key]) return slugCn[key];
   if (slugCn[slug]) return slugCn[slug];
@@ -257,7 +261,7 @@ export function featurePhraseFromBranch(source, slugCn = DEFAULT_REPO_PROFILE.br
     const p = part.toLowerCase();
     if (slugCn[p]) return slugCn[p];
   }
-  return `${slug} 相关能力`;
+  return slug;
 }
 
 /**
@@ -314,7 +318,20 @@ export function branchOneLineSummary(
   { slugCn = DEFAULT_REPO_PROFILE.branchSlugCn } = {}
 ) {
   const phrase = featurePhraseFromBranch(source, slugCn);
-  const generic = phrase === "未识别来源分支" || /相关能力$/.test(phrase);
+  const norm = (s) =>
+    String(s || "")
+      .replace(/^\d{4}-\d{2}-\d{2}-/, "")
+      .replace(/^\d+[-_]/, "")
+      .replace(/-\d{6}$/, "")
+      .toLowerCase();
+  const last = String(source || "")
+    .replace(/^refs\/remotes\/origin\//, "")
+    .replace(/^origin\//, "")
+    .split("/")
+    .filter(Boolean)
+    .pop() || "";
+  const echo = norm(phrase) === norm(last);
+  const generic = phrase === "未识别来源分支" || /相关能力$/.test(phrase) || echo;
   if (!generic) return phrase;
   for (const raw of subjects || []) {
     const p = toBusinessPhrase(raw);
@@ -401,7 +418,7 @@ export function formatMergeSourcesTableRows(mergeSources) {
     business.push({
       source: "环境支/未识别（合计）",
       count: noiseCount,
-      summary: "（已折叠，见 freeze.mergeSources noise=true）",
+      summary: "（已折叠）",
       folded: true,
     });
   }
@@ -447,8 +464,9 @@ export function unflattenKeyValue(obj, dotted, value) {
 
 /**
  * 简单 YAML dump；comments 为点分键 → 中文说明，写在键**上一行** `# …`（与键同缩进）。
+ * rawKeys：源 yml 未加引号的标量键；布尔/数字按原类型输出，不再被强制加引号。
  */
-export function dumpYaml(obj, indent = 0, { comments = {}, prefix = "" } = {}) {
+export function dumpYaml(obj, indent = 0, { comments = {}, prefix = "", rawKeys = null } = {}) {
   const pad = " ".repeat(indent);
   const lines = [];
   if (obj == null || typeof obj !== "object" || Array.isArray(obj)) {
@@ -462,20 +480,21 @@ export function dumpYaml(obj, indent = 0, { comments = {}, prefix = "" } = {}) {
     if (comment) lines.push(comment);
     if (v !== null && typeof v === "object" && !Array.isArray(v)) {
       lines.push(`${pad}${k}:`);
-      const nested = dumpYaml(v, indent + 2, { comments, prefix: dotted });
+      const nested = dumpYaml(v, indent + 2, { comments, prefix: dotted, rawKeys });
       if (nested) lines.push(nested);
     } else {
-      lines.push(`${pad}${k}: ${yamlScalar(v)}`);
+      lines.push(`${pad}${k}: ${yamlScalar(v, { raw: Boolean(rawKeys?.has?.(dotted)) })}`);
     }
   }
   return lines.join("\n");
 }
 
-function yamlScalar(v) {
+function yamlScalar(v, { raw = false } = {}) {
   if (v == null) return "null";
   if (typeof v === "boolean" || typeof v === "number") return String(v);
   const s = String(v);
   if (s === "") return '""';
+  if (raw && /^(true|false|null|yes|no|[-+]?\d+(?:\.\d+)?)$/i.test(s)) return s;
   if (/^[\w./@+-]+$/i.test(s) && !/^(true|false|null|yes|no)$/i.test(s)) return s;
   return JSON.stringify(s);
 }
@@ -507,16 +526,20 @@ export function formatConfigAsYamlMd(configRows) {
     if (isYml) {
       const tree = {};
       const comments = {};
+      const rawKeys = new Set();
       for (const r of list) {
         const key = r.键 || r.key;
         if (!key) continue;
         const val = r.值 !== undefined && r.值 !== "" ? r.值 : r.变更 === "removed" ? "（删除）" : "";
         unflattenKeyValue(tree, key, val);
+        if (r.原样 === true) rawKeys.add(key);
         const desc = r.说明 || r.description;
-        if (desc && desc !== "待补") comments[key] = desc;
+        const before = r.原值 != null && String(r.原值) !== "" ? `原值 ${r.原值}` : "";
+        const note = [desc && desc !== "待补" ? desc : "", before].filter(Boolean).join("；");
+        if (note) comments[key] = note;
       }
       lines.push("```yaml");
-      lines.push(dumpYaml(tree, 0, { comments }) || "# （无键）");
+      lines.push(dumpYaml(tree, 0, { comments, rawKeys }) || "# （无键）");
       lines.push("```");
     } else {
       lines.push("| 键 | 说明 | 值 | 目标 profile | 已确认 |");

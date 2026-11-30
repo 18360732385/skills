@@ -28,11 +28,12 @@ import {
   validateSqlDir,
   validateSqlFormat,
 } from "./release-format.mjs";
-import { readSkillVersion } from "./lib/skill-version.mjs";
+import { readSkillVersion, resolveSkillRoot, isConsumerSnapshot } from "./lib/skill-version.mjs";
 import { checkConsumerSnapshot } from "./lib/snapshot-version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const skillRoot = path.resolve(__dirname, "..");
+const skillRoot = resolveSkillRoot(__dirname);
+const snapshotRun = isConsumerSnapshot(__dirname);
 
 function parseArgs(argv) {
   const out = {
@@ -200,6 +201,7 @@ function main() {
           ok: false,
           step: "sync-scripts",
           error: "snapshot_version_mismatch",
+          selfCheck: snapshotRun,
           skillVersion,
           snapshotVersion: snap.version,
           hint: "node scripts/release.mjs sync-scripts -- --root . --apply  或  --allow-drift",
@@ -325,9 +327,13 @@ function main() {
     snapshot: {
       checked: snap.exists,
       ok: snap.ok || args.allowDrift,
+      selfCheck: snapshotRun,
       skillVersion,
       snapshotVersion: snap.version,
       allowDrift: args.allowDrift,
+      note: snapshotRun
+        ? "运行的是消费仓快照：只能自证 VERSION，与 canonical skill 的漂移请在源仓执行 sync-scripts --check"
+        : null,
     },
     aiTrack: args.aiTrack ? "prompt-ready" : "skipped",
     aiTrackPrompt: args.aiTrack ? aiTrackPrompt : null,

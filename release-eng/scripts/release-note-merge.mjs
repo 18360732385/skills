@@ -18,6 +18,7 @@
  */
 import { spawnSync } from "child_process";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import {
@@ -55,6 +56,7 @@ import {
   bundleSqlVolumeWarning,
 } from "./release-format.mjs";
 import { readTextFile } from "./lib/text-encoding.mjs";
+import { readSkillVersion, isConsumerSnapshot } from "./lib/skill-version.mjs";
 import { buildArtifactsJson, loadJobsCatalog } from "./release-freeze-enrich.mjs";
 import { runSqlBundle } from "./release-sql-bundle.mjs";
 import { DEFAULT_REPO_PROFILE, loadRepoProfile } from "./lib/repo-profile.mjs";
@@ -232,10 +234,6 @@ export function buildGitSection(freeze, { slugCn = DEFAULT_REPO_PROFILE.branchSl
         `| ${esc(shortCommitHash(c.hash))} | ${esc(c.author)} | ${esc(c.date)} | ${esc(c.subject)} |`
       );
   }
-  if (commitView.truncated) {
-    lines.push("");
-    lines.push(remoteHintLine(url || null, host));
-  }
   lines.push("");
   lines.push(`### ${H3_GIT.merges}`);
   lines.push("");
@@ -268,8 +266,17 @@ function truncateCommits(rows) {
   return truncateDisplay(rows, COMMIT_DISPLAY_MAX, COMMIT_DISPLAY_HEAD, COMMIT_DISPLAY_TAIL);
 }
 
+function sqlRowPath(row) {
+  return String(row?.路径 || row?.path || row?.脚本 || row?.script || row?.stableId || "");
+}
+
+/** 约定 ⑤：`docs/db/table/*_change.sql` 仅作对照，不进发版单 SQL 条数/样表。 */
+function isDbChangeSqlRow(row) {
+  return /_change\.sql$/i.test(sqlRowPath(row));
+}
+
 export function buildSqlSection(draft, kindByBasename = null) {
-  const rows = draft?.sql || [];
+  const rows = (draft?.sql || []).filter((r) => !isDbChangeSqlRow(r));
   const lines = [];
   lines.push(`## ${H2.sql}`);
   lines.push("");
@@ -287,7 +294,7 @@ export function buildSqlSection(draft, kindByBasename = null) {
     );
     const sample = rows.slice(0, SECTION_SAMPLE_MAX);
     lines.push("");
-    lines.push("| # | 脚本 | 类型 | 动作 |");
+    lines.push("| SQL序 | 脚本 | 类型 | 动作 |");
     lines.push("|---|---|---|---|");
     sample.forEach((r, i) => {
       const name = basenameOf(r.stableId || r.脚本 || r.path || r.script || "—") || "—";
@@ -303,6 +310,8 @@ export function buildSqlSection(draft, kindByBasename = null) {
       lines.push("");
       lines.push(`> 其余 ${rows.length - sample.length} 条详见 [sql/README.md](./sql/README.md)。`);
     }
+    lines.push("");
+    lines.push("> 样表按 **SQL 序**展示；实际执行顺序以整理文件 `DDL → DML` 为准。");
   }
   lines.push("");
   lines.push("<!-- auto:sql:end -->");
@@ -336,13 +345,13 @@ function buildConfigSection(freeze) {
   return lines.join("\n");
 }
 
-export function buildJobsSection(freeze) {
+export function buildJobsSection(freeze, { status = "已定版" } = {}) {
   const rows = freeze.draft?.jobs || [];
   const lines = [];
   lines.push(`## ${H2.jobs}`);
   lines.push("");
   lines.push(
-    "> 目标 profile = `prod`。明细（code / 名称 / cron / 默认参数 / 引用）见包内 [jobs/README.md](./jobs/README.md)。"
+    "> 目标 profile = `prod`。明细（code / 名称 / cron / 来源 / 动作 / 默认参数 / 引用）见包内 [jobs/README.md](./jobs/README.md)。"
   );
   lines.push("");
   lines.push("<!-- auto:jobs:start -->");
@@ -350,48 +359,60 @@ export function buildJobsSection(freeze) {
   if (!rows.length) {
     lines.push("本版无定时任务变更。");
   } else {
+    const involved = rows.filter((r) => /涉及/.test(String(r.变更类型 || ""))).length;
+    const changed = rows.length - involved;
     lines.push(
-      `本版定时任务：**${rows.length}** 条 → 明细见 [jobs/README.md](./jobs/README.md)。`
+      `本版涉及定时任务：**${rows.length}** 条（新建/改 Cron ${changed} 条，仅涉及 ${involved} 条）→ 明细见 [jobs/README.md](./jobs/README.md)。`
     );
     const sample = rows.slice(0, SECTION_SAMPLE_MAX);
     lines.push("");
-    lines.push("| # | taskCode | 名称 | cron |");
-    lines.push("|---|---|---|---|");
+    lines.push("| # | taskCode | 名称 | cron | 来源 | 动作 |");
+    lines.push("|---|---|---|---|---|---|");
     sample.forEach((r, i) => {
       const code =
         r.taskCode || r["task / cron 键"] || r.stableId || r.cronKey || "—";
       const name = r.description || r.说明 || r.displayName || "—";
       const cron = r.cron || r["默认表达式"] || "—";
-      lines.push(`| ${i + 1} | \`${esc(code)}\` | ${esc(name)} | \`${esc(cron)}\` |`);
+      const source = r.cronSource || "—";
+      const action = r.变更类型 || "—";
+      lines.push(
+        `| ${i + 1} | \`${esc(code)}\` | ${esc(name)} | \`${esc(cron)}\` | ${esc(source)} | ${esc(action)} |`
+      );
     });
     if (rows.length > sample.length) {
       lines.push("");
       lines.push(
-        `> 其余 ${rows.length - sample.length} 条详见 [jobs/README.md](./jobs/README.md)（code / 名称 / cron / 默认参数 / 引用）。`
+        `> 其余 ${rows.length - sample.length} 条详见 [jobs/README.md](./jobs/README.md)（含动作 / cron 来源 / 默认参数 / 引用）。`
       );
     }
   }
   lines.push("");
-  // jobs ↔ config 交叉：仅本版 draft 任务；全库附录不落正文
+  // jobs ↔ config 交叉：已按 head 树全量配置核对；正文只展示前 5 条
   const gaps = freeze.jobsConfigGaps || [];
   if (gaps.length) {
+    const draftLabel = /draft|草稿/i.test(String(status)) ? "本版 draft" : "本版";
     lines.push(
-      `> **jobs ↔ config 交叉（本版 draft：${gaps.length} 个任务缺 cron 表达式键）**：下列任务的 cron 表达式键未在 prod 配置（application-prod.yml / Nacos overlay）中找到，可能由 Nacos DataId 提供，或本次未随 prod yml 上线；请勿手工编造键值。`
+      `> **jobs ↔ config 交叉（${draftLabel}：${gaps.length} 个任务 cron 键未命中）**：已按 head 树全量配置（基座 application.yml / prod / Nacos overlay）核对；仍未命中的键可能由远端 Nacos 提供，请勿手工编造键值。`
     );
     lines.push("");
     lines.push("| taskCode | cron 键 | 真相 | 说明 |");
     lines.push("|---|---|---|---|");
-    for (const g of gaps) {
+    const shown = gaps.slice(0, SECTION_SAMPLE_MAX);
+    for (const g of shown) {
       lines.push(
         `| ${esc(g.taskCode || "—")} | \`${esc(g.cronKey)}\` | ${esc(g.truthPath || "—")} | ${esc(g.displayName || "—")} |`
       );
+    }
+    if (gaps.length > shown.length) {
+      lines.push("");
+      lines.push(`> 其余 ${gaps.length - shown.length} 条见 [jobs/README.md](./jobs/README.md#cron-键未命中)。`);
     }
     lines.push("");
   }
   const appendixN = (freeze.jobsConfigGapsAppendix || []).length;
   if (appendixN) {
     lines.push(
-      `> 另有 ${appendixN} 条全库 catalog 缺 cron 键附录（见 freeze JSON \`jobsConfigGapsAppendix\`；不展开）。`
+      `> 另有 ${appendixN} 条全库 catalog 任务未在配置中找到 cron 键（不展开；以仓库 jobs 契约为准）。`
     );
     lines.push("");
   }
@@ -556,6 +577,49 @@ function replaceHeadingSection(text, headingLine, newSection) {
   return next.join("\n");
 }
 
+/** 章节正文的前言：`## 标题` 之后、auto 标记之前。 */
+function sectionPreamble(section) {
+  const lines = String(section).split(/\r?\n/);
+  const start = lines.findIndex((l) => /^<!--\s*auto:[^:]+:start\s*-->/.test(l));
+  return lines
+    .slice(1, start < 0 ? lines.length : start)
+    .join("\n")
+    .trim();
+}
+
+/** 刷新 auto 段前言（前言在 marker 外，replaceMarked 不会动它；旧稿会保留骨架陈词）。 */
+function replacePreamble(text, heading, preamble) {
+  if (!preamble) return text;
+  const lines = String(text).split(/\r?\n/);
+  const start = lines.findIndex((l) => matchH2(l, heading));
+  if (start < 0) return text;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^##\s/.test(lines[i])) {
+      end = i;
+      break;
+    }
+  }
+  const block = String(preamble).trim().split(/\r?\n/);
+  let qStart = -1;
+  let qEnd = -1;
+  for (let i = start + 1; i < end; i++) {
+    if (/^<!--\s*auto:/.test(lines[i])) break;
+    if (/^>/.test(lines[i])) {
+      qStart = i;
+      qEnd = i;
+      while (qEnd + 1 < end && /^>/.test(lines[qEnd + 1])) qEnd++;
+      break;
+    }
+  }
+  if (qStart >= 0) {
+    return [...lines.slice(0, qStart), ...block, ...lines.slice(qEnd + 1)].join("\n");
+  }
+  let insertAt = start + 1;
+  while (insertAt < end && lines[insertAt].trim() === "") insertAt++;
+  return [...lines.slice(0, insertAt), ...block, "", ...lines.slice(insertAt)].join("\n");
+}
+
 export function applySections(text, freeze, opts = {}) {
   let out = ensureSummaryInMeta(text);
   out = normalizeSectionHeadings(out);
@@ -564,7 +628,7 @@ export function applySections(text, freeze, opts = {}) {
   const gitFull = buildGitSection(freeze, { slugCn: opts.slugCn });
   const sqlFull = buildSqlSection(draft);
   const configFull = buildConfigSection(freeze);
-  const jobsFull = buildJobsSection(freeze);
+  const jobsFull = buildJobsSection(freeze, { status: opts.status });
   const summaryInner = buildSummaryInner(freeze);
 
   let marked = replaceMarked(out, "summary", summaryInner);
@@ -618,6 +682,11 @@ export function applySections(text, freeze, opts = {}) {
     const r = replaceHeadingSection(out, "定时任务", jobsFull);
     if (r != null) out = r;
   }
+
+  out = replacePreamble(out, "Git 定版", sectionPreamble(gitFull));
+  out = replacePreamble(out, "数据库与 SQL", sectionPreamble(sqlFull));
+  out = replacePreamble(out, "配置项", sectionPreamble(configFull));
+  out = replacePreamble(out, "定时任务", sectionPreamble(jobsFull));
 
   return out;
 }
@@ -728,9 +797,13 @@ ${svcRows}
 
 ## ${H2.third}
 
+<!-- manual:start -->
+
 | 依赖 | 变更说明 | 已确认 |
 |---|---|---|
 | | 无 | |
+
+<!-- manual:end -->
 
 ## ${H2.steps}
 
@@ -803,6 +876,31 @@ function dirExists(root, name) {
   }
 }
 
+const NON_SERVICE_BUCKETS = new Set([
+  "scripts",
+  "api-docs",
+  "sql",
+  "config",
+  "fixtures",
+  "tests",
+  "test",
+  "e2e",
+  "node_modules",
+  "target",
+  "build",
+  "dist",
+  "coverage",
+  "public",
+  "static",
+  "assets",
+]);
+
+/** 非服务目录：隐藏目录（.claude/.apifox…）、文档/脚本/构建产物等。 */
+function isNonServiceBucket(name) {
+  if (!name || name.startsWith(".")) return true;
+  return NON_SERVICE_BUCKETS.has(name.toLowerCase());
+}
+
 export function inferServices(root, freeze, profile = DEFAULT_REPO_PROFILE) {
   const stats = freeze.pathStats || {};
   const known = Array.isArray(profile?.knownServices) && profile.knownServices.length
@@ -821,6 +919,7 @@ export function inferServices(root, freeze, profile = DEFAULT_REPO_PROFILE) {
     if (!n || bucket === "其它" || bucket === "docs/" || bucket === "db/migration") continue;
     const name = String(bucket).replace(/\/$/, "");
     if (known.includes(name)) continue;
+    if (isNonServiceBucket(name)) continue;
     if (!/^[a-zA-Z0-9._-]+$/.test(name)) continue;
     if (rows.some((r) => r[0] === name)) continue;
     rows.push([name, "是", loadModuleBlurb(root, name, blurbs)]);
@@ -833,9 +932,13 @@ export function inferServices(root, freeze, profile = DEFAULT_REPO_PROFILE) {
   const block = [
     `## ${H2.services}`,
     "",
+    "<!-- auto:services:start -->",
+    "",
     "| 服务/模块 | 是否涉及 | 说明 |",
     "|---|---|---|",
     ...rows.map((r) => `| ${r[0]} | ${r[1]} | ${esc(r[2])} |`),
+    "",
+    "<!-- auto:services:end -->",
   ].join("\n");
   return block;
 }
@@ -1010,28 +1113,48 @@ export function buildJobsSummaryMd(root, freeze, head, bundleDir = null) {
 
     const code = info?.taskCode || r.taskCode || disk?.taskCode || key || "—";
     const name = info?.displayName || r.说明 || disk?.displayName || "—";
-    const cron = info?.defaultCron || disk?.defaultCron || "—";
+    const rowCron = r.cron && r.cron !== "—" ? r.cron : null;
+    const cron = rowCron || info?.defaultCron || disk?.defaultCron || "—";
+    const cronSource = r.cronSource || (rowCron ? "prod" : "默认");
+    const action = r.变更类型 || "—";
     const params = info?.defaultParams || "—";
     const link = jobTruthLink(jobsDirAbs, root, truth);
-    table.push({ code, name, cron, params, link });
+    table.push({ code, name, cron, cronSource, action, params, link });
   }
   if (!table.length) return null;
 
   const lines = [];
-  lines.push(`# 定时任务清单（本版 ${table.length} 项）`);
+  lines.push(`# 定时任务清单（本版涉及 ${table.length} 项）`);
   lines.push("");
   lines.push(
     `> 生成：${nowChinaTime()}（Asia/Shanghai）；目标 profile = \`prod\`。引用文件指向仓库 \`docs/jobs/tasks/\` 真相（SSOT），调度契约以真相为准。`
   );
   lines.push("");
-  lines.push("| code | 名称 | cron 表达式 | 默认参数 | 引用文件 |");
-  lines.push("|---|---|---|---|---|");
+  lines.push("| code | 名称 | cron 表达式 | cron 来源 | 动作 | 默认参数 | 引用文件 |");
+  lines.push("|---|---|---|---|---|---|---|");
   for (const t of table) {
     lines.push(
-      `| \`${esc(t.code)}\` | ${esc(t.name)} | \`${esc(t.cron)}\` | ${esc(t.params)} | ${t.link} |`
+      `| \`${esc(t.code)}\` | ${esc(t.name)} | \`${esc(t.cron)}\` | ${esc(t.cronSource)} | ${esc(t.action)} | ${esc(t.params)} | ${t.link} |`
     );
   }
   lines.push("");
+  const gaps = freeze.jobsConfigGaps || [];
+  if (gaps.length) {
+    lines.push("## cron 键未命中");
+    lines.push("");
+    lines.push(
+      "> 已按 head 树全量配置（基座 application.yml / prod / Nacos overlay）核对；仍未命中的键可能由远端 Nacos 提供，请勿手工编造键值。"
+    );
+    lines.push("");
+    lines.push("| taskCode | cron 键 | 真相 | 说明 |");
+    lines.push("|---|---|---|---|");
+    for (const g of gaps) {
+      lines.push(
+        `| \`${esc(g.taskCode || "—")}\` | \`${esc(g.cronKey)}\` | ${esc(g.truthPath || "—")} | ${esc(g.displayName || "—")} |`
+      );
+    }
+    lines.push("");
+  }
   return lines.join("\n");
 }
 
@@ -1205,7 +1328,7 @@ function applyBundleSection(text, copied) {
     .replace(/^[\s\S]*?<!-- auto:bundle:start -->\n*/, "")
     .replace(/\n*<!-- auto:bundle:end -->[\s\S]*$/, "");
   const marked = replaceMarked(text, "bundle", inner);
-  if (marked != null) return marked;
+  if (marked != null) return replacePreamble(marked, "包内附属文件", sectionPreamble(full));
   const replaced = replaceHeadingSection(text, "包内附属文件", full);
   if (replaced != null) return replaced;
   // 插在「第三方」之前
@@ -1313,21 +1436,55 @@ identity 约定（0.4+）：release-V{yyMMdd} ← --release-date；勿用分支�
   }
 
   text = patchMeta(text, meta);
-  text = applySections(text, freeze, { slugCn: profile.branchSlugCn });
+  text = applySections(text, freeze, { slugCn: profile.branchSlugCn, status: args.status });
 
   const svc = inferServices(args.root, freeze, profile);
+  const svcPlaceholders = (svc.match(/（待补）/g) || []).length;
   const svcReplaced = replaceHeadingSection(text, "涉及服务与模块", svc);
   if (svcReplaced != null) text = svcReplaced;
 
   let bundleResult = { copied: [], warnings: [] };
+  if (isConsumerSnapshot(__dirname)) {
+    let sv = "";
+    try {
+      sv = readSkillVersion(__dirname);
+    } catch {
+      /* ignore */
+    }
+    bundleResult.warnings.push(
+      `运行的是消费仓快照 release-eng ${sv || "?"}：只能自证 VERSION；与 canonical skill 的漂移请在源仓执行 sync-scripts --check`
+    );
+  }
+  if (svcPlaceholders) {
+    bundleResult.warnings.push(
+      `涉及服务/模块说明待补 ${svcPlaceholders} 行：请在模块 AGENTS.md/README.md 或 repo-profile.moduleBlurbs 补一句话`
+    );
+  }
+  if (!/draft|草稿/i.test(String(args.status))) {
+    const draftHits = (text.match(/本版 draft|draft 中|draft：|draft:/gi) || []).length;
+    if (draftHits) {
+      bundleResult.warnings.push(
+        `已定版单仍含 draft 字样 ${draftHits} 处（自动段已按状态改写；人工段请自行核对）`
+      );
+    }
+  }
   const indexPath = path.join(args.root, "docs", "releases", "releases.md");
   const indexPlan = args.updateIndex
     ? planIndexUpsert(args, meta, bundle.relNote)
     : null;
 
   if (args.dryRun) {
-    const planCopied = args.bundleFiles ? planBundleFiles(freeze, sqlProfile) : [];
-    text = applyBundleSection(text, planCopied);
+    const dry = args.bundleFiles
+      ? simulateBundleWrite(args.root, bundle.bundleDir, freeze, meta, sqlProfile, args)
+      : { copied: [], warnings: [], sqlBundleResult: null };
+    bundleResult.warnings.push(...dry.warnings);
+    if (dry.sqlBundleResult?.ok) {
+      text = applySqlKindSection(text, freeze.draft, dry.sqlBundleResult.sqlBundles);
+    }
+    text = applyBundleSection(text, dry.copied);
+    const sqlBundles = dry.sqlBundleResult?.sqlBundles?.map((b) => b.path) || [];
+    const sqlStats = dry.sqlBundleResult?.statsPath || null;
+    const bundleCopies = dry.copied.length - sqlBundles.length - (sqlStats ? 1 : 0);
     let indexRow = null;
     if (indexPlan) {
       const cur = readText(indexPath) || "";
@@ -1347,7 +1504,13 @@ identity 约定（0.4+）：release-V{yyMMdd} ← --release-date；勿用分支�
             jobs: freeze.draft?.jobs?.length || 0,
           },
           changeObjects: freeze.changeObjects?.length || 0,
-          bundleFiles: planCopied.length,
+          bundleFiles: dry.copied.length,
+          bundleCopies,
+          sqlBundles,
+          sqlStats,
+          sqlBundleOk: dry.sqlBundleResult ? dry.sqlBundleResult.ok : null,
+          servicePlaceholders: svcPlaceholders,
+          warnings: bundleResult.warnings,
           prior: freeze.priorRelease?.path || null,
           todoPlaceholders: freeze.todoPlaceholders?.length || 0,
           jobsConfigGaps: freeze.jobsConfigGaps?.length || 0,
@@ -1481,6 +1644,10 @@ identity 约定（0.4+）：release-V{yyMMdd} ← --release-date；勿用分支�
     }
   }
 
+  const writtenSqlBundles = sqlBundleResult?.sqlBundles?.map((b) => b.path) || [];
+  const writtenSqlStats = sqlBundleResult?.statsPath || null;
+  const bundleCopies =
+    bundleResult.copied.length - writtenSqlBundles.length - (writtenSqlStats ? 1 : 0);
   console.log(
     JSON.stringify(
       {
@@ -1495,8 +1662,11 @@ identity 约定（0.4+）：release-V{yyMMdd} ← --release-date；勿用分支�
         },
         changeObjects: freeze.changeObjects?.length || 0,
         bundleFiles: bundleResult.copied.length,
-        sqlBundles: sqlBundleResult?.sqlBundles?.map((b) => b.path) || [],
-        sqlStats: sqlBundleResult?.statsPath || null,
+        bundleCopies,
+        sqlBundles: writtenSqlBundles,
+        sqlStats: writtenSqlStats,
+        sqlBundleOk: sqlBundleResult ? sqlBundleResult.ok : null,
+        servicePlaceholders: svcPlaceholders,
         warnings: bundleResult.warnings,
         prior: freeze.priorRelease?.path || null,
         todoPlaceholders: freeze.todoPlaceholders?.length || 0,
@@ -1540,27 +1710,66 @@ function attachSqlProfile(args) {
   return null;
 }
 
-function planBundleFiles(freeze, sqlProfile = null) {
-  const groups = collectDraftBundlePaths(freeze, sqlProfile);
-  const out = [];
-  for (const [kind, paths] of Object.entries(groups)) {
-    for (const src of paths) {
-      out.push({
-        kind,
-        bundlePath:
-          kind === "sql" ? `sql/refs/${path.basename(src)}` : `${kind}/${path.basename(src)}`,
-        sourcePath: src,
+/**
+ * dry-run：在临时目录完整预演 copyBundleFiles + runSqlBundle，返回将写入的 copied 列表。
+ * 这样 bundleFiles 计数包含自动生成的 DDL/DML 整理文件与 sql/README.md，与真实写盘一致。
+ */
+function simulateBundleWrite(root, bundleDir, freeze, meta, sqlProfile, args) {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "release-eng-note-dry-"));
+  try {
+    const copy = copyBundleFiles(root, tmpDir, freeze, meta.head, sqlProfile);
+    const warnings = [...copy.warnings];
+    let sqlBundleResult = null;
+    if (copy.copied.some((c) => c.kind === "sql")) {
+      const releaseDate = resolveReleaseDate(meta);
+      const priorArt = path.join(bundleDir, "artifacts.json");
+      const sourcePathByBasename = new Map();
+      for (const c of copy.copied) {
+        if (c.kind === "sql") {
+          sourcePathByBasename.set(path.basename(c.bundlePath), c.sourcePath);
+        }
+      }
+      sqlBundleResult = runSqlBundle({
+        bundleDir: tmpDir,
+        releaseDate,
+        freeze,
+        root,
+        aiJsonPath: args.sqlAiJson
+          ? path.isAbsolute(args.sqlAiJson)
+            ? args.sqlAiJson
+            : path.join(root, args.sqlAiJson)
+          : null,
+        priorArtifactsPath: fs.existsSync(priorArt) ? priorArt : null,
+        skipAiClassify: args.skipAiClassify,
+        sourcePathByBasename,
+        sqlProfile,
       });
+      warnings.push(...(sqlBundleResult.warnings || []));
+      if (sqlBundleResult.ok) {
+        for (const b of sqlBundleResult.sqlBundles || []) {
+          copy.copied.push({
+            kind: "sql-bundle",
+            bundlePath: b.path,
+            sourcePath: `← sql/refs/ × ${b.sourceCount}（${b.kind}）`,
+          });
+        }
+        if (sqlBundleResult.statsPath) {
+          copy.copied.push({
+            kind: "sql-stats",
+            bundlePath: sqlBundleResult.statsPath,
+            sourcePath: "← 本版 SQL 统计（DDL/DML 条数 + 提交人执行序）",
+          });
+        }
+      } else {
+        warnings.push(
+          `SQL 整理预演未通过（真实写盘会中止）：${(sqlBundleResult.errors || []).join("; ")}`
+        );
+      }
     }
+    return { copied: copy.copied, warnings, sqlBundleResult };
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-  if ((freeze.draft?.jobs || []).length) {
-    out.push({
-      kind: "jobs",
-      bundlePath: "jobs/README.md",
-      sourcePath: `docs/jobs/tasks/（汇总 ${freeze.draft.jobs.length} 项）`,
-    });
-  }
-  return out;
 }
 
 const isMain =

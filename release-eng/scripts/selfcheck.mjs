@@ -1522,9 +1522,9 @@ app.both: 9 # 行尾应输
     assert(draftKeys.includes("timeout-batch-size"), "N11 added key in draft");
     assert(
       (out.draft?.config || []).some(
-        (r) => r.键 === "unpaid-timeout-minutes" && r.值 === "30→45"
+        (r) => r.键 === "unpaid-timeout-minutes" && r.值 === "45" && r.原值 === "30"
       ),
-      "N11 draft value shows old→new"
+      "N11 draft value keeps new value + before separately"
     );
     assert(!suppressedKeys.includes("unpaid-timeout-minutes"), "N11 changed not suppressed");
     assert(suppressedKeys.includes("legacy.static"), "N11 baseline identity still suppresses non-value-change");
@@ -2776,7 +2776,7 @@ function runSealCheckBin(root, noteRel, extraArgs = []) {
   assert(/本版 SQL：\*\*2\*\* 条/.test(withSql), "037 有 SQL 写条数");
   assert(/\[sql\/README\.md\]\(\.\/sql\/README\.md\)/.test(withSql), "037 有 SQL 链到 sql/README.md");
   assert(!/\|\s*执行序\s*\|/.test(withSql), "037 有 SQL 不写执行序表");
-  assert(/\|\s*#\s*\|\s*脚本\s*\|\s*类型\s*\|\s*动作\s*\|/.test(withSql), "045 SQL 章展示前 5 条样表");
+  assert(/\|\s*SQL序\s*\|\s*脚本\s*\|\s*类型\s*\|\s*动作\s*\|/.test(withSql), "045 SQL 章展示前 5 条样表");
 
   const manySql = merge.buildSqlSection({
     sql: Array.from({ length: 8 }, (_, i) => ({
@@ -2851,7 +2851,7 @@ function runSealCheckBin(root, noteRel, extraArgs = []) {
   const jobsMd = merge.buildJobsSection({
     draft: { jobs: [{ taskCode: "a", "task / cron 键": "a.cron" }] },
   });
-  assert(/本版定时任务：\*\*1\*\* 条/.test(jobsMd), "038 jobs 条数摘要");
+  assert(/本版涉及定时任务：\*\*1\*\* 条/.test(jobsMd), "038 jobs 条数摘要");
   assert(/jobs\/README\.md/.test(jobsMd), "038 jobs 链 README");
   assert(!/\|\s*task \/ cron 键\s*\|/.test(jobsMd), "038 jobs 无变更表");
 
@@ -3518,6 +3518,14 @@ function runSealCheckBin(root, noteRel, extraArgs = []) {
               "目标 profile": "prod",
               已确认: "是",
             },
+            {
+              执行序: 2,
+              脚本: "order_change.sql",
+              路径: "docs/db/table/order_change.sql",
+              动作: "新增/变更",
+              "目标 profile": "prod",
+              已确认: "是",
+            },
           ],
           config: [],
           jobs: [],
@@ -3529,33 +3537,56 @@ function runSealCheckBin(root, noteRel, extraArgs = []) {
       }),
       "utf8"
     );
-    const r = spawnSync(
-      process.execPath,
-      [
-        mergeBin,
-        "--root",
-        sqlWork,
-        "--note",
-        `docs/releases/${id}/${id}.md`,
-        "--freeze-json",
-        freezePath,
-        "--identity",
-        id,
-        "--release-date",
-        "2026-12-03",
-        "--release-branch",
-        "release/V261203",
-        "--owner",
-        "tester",
-        "--head",
-        "HEAD",
-        "--first-release",
-      ],
-      { encoding: "utf8" }
+    const mergeArgs = [
+      mergeBin,
+      "--root",
+      sqlWork,
+      "--note",
+      `docs/releases/${id}/${id}.md`,
+      "--freeze-json",
+      freezePath,
+      "--identity",
+      id,
+      "--release-date",
+      "2026-12-03",
+      "--release-branch",
+      "release/V261203",
+      "--owner",
+      "tester",
+      "--head",
+      "HEAD",
+      "--first-release",
+    ];
+    const dry = spawnSync(process.execPath, [...mergeArgs, "--dry-run"], {
+      encoding: "utf8",
+    });
+    assert(dry.status === 0, `047 note-merge dry-run exit 0（${dry.stderr || ""}）`);
+    const dryJson = JSON.parse(dry.stdout || "{}");
+    assert(
+      dryJson.bundleFiles === 3,
+      `047 dry-run bundleFiles counts generated DDL+stats（got ${dryJson.bundleFiles}）`
     );
+    assert(dryJson.bundleCopies === 1, "047 dry-run bundleCopies counts refs only");
+    assert(dryJson.sqlBundleOk === true, "047 dry-run simulates sql bundle");
+    const r = spawnSync(process.execPath, mergeArgs, { encoding: "utf8" });
     assert(r.status === 0, "047 classic CREATE note-merge exits 0 without sql-ai-json");
+    const writtenJson = JSON.parse(r.stdout || "{}");
+    assert(
+      writtenJson.bundleFiles === dryJson.bundleFiles,
+      "047 dry-run bundleFiles equals actual write count"
+    );
     const note = fs.readFileSync(path.join(sqlWork, "docs", "releases", id, `${id}.md`), "utf8");
     assert(/V1__create_order\.sql` \| DDL \|/.test(note), "047 sql sample type is DDL");
+    assert(/本版 SQL：\*\*1\*\* 条/.test(note), "047 _change.sql is excluded from note SQL count");
+    assert(!/order_change\.sql/.test(note), "047 _change.sql is excluded from note SQL section");
+    const artifactsJson = JSON.parse(
+      fs.readFileSync(path.join(sqlWork, "docs", "releases", id, "artifacts.json"), "utf8")
+    );
+    assert(
+      artifactsJson.sql.length === 1 &&
+        artifactsJson.sql[0].stableId === "V1__create_order.sql",
+      "047 artifacts.sql excludes _change.sql"
+    );
     assert(
       fs.existsSync(path.join(sqlWork, "docs", "releases", id, "sql", "release-V261203-DDL.sql")),
       "047 heuristic writes DDL bundle"

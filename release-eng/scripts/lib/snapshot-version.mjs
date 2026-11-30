@@ -37,8 +37,10 @@ export function checkConsumerSnapshot(repoRoot, skillVersion) {
 export function applyConsumerSnapshot(skillScriptsDir, repoRoot, skillVersion) {
   const dest = path.join(repoRoot, "scripts", "release-eng");
   fs.mkdirSync(dest, { recursive: true });
+  // 消费仓快照只带可执行脚本；selfcheck 入口/用例与版本同步工具留在 skill 内。
   const skip = new Set([
     "selfcheck.mjs",
+    "selfcheck",
     "sync-skill-version.mjs",
     ".gitignore",
   ]);

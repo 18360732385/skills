@@ -307,10 +307,13 @@ export function enrichFreezePayload(root, payload, options = {}) {
     jobsHits: [...jobsHitsMap.values()],
   });
 
-  // —— jobs ↔ config：主 gaps 仅本版 draft.jobs；全库 catalog 进 appendix ——
-  const configKeySet = new Set();
+  // —— jobs ↔ config：先以 head 树全量有效键为底（基座 + prod + Nacos overlay），
+  // 再并入本版新增/变更键；本版 diff 只能说明「改没改」，不能说明「有没有」。
+  const configKeySet = new Set(payload.effectiveConfigKeys || []);
   for (const k of marked.configKeys) {
-    if (k.key && !k.alreadyReleased && !k.layerSuppressed) configKeySet.add(k.key);
+    if (k.key && !k.alreadyReleased && !k.layerSuppressed && k.change !== "removed") {
+      configKeySet.add(k.key);
+    }
   }
   // cron / fixedDelay 键在 jobKeys 里，不算「配置里找不到」
   for (const k of marked.jobKeys || []) {
@@ -378,7 +381,10 @@ export function enrichFreezePayload(root, payload, options = {}) {
       `jobs↔config 全库附录：另有 ${jobsConfigGapsAppendix.length} 条 catalog 缺 cron 键（见 jobsConfigGapsAppendix；不写入发版单正文）`
     );
   }
-  const sqlVol = bundleSqlVolumeWarning(draftBundle.active?.sql?.length || 0, {
+  const draftSqlExecutable = (draftBundle.active?.sql || []).filter(
+    (r) => !/_change\.sql$/i.test(String(r.路径 || r.脚本 || ""))
+  ).length;
+  const sqlVol = bundleSqlVolumeWarning(draftSqlExecutable, {
     context: "draft.sql",
   });
   if (sqlVol) warnings.push(sqlVol);
@@ -635,12 +641,6 @@ function formatJobParams(job) {
   return parts.length ? parts.join(" · ") : "—";
 }
 
-function formatJobCron(job, configKeys) {
-  const fromCfg = lookupConfigValue(configKeys, job?.cronKey);
-  if (fromCfg) return fromCfg;
-  return job?.defaultCron || "—";
-}
-
 function formatJobEnable(job, configKeys) {
   const key = job?.enableKey;
   if (!key) return "—";
@@ -651,9 +651,11 @@ function formatJobEnable(job, configKeys) {
 
 function attachJobScheduleFields(row, job, configKeys) {
   const j = job || {};
+  const fromCfg = lookupConfigValue(configKeys, j.cronKey);
   return {
     ...row,
-    cron: formatJobCron(j, configKeys),
+    cron: fromCfg || j.defaultCron || "—",
+    cronSource: fromCfg ? "prod" : j.defaultCron ? "默认" : "—",
     参数: formatJobParams(j),
     开关: formatJobEnable(j, configKeys),
     名称: j.displayName || row.说明 || "",
@@ -694,12 +696,9 @@ function buildDraftRows({ candidates, configKeys, jobKeys, jobsHits }) {
       来源: k.path,
       键: k.key,
       说明: k.description || "待补",
-      值:
-        k.change === "removed"
-          ? "（删除）"
-          : k.change === "changed" && k.from != null && k.from !== ""
-            ? `${k.from}→${k.value ?? ""}`
-            : k.value ?? "",
+      值: k.change === "removed" ? "（删除）" : k.value ?? "",
+      原值: k.change === "changed" && k.from != null ? String(k.from) : "",
+      原样: k.quoted !== true,
       "目标 profile": "prod",
       变更: k.change,
       prodPath: k.prodPath,

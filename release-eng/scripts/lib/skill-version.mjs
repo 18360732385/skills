@@ -10,13 +10,43 @@ import path from "path";
 const SEMVER_RE = /^\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?$/;
 
 /**
+ * 解析 skill 根：源码仓是 scripts/..；消费仓快照是 scripts/release-eng 本身（只带 VERSION）。
+ * @param {string} scriptsDir 脚本所在目录（`.../scripts` 或 `.../scripts/release-eng`）
+ * @returns {string}
+ */
+export function resolveSkillRoot(scriptsDir) {
+  const parent = path.resolve(scriptsDir, "..");
+  if (fs.existsSync(path.join(parent, "_meta", "manifest.yaml"))) return parent;
+  if (fs.existsSync(path.join(scriptsDir, "VERSION"))) return scriptsDir;
+  return parent;
+}
+
+/** 当前是否运行在消费仓 `scripts/release-eng/` 快照里（无 `_meta/manifest.yaml`）。 */
+export function isConsumerSnapshot(scriptsDir) {
+  const parent = path.resolve(scriptsDir, "..");
+  return (
+    !fs.existsSync(path.join(parent, "_meta", "manifest.yaml")) &&
+    fs.existsSync(path.join(scriptsDir, "VERSION"))
+  );
+}
+
+/**
  * @param {string} skillRoot
  * @returns {string}
  */
 export function readSkillVersion(skillRoot) {
   const manifestPath = path.join(skillRoot, "_meta", "manifest.yaml");
   if (!fs.existsSync(manifestPath)) {
-    throw new Error(`skill version SSOT missing: ${manifestPath}`);
+    // 消费仓快照没有 _meta；VERSION 是唯一的版本真相
+    const versionPath = path.join(skillRoot, "VERSION");
+    if (!fs.existsSync(versionPath)) {
+      throw new Error(`skill version SSOT missing: ${manifestPath}`);
+    }
+    const snapshotVersion = fs.readFileSync(versionPath, "utf8").trim();
+    if (!SEMVER_RE.test(snapshotVersion)) {
+      throw new Error(`invalid snapshot version "${snapshotVersion}" in ${versionPath}`);
+    }
+    return snapshotVersion;
   }
   const text = fs.readFileSync(manifestPath, "utf8");
   const m = text.match(/^version:\s*"([^"]+)"/m);

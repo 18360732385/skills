@@ -16,7 +16,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { encodeMdLinkDest, normalizeNoteStatus, nowChinaTime } from "./release-format.mjs";
 import { readTextFile } from "./lib/text-encoding.mjs";
-import { readSkillVersion } from "./lib/skill-version.mjs";
+import { readSkillVersion, resolveSkillRoot } from "./lib/skill-version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -32,7 +32,7 @@ function esc(s) {
 
 function readSkillVersionSafe() {
   try {
-    return readSkillVersion(path.resolve(__dirname, ".."));
+    return readSkillVersion(resolveSkillRoot(__dirname));
   } catch {
     return "";
   }
@@ -354,13 +354,19 @@ function yamlLineHtml(raw) {
   return esc(raw);
 }
 
-function yamlCountLeafKeys(text) {
-  let n = 0;
+function yamlLeafKeys(text) {
+  const keys = [];
+  const stack = [];
   for (const line of String(text).split(/\r?\n/)) {
-    const m = line.match(/^\s*[^#\s][^:]*:\s*\S/);
-    if (m) n++;
+    const m = line.match(/^(\s*)([^#\s][^:]*?):\s*(\S.*)?$/);
+    if (!m) continue;
+    const indent = m[1].length;
+    const key = m[2].trim();
+    while (stack.length && stack[stack.length - 1].indent >= indent) stack.pop();
+    stack.push({ indent, key });
+    if (m[3] && m[3].trim()) keys.push(stack.map((s) => s.key).join("."));
   }
-  return n;
+  return keys;
 }
 
 /* ---------------- 概览数据（核对条）---------------- */
@@ -388,10 +394,16 @@ function collectFacts(model) {
         }
       } else if (/推测来源分支/.test(head)) {
         for (const r of b.rows) {
-          if (String(r[0] ?? "") && String(r[0]) !== "—") facts.merges++;
+          const source = String(r[0] ?? "");
+          if (!source || source === "—") continue;
+          if (/未识别|环境支|合计/.test(source)) continue;
+          if (r.some((c) => /noise=true/.test(String(c)))) continue;
+          facts.merges++;
         }
       }
     }
+    // 顶部核对条显示总量：已展示 + 省略，而不是只数渲染出的行
+    facts.commits += facts.omitted;
   }
 
   const svc = byKey.services;
@@ -400,6 +412,8 @@ function collectFacts(model) {
       if (b.type !== "table" || !b.header) continue;
       if (!/是否涉及/.test(b.header.join("|"))) continue;
       for (const r of b.rows) {
+        const name = String(r[0] ?? "").trim();
+        if (name === "其它" || name === "—") continue;
         if (String(r[1] ?? "").trim() === "是") facts.services++;
       }
     }
@@ -417,11 +431,13 @@ function collectFacts(model) {
 
   const cfg = byKey.config;
   if (cfg) {
+    const keySet = new Set();
     for (const b of cfg.blocks) {
       if (b.type === "code" && /^ya?ml$/i.test(b.lang)) {
-        facts.configKeys += yamlCountLeafKeys(b.text);
+        for (const key of yamlLeafKeys(b.text)) keySet.add(key);
       }
     }
+    facts.configKeys = keySet.size;
   }
 
   const jobsCh = byKey.jobs;
@@ -430,7 +446,7 @@ function collectFacts(model) {
       .filter((b) => b.type === "p")
       .map((b) => b.text)
       .join("\n");
-    const m = text.match(/本版定时任务：\*\*(\d+)\*\*/);
+    const m = text.match(/本版(?:涉及)?定时任务：\*\*(\d+)\*\*/);
     if (m) facts.jobs = Number(m[1]) || 0;
   }
 
@@ -1585,7 +1601,10 @@ export function buildNoteHtml(mdText, opts = {}) {
   const chaptersHtml = model.chapters
     .map((ch, idx) => {
       const flags = ch.flags;
-      const flagLabel = flags.auto && flags.manual ? "自动 + 人工" : flags.auto ? "自动段" : flags.manual ? "人工段" : "";
+      // 章节契约兜底：服务表由 freeze 自动生成；第三方表由人工确认（模板已包 manual 标记）
+      const auto = flags.auto || /涉及服务/.test(String(ch.title || ""));
+      const manual = flags.manual || /第三方/.test(String(ch.title || ""));
+      const flagLabel = auto && manual ? "自动 + 人工" : auto ? "自动段" : manual ? "人工段" : "";
       return `<section class="chapter" id="ch-${idx + 1}"><header class="ch-head"><span class="ch-no">${esc(
         ch.numeral || String(idx + 1)
       )}</span><h2>${esc(ch.title)}</h2>${

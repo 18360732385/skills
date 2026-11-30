@@ -8,7 +8,7 @@
  */
 import path from "path";
 import { fileURLToPath } from "url";
-import { readSkillVersion } from "./lib/skill-version.mjs";
+import { readSkillVersion, isConsumerSnapshot } from "./lib/skill-version.mjs";
 import {
   checkConsumerSnapshot,
   applyConsumerSnapshot,
@@ -44,6 +44,12 @@ Usage:
   }
 
   const root = path.resolve(args.root);
+  if (isConsumerSnapshot(__dirname)) {
+    console.error(
+      "release-sync-scripts 须在 canonical skill 内运行：消费仓快照没有可复制的源脚本。请在 skill 仓执行 sync-scripts。"
+    );
+    process.exit(2);
+  }
   const skillVersion = readSkillVersion(skillRoot);
 
   if (args.apply) {
