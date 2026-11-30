@@ -1,10 +1,29 @@
-# release-eng 验收记录（0.4.9）
+# release-eng 验收记录（0.4.10）
 
 > 静态对照 + `scripts/selfcheck.mjs`。**非 harness land**。历史见 [CHANGELOG.md](CHANGELOG.md) / [`../_log/release-eng/`](../_log/release-eng/)。
 
 ## 版本
 
-当前 **0.4.9**（去掉文档 UTF-8 BOM；其下 0.4.8 方括号文件名链接转义与 HTML 还原，0.4.7 收口定版缺口）。权威号见 [`_meta/manifest.yaml`](_meta/manifest.yaml)。
+当前 **0.4.10**（0.4.8 发版缺陷修复；其下 0.4.9 去文档 BOM，0.4.8 方括号文件名链接转义与 HTML 还原，0.4.7 收口定版缺口）。权威号见 [`_meta/manifest.yaml`](_meta/manifest.yaml)。
+
+## 0.4.10 增量验收
+
+| 检查 | 结果 |
+|---|---|
+| `node scripts/selfcheck.mjs` exit 0 | 有（627/627） |
+| `_change.sql` 不进发版单 SQL 条数/样表，也不进 `artifacts.sql` | 有（unit） |
+| 服务模块章跳过隐藏目录与 `scripts` / `api-docs` 等非服务桶；待补行计入 `servicePlaceholders` | 有（unit + JSON 字段） |
+| `conventions.md` ⑤ 与实现一致：SQL / 定时任务章最多前 5 条样表 + 条数 + 链接 | 有 |
+| dry-run `bundleFiles` 含自动生成的 DDL/DML 整理文件与 `sql/README.md`，与实际写盘一致 | 有（selfcheck 047） |
+| 快照同步不含 `selfcheck.mjs` / `selfcheck/` / `sync-skill-version.mjs` | 有（unit） |
+| `draft-md` 配置预览为嵌套 YAML，与落单一致 | 有（unit） |
+| jobs↔config 用 head 树全量键（基座 + prod + Nacos overlay）判存在性；55/55 误报归零 | 有（unit + 真实仓 freeze：gaps=0） |
+| 配置项 `值` 只写新值、`原值` 进注释；未加引号布尔保持布尔 | 有（unit + 真实仓 note-merge） |
+| seal-check 对「note 条数 vs `artifacts.sql`」「artifacts vs `sql/README.md`」不一致报 error | 有（真实仓 seal-check exit 1） |
+| 顶部核对条：提交总量含省略、合并来源去噪、服务去「其它」、配置键按 key 去重 | 有（unit） |
+| 已定版单 draft 字样告警；任务章含动作/cron 来源；摘要去工单号；噪声行无内部字段；服务/第三方章节 flag；auto 段前言刷新 | 有（unit + 真实仓 note-merge/HTML） |
+| 快照无 `_meta` 时读 `VERSION`；`sync-scripts` 在快照内拒绝运行 | 有（unit） |
+| `node scripts/sync-skill-version.mjs --check` 无漂移 | 有 |
 
 ## 0.4.9 增量验收
 

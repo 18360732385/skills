@@ -49,8 +49,10 @@ SQL / 配置 / 定时任务**一律目标 `prod`**。配置仅 `application-prod
 ## ⑤ SQL序与整理
 
 - SQL 候选与整理文件执行序一律按 migration **版本号数字升序**（`SQL序`）。
-- 发版单「数据库与 SQL」章**精简**：正文只写条数摘要 + 链接到包内 `sql/README.md`；**不**再展开执行序表。
-- 「定时任务」章同样精简为条数 + 链 `jobs/README.md`；「包内附属」收成一行摘要（sql×N · config×M · …）。
+- 发版单「数据库与 SQL」章**精简**：正文写条数摘要 + 最多前 **5** 条样表（`SQL序 / 脚本 / 类型 / 动作`）+ 链接到包内 `sql/README.md`；执行序明细只在 README 展开，**不**在正文展开全表。样表按 SQL 序展示，实际执行顺序以整理文件 `DDL → DML` 为准。
+- 「定时任务」章同样精简为最多前 **5** 条样表（`taskCode / 名称 / cron / 来源 / 动作`）+ 条数 + 链接 `jobs/README.md`；`来源` = `prod` / `默认`，`动作` = 新建/改 Cron / 仅涉及；「包内附属」收成一行摘要（sql×N · config×M · …）。
+- **配置项取值**：`值` 只写变更后的值；变更前值存 `原值`，渲染为键上一行注释里的「原值 …」。禁止把 `old→new` 拼进 `值`（会产出不可抄用的伪 YAML）。
+- **jobs ↔ config 交叉**：以 head 树**全量有效配置键**（基座 `application.yml` + prod + Nacos overlay）判断「配置里有没有」；本版 diff 只能说明「本版改没改」。gap 正文最多前 5 条，全量写入 `jobs/README.md` 的「cron 键未命中」。
 - `docs/db/table/*_change.sql` **仅作对照**，不进 `sql/refs/` 与整理文件。
 - 整理文件命名：`[库名]-V{yyMMdd}-DDL|DML.sql`（库名从 prod `spring.datasource.url` 解析，含 Spring 占位默认值 `${VAR:jdbc:…}`；抽不到回落 `release-V{yyMMdd}-*`）；按 `__DDL__`/`__DML__`（或新轨 `V{ts}_{0|1}__`）归类；经典 `V1__…` 若正文只有 DDL 或只有 DML 动词，用该启发式归类，`--sql-ai-json` 可覆写；混合或无法判断仍要 AI JSON。**缺侧不落盘**。
 - **prod 执行顺序：先 DDL 整理文件，再 DML**（各类内部仍按 SQL序）。
@@ -79,9 +81,9 @@ SQL / 配置 / 定时任务**一律目标 `prod`**。配置仅 `application-prod
 
 ## ⑦ 仓内脚本快照对账
 
-消费仓可保留 `scripts/release-eng/` 可执行快照。快照根须含 `VERSION`（与 skill `_meta/manifest.yaml` 的 `version` 对齐）。  
-`release.mjs sync-scripts --check`：mismatch → 警告；**prepare 写盘前默认阻断**，除非 `--allow-drift` 或书面记录。  
-`sync-scripts --apply`：从当前 skill `scripts/` 覆盖同步到仓内快照并写 `VERSION`。
+消费仓可保留 `scripts/release-eng/` 可执行快照。快照根须含 `VERSION`（与 skill `_meta/manifest.yaml` 的 `version` 对齐）；无 `_meta/manifest.yaml` 时，脚本把 `VERSION` 当版本真相，并标记 `snapshotSelfCheck=true`（只能自证，不能证明与 canonical 同步）。  
+`release.mjs sync-scripts --check`：mismatch → 警告；**prepare 写盘前默认阻断**，除非 `--allow-drift` 或书面记录；`sync-scripts` 只能在 canonical skill 内运行（快照内直接拒绝）。  
+`sync-scripts --apply`：从当前 skill `scripts/` 覆盖同步到仓内快照并写 `VERSION`。快照只带可执行脚本，不含 `selfcheck.mjs`、`selfcheck/` 用例与 `sync-skill-version.mjs`（skill 自检/版本同步留在 skill 内）。
 
 ## ⑧ repo-profile 覆盖文件
 

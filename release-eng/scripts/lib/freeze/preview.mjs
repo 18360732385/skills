@@ -1,6 +1,8 @@
 /**
  * freeze 预览渲染（从 release-freeze-enrich 抽出）
  */
+import { dumpYaml, unflattenKeyValue } from "../../release-format.mjs";
+
 const DRAFT_PREVIEW_MAX = 15;
 /** draft-md 配置项预览：全部叶子键合计超此行数则截断（O4；「说明待补」计数仍按全量） */
 const CONFIG_PREVIEW_MAX = 80;
@@ -69,14 +71,14 @@ export function toDraftPreviewMd(data) {
   }
   lines.push("");
 
-  // Config：yml 预览（叶子键展示前 CONFIG_PREVIEW_MAX 行，父级键不计；完整键值见 freeze --out JSON / 落单）
+  // Config：yml 预览（叶子键展示前 CONFIG_PREVIEW_MAX 行，父级键不计；与落单同为嵌套 YAML）
   lines.push("## 配置项（← draft.config · yml 格式）");
   {
     const allRows = (draft.config || []).filter((r) => r.isLeaf !== false);
     if (!allRows.length) {
       lines.push("（无）");
     } else {
-      // 轻量：按来源分组展示点分键=值（完整 YAML 见 note-merge 落单）
+      // 与 note-merge 落单共用 unflatten + dumpYaml，预览保持嵌套形态
       const bySrc = new Map();
       for (const r of allRows) {
         const src = r.来源 || "unknown";
@@ -92,12 +94,27 @@ export function toDraftPreviewMd(data) {
         shown += slice.length;
         lines.push(`#### ${src}`);
         if (/\.ya?ml$/i.test(src)) {
-          lines.push("```yaml");
+          const tree = {};
+          const comments = {};
+          const rawKeys = new Set();
           for (const r of slice) {
-            const v = r.值 === "" || r.值 == null ? '""' : String(r.值);
-            const note = r.说明 && r.说明 !== "待补" ? String(r.说明).replace(/\s+/g, " ") : "";
-            lines.push(`${r.键}: ${v}${note ? `  # ${note}` : ""}`);
+            const key = r.键 || r.key;
+            if (!key) continue;
+            const val =
+              r.值 !== undefined && r.值 !== ""
+                ? r.值
+                : r.变更 === "removed"
+                  ? "（删除）"
+                  : "";
+            unflattenKeyValue(tree, key, val);
+            if (r.原样 === true) rawKeys.add(key);
+            const desc = r.说明 && r.说明 !== "待补" ? String(r.说明).replace(/\s+/g, " ") : "";
+            const before = r.原值 != null && String(r.原值) !== "" ? `原值 ${r.原值}` : "";
+            const note = [desc, before].filter(Boolean).join("；");
+            if (note) comments[key] = note;
           }
+          lines.push("```yaml");
+          lines.push(dumpYaml(tree, 0, { comments, rawKeys }) || "# （无键）");
           lines.push("```");
           const traced = slice.filter((r) => r.confidence || r.source);
           if (traced.length) {

@@ -188,17 +188,31 @@ function main() {
       } else if (sqlIds.size && sqlSec && !/sql\/README\.md/.test(sqlSec) && !/本版无新增 SQL/.test(sqlSec)) {
         warnings.push("有 SQL 制品但缺少 sql/README.md，且「数据库与 SQL」未引导至该文件（请用 note-merge 重写）");
       }
+      const hasSqlReadme = fs.existsSync(sqlReadmePath);
+      const sqlMismatchLevel = hasSqlReadme ? errors : warnings;
+      const sqlMismatchWhere = hasSqlReadme ? "sql/README.md" : "Markdown「数据库与 SQL」";
       for (const id of sqlIds) {
         if (sqlNameCorpus && !sqlNameCorpus.includes(id)) {
-          warnings.push(
-            `artifacts.sql 含 ${id} 但 ${fs.existsSync(sqlReadmePath) ? "sql/README.md" : "Markdown「数据库与 SQL」"}未出现该脚本名`
+          sqlMismatchLevel.push(
+            `artifacts.sql 含 ${id} 但 ${sqlMismatchWhere} 未出现该脚本名`
           );
         }
       }
       for (const name of extractMigrationNames(sqlNameCorpus || "")) {
         if (sqlIds.size && !sqlIds.has(name)) {
-          warnings.push(
-            `${fs.existsSync(sqlReadmePath) ? "sql/README.md" : "Markdown"} 含 ${name} 但 artifacts.json sql[] 无对应 stableId`
+          sqlMismatchLevel.push(
+            `${sqlMismatchWhere} 含 ${name} 但 artifacts.json sql[] 无对应 stableId`
+          );
+        }
+      }
+      // 自动段被手改时，本章条数与 artifacts 会对不上；定版 SSOT 必须一次生成
+      const noteSqlCount = text.match(/本版 SQL：\*\*(\d+)\*\*\s*条/);
+      if (noteSqlCount) {
+        const noteN = Number(noteSqlCount[1]) || 0;
+        const artN = (artifacts.sql || []).length;
+        if (noteN !== artN) {
+          errors.push(
+            `「数据库与 SQL」标 ${noteN} 条，但 artifacts.sql 为 ${artN} 条（SSOT 不一致；请用 note-merge 重写）`
           );
         }
       }

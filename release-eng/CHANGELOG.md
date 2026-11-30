@@ -7,6 +7,7 @@
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| [0.4.10](../_log/release-eng/0.4/0.4.10.md) | 2026-11-30 | 0.4.8 发版缺陷修复：SQL 章与 `artifacts.sql` 恢复 `_change.sql` 过滤；jobs↔config 改用 head 树全量键并截断 gap 表；配置值只写新值、原值进注释、布尔保真；seal-check 对 note/artifacts/README 不一致报错；核对条计数去噪去重；已定版 draft lint；任务章补动作/来源；摘要去工单号；章节 flag 与 auto 段前言刷新；快照 VERSION 可读 |
 | [0.4.9](../_log/release-eng/0.4/0.4.9.md) | 2026-11-30 | 去掉 `SKILL.md` / `README.md` / `AGENT-INDEX.md` 与 guide 的 UTF-8 BOM；contract 层加全树 `*.md` 无 BOM 断言 |
 | [0.4.8](../_log/release-eng/0.4/0.4.8.md) | 2026-11-27 | 方括号文件名链接：文字转义 `\[` `\]`、URL 百分号编码，HTML 还原；旧的未转义写法仍兼容 |
 | [0.4.7](../_log/release-eng/0.4/0.4.7.md) | 2026-11-27 | 定版缺口：Spring JDBC 占位、任务候选、已归档身份、经典 Flyway 启发式、样表类型与说明口径 |

@@ -319,7 +319,9 @@ export function flattenYamlKeys(text) {
     const key = m[2].trim().replace(/^['"]|['"]$/g, "");
     let val = m[3];
     let trailing = "";
+    let quoted = false;
     if (val.startsWith('"') || val.startsWith("'")) {
+      quoted = true;
       val = val.replace(/^['"]|['"]$/g, "");
     } else {
       const hash = val.indexOf(" #");
@@ -335,9 +337,9 @@ export function flattenYamlKeys(text) {
     const full = stack.map((s) => s.key).join(".");
     if (val === "" || val === "|" || val === ">" || val === "|-") {
       // 父级键（映射/块）：无标量值，不计入"说明待补"
-      if (!map.has(full)) map.set(full, { value: "", comment, isLeaf: false });
+      if (!map.has(full)) map.set(full, { value: "", comment, isLeaf: false, quoted: false });
     } else {
-      map.set(full, { value: val, comment, isLeaf: true });
+      map.set(full, { value: val, comment, isLeaf: true, quoted });
     }
   }
   // 叶子无注释 → 只继承直接父级 map 注释。
@@ -371,6 +373,12 @@ function entryIsLeaf(entry) {
   return true;
 }
 
+/** 源 yml 是否用引号包了标量；渲染配置章时据此保留 true/false 的布尔类型。 */
+function entryQuoted(entry) {
+  if (entry && typeof entry === "object" && "quoted" in entry) return entry.quoted === true;
+  return false;
+}
+
 function diffKeyMaps(before, after) {
   const keys = new Set([...before.keys(), ...after.keys()]);
   const out = [];
@@ -386,6 +394,7 @@ function diffKeyMaps(before, after) {
         value: av,
         comment: entryComment(after.get(key)),
         isLeaf: entryIsLeaf(after.get(key)),
+        quoted: entryQuoted(after.get(key)),
         jobs: isJobsKey(key),
       });
     } else if (hasB && !hasA) {
@@ -395,6 +404,7 @@ function diffKeyMaps(before, after) {
         value: bv,
         comment: entryComment(before.get(key)),
         isLeaf: entryIsLeaf(before.get(key)),
+        quoted: entryQuoted(before.get(key)),
         jobs: isJobsKey(key),
       });
     } else if (bv !== av) {
@@ -405,6 +415,7 @@ function diffKeyMaps(before, after) {
         from: bv,
         comment: entryComment(after.get(key)) || entryComment(before.get(key)),
         isLeaf: entryIsLeaf(after.get(key)),
+        quoted: entryQuoted(after.get(key)),
         jobs: isJobsKey(key),
       });
     }
@@ -1054,6 +1065,31 @@ function buildIncrementalCandidates(root, base, head, files, profile = DEFAULT_R
   };
 }
 
+/**
+ * 全量有效配置键：head 树内 application / bootstrap 系列 yml（含基座 / prod / Nacos overlay）叶子键并集。
+ * jobs↔config 交叉必须用它判断「配置里有没有」，不能用本版 diff（diff 只能说明「本版改没改」）。
+ */
+function collectEffectiveConfigKeys(root, head) {
+  if (!head) return [];
+  const listed = git(root, ["ls-tree", "-r", "--name-only", head]);
+  if (!listed.ok) return [];
+  const keys = new Set();
+  const files = listed.stdout
+    .split(/\r?\n/)
+    .map((s) => normPath(s))
+    .filter((p) => /(^|\/)(application|bootstrap)[^/]*\.ya?ml$/i.test(p))
+    .filter((p) => !/(^|\/)(src\/test|node_modules|target|build|dist)\//i.test(p))
+    .filter((p) => !/^docs\/releases\//i.test(p));
+  for (const p of files) {
+    const text = gitShow(root, head, p);
+    if (!text) continue;
+    for (const [key, entry] of flattenYamlKeys(text)) {
+      if (entry?.isLeaf !== false) keys.add(key);
+    }
+  }
+  return [...keys].sort();
+}
+
 function main() {
   const args = parseArgs(process.argv);
   if (args.help) {
@@ -1244,6 +1280,8 @@ function main() {
     warnings.push(`SQL 扫描: 目录=${sqlProfile.sqlDir} 格式=${sqlProfile.sqlFormat}`);
   }
 
+  const effectiveConfigKeys = collectEffectiveConfigKeys(args.root, head);
+
   const dataRaw = {
     ok: true,
     firstRelease,
@@ -1267,6 +1305,7 @@ function main() {
     configKeys,
     jobKeys,
     taskCodes,
+    effectiveConfigKeys,
     inventory,
     commitsDisplay: displayPayload(commits, gitlabUrl, truncateCommits),
     mergesDisplay: mergeSourcesDisplayPayload(mergeSources),

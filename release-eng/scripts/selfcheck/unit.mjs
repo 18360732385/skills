@@ -30,6 +30,12 @@ export async function runUnit(kit) {
   const safeOut = await import(
     pathToFileURL(path.join(skillRoot, "scripts/lib/safe-out.mjs")).href
   );
+  const snapshot = await import(
+    pathToFileURL(path.join(skillRoot, "scripts/lib/snapshot-version.mjs")).href
+  );
+  const skillVersion = await import(
+    pathToFileURL(path.join(skillRoot, "scripts/lib/skill-version.mjs")).href
+  );
 
   assert(
     format.identityFromReleaseDate("2026-11-26") === "release-V261126",
@@ -88,6 +94,20 @@ export async function runUnit(kit) {
     draft: { sql: [], config: [], jobs: [] },
   });
   assert(art.identity === "release-V261126" && art.version === 1, "buildArtifactsJson shape");
+  const artChange = change.buildArtifactsJson("release-V261126", {
+    draft: {
+      sql: [
+        { 脚本: "V1__a.sql", 路径: "db/migration/V1__a.sql" },
+        { 脚本: "t_change.sql", 路径: "docs/db/table/t_change.sql" },
+      ],
+      config: [],
+      jobs: [],
+    },
+  });
+  assert(
+    artChange.sql.length === 1 && artChange.sql[0].stableId === "V1__a.sql",
+    "artifacts.sql excludes change.sql"
+  );
 
   const resolved = safeOut.resolveSafeOut({
     format: "json",
@@ -194,6 +214,133 @@ export async function runUnit(kit) {
   });
   assert((manyJobs.match(/^\| \d+ \|/gm) || []).length === 5, "jobs sample max 5");
   assert(/其余 2 条详见 \[jobs\/README\.md\]/.test(manyJobs), "jobs rest links README");
+
+  // 0.4.10：jobs gap 以「全量有效键」判断存在性，而不是本版 diff
+  const gapHit = change.computeJobsConfigGaps({
+    draftJobs: [{ taskCode: "job:a", cronKey: "sms.ai.sync.cron.a", 变更类型: "涉及（见候选）" }],
+    jobsHitsMap: new Map([
+      ["job:a", { taskCode: "job:a", cronKey: "sms.ai.sync.cron.a", displayName: "任务A" }],
+    ]),
+    configKeySet: new Set(["sms.ai.sync.cron.a"]),
+  });
+  assert(gapHit.jobsConfigGaps.length === 0, "jobs gap hit by full config key set");
+  const gapMiss = change.computeJobsConfigGaps({
+    draftJobs: [{ taskCode: "job:b", cronKey: "sms.ai.sync.cron.b" }],
+    jobsHitsMap: new Map([["job:b", { taskCode: "job:b", cronKey: "sms.ai.sync.cron.b" }]]),
+    configKeySet: new Set(["sms.ai.sync.cron.a"]),
+  });
+  assert(gapMiss.jobsConfigGaps.length === 1, "jobs gap still reports true miss");
+
+  const jobsWithGap = merge.buildJobsSection(
+    {
+      draft: {
+        jobs: [
+          {
+            taskCode: "job:a",
+            description: "任务A",
+            cron: "0 0 1 * * ?",
+            cronSource: "默认",
+            变更类型: "涉及（见候选）",
+          },
+        ],
+      },
+      jobsConfigGaps: Array.from({ length: 7 }, (_, i) => ({
+        taskCode: `job:${i}`,
+        cronKey: `sms.ai.sync.cron.${i}`,
+        truthPath: `docs/jobs/tasks/${i}.md`,
+        displayName: `任务${i}`,
+      })),
+    },
+    { status: "已定版" }
+  );
+  assert(/\| cron \| 来源 \| 动作 \|/.test(jobsWithGap), "jobs table has source/action columns");
+  assert(/仅涉及 1 条/.test(jobsWithGap), "jobs involved count");
+  assert(/本版：7 个任务 cron 键未命中/.test(jobsWithGap), "jobs gap wording is status-aware");
+  assert(!/draft/.test(jobsWithGap), "frozen jobs section has no draft wording");
+  assert((jobsWithGap.match(/^\| job:\d+ \|/gm) || []).length === 5, "jobs gap table max 5");
+  assert(/其余 2 条见 \[jobs\/README\.md\]/.test(jobsWithGap), "jobs gap rest links README");
+
+  // 0.4.10：配置章只渲染新值，原值进注释；未加引号的布尔保持布尔
+  const cfgMd = format.formatConfigAsYamlMd([
+    {
+      键: "sms.ai.speech.api-url",
+      值: "http://10.16.57.14:8004/v1/audio/transcriptions",
+      原值: "http://10.16.57.14:8000/v1/audio/transcriptions",
+      说明: "语音转写生产地址",
+      来源: "application-prod.yml",
+      原样: true,
+    },
+    {
+      键: "spring.flyway.enabled",
+      值: "false",
+      说明: "生产禁止启动自动迁库",
+      来源: "application-prod.yml",
+      原样: true,
+    },
+  ]);
+  assert(/api-url: "http:\/\/10\.16\.57\.14:8004\//.test(cfgMd), "config value is the new value");
+  assert(!/8000.*→|→.*8004/.test(cfgMd), "config value has no old→new arrow");
+  assert(/# .*原值 http:\/\/10\.16\.57\.14:8000\//.test(cfgMd), "config old value is a comment");
+  assert(/enabled: false(\n|$)/.test(cfgMd) && !/enabled: "false"/.test(cfgMd), "raw boolean stays boolean");
+  const cfgQuoted = format.formatConfigAsYamlMd([
+    { 键: "x.enabled", 值: "false", 来源: "a.yml", 原样: false },
+  ]);
+  assert(/enabled: "false"/.test(cfgQuoted), "quoted boolean stays quoted");
+
+  const noiseRows = format.formatMergeSourcesTableRows([
+    { source: "环境支/未识别", count: 3, noise: true, branchSummary: "x" },
+  ]);
+  assert(
+    noiseRows.length === 1 &&
+      noiseRows[0].summary === "（已折叠）" &&
+      !/noise=true/.test(JSON.stringify(noiseRows)),
+    "merge noise row has no internal debug text"
+  );
+
+  assert(
+    format.featurePhraseFromBranch("release/000-S3问题治理推荐-260921") === "S3问题治理推荐",
+    "branch phrase strips ticket prefix and date suffix"
+  );
+  assert(
+    format.featurePhraseFromBranch("feature/yangyi6/00-sms-ai项目/261013-安全小吉s3安监部检查") ===
+      "安全小吉s3安监部检查",
+    "branch phrase strips nested ticket prefix"
+  );
+
+  // 0.4.10：auto 段前言在 marker 外，必须单独刷新
+  const preNote = [
+    "# 发版单：release-V261126",
+    "",
+    "## 二、Git 定版",
+    "",
+    "> 旧前言：前 3 后 2",
+    "",
+    "<!-- auto:git:start -->",
+    "",
+    "old",
+    "",
+    "<!-- auto:git:end -->",
+    "",
+    "## 四、数据库与 SQL",
+    "",
+    "> 旧 SQL 前言",
+    "",
+    "<!-- auto:sql:start -->",
+    "",
+    "old",
+    "",
+    "<!-- auto:sql:end -->",
+  ].join("\n");
+  const preOut = merge.applySections(preNote, {
+    gitlabUrl: "",
+    commits: [],
+    draft: { sql: [], config: [], jobs: [] },
+  });
+  assert(/提交列表遵循 `截断5`（≤5 全量/.test(preOut), "git preamble refreshed");
+  assert(!/旧前言/.test(preOut), "old preamble removed");
+  assert(!/旧 SQL 前言/.test(preOut), "old sql preamble removed");
+  assert(/本版无新增 SQL/.test(preOut), "sql auto section refreshed");
+
   const bundle = merge.buildBundleSection([
     { kind: "sql", bundlePath: "sql/refs/a.sql", sourcePath: "x" },
     {
@@ -255,6 +402,70 @@ export async function runUnit(kit) {
     "inlineMd legacy raw bracket link"
   );
   assert(/target="_blank"/.test(noteHtml), "html file link new tab");
+
+  // 0.4.10：顶部核对条取总量/去噪/去重，而不是数渲染行
+  const factsNote = [
+    "# 发版单：release-V261126",
+    "",
+    "## 二、Git 定版",
+    "",
+    "| hash | author | date | subject |",
+    "|---|---|---|---|",
+    "| a | x | d | s |",
+    "| b | x | d | s |",
+    "| c | x | d | s |",
+    "| … | … | … | （省略 398 条） |",
+    "| d | x | d | s |",
+    "| e | x | d | s |",
+    "",
+    "| 推测来源分支 | 出现次数 | 来源分支功能 |",
+    "|---|---|---|",
+    "| feature/a | 1 | A |",
+    "| 环境支/未识别（合计） | 57 | （已折叠） |",
+    "",
+    "## 三、涉及服务与模块",
+    "",
+    "| 服务/模块 | 是否涉及 | 说明 |",
+    "|---|---|---|",
+    "| sms-ai | 是 | x |",
+    "| 其它 | 是 | x |",
+    "",
+    "## 五、配置项",
+    "",
+    "```yaml",
+    "sms:",
+    "  ai:",
+    "    speech:",
+    "      api-url: http://x",
+    "spring:",
+    "  flyway:",
+    "    enabled: false",
+    "```",
+    "",
+    "```yaml",
+    "sms:",
+    "  ai:",
+    "    speech:",
+    "      api-url: http://y",
+    "```",
+  ].join("\n");
+  const factsHtml = html.buildNoteHtml(factsNote);
+  assert(
+    /class="fact-v">403<\/span><span class="fact-l">提交/.test(factsHtml),
+    "facts commit total includes omitted"
+  );
+  assert(
+    /class="fact-v">1<\/span><span class="fact-l">合并来源/.test(factsHtml),
+    "facts merges exclude noise row"
+  );
+  assert(
+    /class="fact-v">2<\/span><span class="fact-l">配置键/.test(factsHtml),
+    "facts config keys dedupe by key"
+  );
+  assert(
+    /class="fact-v">1<\/span><span class="fact-l">涉及服务/.test(factsHtml),
+    "facts services exclude 其它"
+  );
 
   const mariadb = format.jdbcUrlFromValue(
     "${DB_URL:jdbc:mariadb://prod-db:3306/inventory_order}"
@@ -381,13 +592,30 @@ stock-alert:
           source: "application-prod",
           isLeaf: true,
         },
+        {
+          键: "sms.ai.speech.api-url",
+          值: "https://speech.example/v1",
+          说明: "语音接口",
+          来源: "application-prod.yml",
+          confidence: "key-diff",
+          source: "application-prod",
+          isLeaf: true,
+        },
       ],
       jobs: [],
     },
   });
   assert(
-    /app\.order\.unpaid-timeout-minutes: 30\s+# 未支付超时分钟/.test(previewMd),
-    "draft-md line comment is the description"
+    /app:\n  order:\n    # 未支付超时分钟\n    unpaid-timeout-minutes: 30/.test(previewMd),
+    "draft-md yaml is nested and keeps the comment above the key"
+  );
+  assert(
+    /sms:\n  ai:\n    speech:\n      # 语音接口\n      api-url: "https:\/\/speech\.example\/v1"/.test(previewMd),
+    "draft-md deep dotted keys render as nested yaml"
+  );
+  assert(
+    !/^app\.order\.unpaid-timeout-minutes:/m.test(previewMd),
+    "draft-md no longer flattens yaml keys"
   );
   assert(!/30\s+# key-diff/.test(previewMd), "draft-md line comment is not confidence");
   assert(/\| `app\.order\.unpaid-timeout-minutes` \| key-diff \| application-prod \|/.test(previewMd), "confidence is a separate column");
@@ -406,6 +634,15 @@ stock-alert:
   );
   assert(/V1__create_order\.sql` \| DDL \|/.test(sqlSample), "sql sample uses classify kind");
   assert(/V2__seed\.sql` \| DML \|/.test(sqlSample), "sql sample DML kind");
+
+  const changeSqlSection = merge.buildSqlSection({
+    sql: [
+      { 脚本: "V1__create_order.sql", 路径: "db/migration/V1__create_order.sql", 动作: "新增/变更" },
+      { 脚本: "order_change.sql", 路径: "docs/db/table/order_change.sql", 动作: "新增/变更" },
+    ],
+  });
+  assert(/本版 SQL：\*\*1\*\* 条/.test(changeSqlSection), "change.sql is excluded from SQL count");
+  assert(!/order_change\.sql/.test(changeSqlSection), "change.sql is excluded from SQL sample");
 
   const classifyMod = await import(
     pathToFileURL(path.join(skillRoot, "scripts/release-sql-classify.mjs")).href
@@ -496,5 +733,78 @@ stock-alert:
     );
   } finally {
     fs.rmSync(jobsWork, { recursive: true, force: true });
+  }
+
+  const svcWork = fs.mkdtempSync(path.join(os.tmpdir(), "re-svc-"));
+  try {
+    const block = merge.inferServices(svcWork, {
+      pathStats: {
+        ".claude/": 3,
+        ".apifox/": 2,
+        "scripts/": 4,
+        "api-docs/": 1,
+        "order-api/": 5,
+        其它: 1,
+      },
+    });
+    assert(/\|\s*order-api\s*\|\s*是\s*\|/.test(block), "inferServices keeps unknown service bucket");
+    assert(
+      !/\.claude|\.apifox|api-docs|\|\s*scripts\s*\|/.test(block),
+      "inferServices skips hidden/scripts/api-docs buckets"
+    );
+    assert(/（待补）/.test(block), "unknown service still shows blurb placeholder");
+    assert(
+      /<!-- auto:services:start -->/.test(block) && /<!-- auto:services:end -->/.test(block),
+      "services section carries auto markers for html flag"
+    );
+  } finally {
+    fs.rmSync(svcWork, { recursive: true, force: true });
+  }
+
+  const snapSrc = fs.mkdtempSync(path.join(os.tmpdir(), "re-snap-src-"));
+  const snapDest = fs.mkdtempSync(path.join(os.tmpdir(), "re-snap-dst-"));
+  try {
+    fs.writeFileSync(path.join(snapSrc, "release.mjs"), "// entry\n", "utf8");
+    fs.writeFileSync(path.join(snapSrc, "selfcheck.mjs"), "// selfcheck entry\n", "utf8");
+    fs.writeFileSync(path.join(snapSrc, "sync-skill-version.mjs"), "// version sync\n", "utf8");
+    fs.mkdirSync(path.join(snapSrc, "selfcheck"), { recursive: true });
+    fs.writeFileSync(path.join(snapSrc, "selfcheck", "unit.mjs"), "// unit\n", "utf8");
+    fs.mkdirSync(path.join(snapSrc, "lib"), { recursive: true });
+    fs.writeFileSync(path.join(snapSrc, "lib", "a.mjs"), "// lib\n", "utf8");
+    snapshot.applyConsumerSnapshot(snapSrc, snapDest, "9.9.9");
+    const base = path.join(snapDest, "scripts", "release-eng");
+    assert(fs.existsSync(path.join(base, "release.mjs")), "snapshot copies runnable entry");
+    assert(fs.existsSync(path.join(base, "lib", "a.mjs")), "snapshot copies lib/");
+    assert(!fs.existsSync(path.join(base, "selfcheck.mjs")), "snapshot drops selfcheck entry");
+    assert(!fs.existsSync(path.join(base, "selfcheck")), "snapshot drops selfcheck tests dir");
+    assert(
+      !fs.existsSync(path.join(base, "sync-skill-version.mjs")),
+      "snapshot drops version sync tool"
+    );
+    assert(
+      fs.readFileSync(path.join(base, "VERSION"), "utf8").trim() === "9.9.9",
+      "snapshot writes VERSION"
+    );
+  } finally {
+    fs.rmSync(snapSrc, { recursive: true, force: true });
+    fs.rmSync(snapDest, { recursive: true, force: true });
+  }
+
+  const verWork = fs.mkdtempSync(path.join(os.tmpdir(), "re-skill-ver-"));
+  try {
+    fs.writeFileSync(path.join(verWork, "VERSION"), "1.2.3\n", "utf8");
+    assert(skillVersion.isConsumerSnapshot(verWork), "consumer snapshot detected");
+    assert(skillVersion.resolveSkillRoot(verWork) === verWork, "snapshot skill root is itself");
+    assert(skillVersion.readSkillVersion(verWork) === "1.2.3", "snapshot version reads VERSION");
+    fs.writeFileSync(path.join(verWork, "VERSION"), "not-semver\n", "utf8");
+    let threw = false;
+    try {
+      skillVersion.readSkillVersion(verWork);
+    } catch {
+      threw = true;
+    }
+    assert(threw, "invalid snapshot VERSION throws");
+  } finally {
+    fs.rmSync(verWork, { recursive: true, force: true });
   }
 }
