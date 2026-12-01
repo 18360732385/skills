@@ -1,10 +1,31 @@
-# harness-eng 验收记录（0.8.18）
+# harness-eng 验收记录（0.8.19）
 
 > **维护者验收**（非上手教程）。静态对照 + 运行时 fixture。真实 land/resume/fill 仍须在目标仓由 Agent 执行并遵守确认闸门。上手见 [QUICKSTART.md](QUICKSTART.md) / [guide/使用手册.md](guide/使用手册.md)。
 
 ## 版本
 
-当前 **0.8.18**（sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+当前 **0.8.19**（0.8.18 实战报告缺陷收口：API 身份单节多端点 · 覆盖不计已下线历史节 · audit 批量重算 CLI · 升级回退退出码 · 低优先级告警/文案；其上 sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+
+## 0.8.19 增量验收（0.8.18 实战报告缺陷收口）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.19` / `rev` 0；templates `version` 0.8.19 / `rev` 0 | 有 |
+| `apiUnitsFromText` 单节多个「接口地址」全部计入；每个地址配其后最近「请求方式」；同文件重复 id 去重 | 有 |
+| 同源补登合并节：`acceptance-check --gold` 不再报后续端点 `coverage-identity-missing` | 有 |
+| `countDocEndpoints` 跳过标「已下线 / legacy / 历史对照」且路径不在 inventory 的编号节；路径仍在库存的历史字样节保留 | 有 |
+| 无编号文件回退按去重 `METHOD path` 计数（不再按 `**接口地址**` 出现次数虚高） | 有 |
+| `scripts/coverage-audit.mjs --root <T> --rehash [--domain all] [--write] [--json]`：默认 dry-run | 有 |
+| rehash 只在 evidence 哈希仍匹配时重算 truth 哈希；保留 verdict；reason 追加 `rehash: …`；evidence 变化拒绝 | 有 |
+| `harness --fail-on-ready-regress`：upgrade 后 `ready_regressed` → exit 2；默认仍 exit 0 | 有 |
+| upgrade-diff stderr 首行 `[WARN] upgrade 门禁回退 ready YES→NO` | 有 |
+| db entity-only inventory 告警为 `{code:"entity_only",message,path}` | 有 |
+| `githooks_path` 未配置时 note 附 `git config core.hooksPath .githooks` | 有 |
+| T3/ACP 无 hooks 面：`claims.behavior_pass_claim_note` 明示改看 `mcp_gate_path_a` + `githooks_ok` | 有 |
+| `--check-freshness` fresh 态不打印厚模板提醒；`HARNESS_VERBOSE=1` 显示 | 有 |
+| `check-skill-seeds` 纯文本输出 `target_only: <名称列表>` | 有 |
+| `write-plan.md` 补 PowerShell `*>` 可能写 UTF-16/BOM 的解析告警 | 有 |
+| upgrade `## 0.8.18 → 0.8.19`；CHANGELOG 0.8.19 | 有 |
 
 ## 0.8.18 增量验收（sms-ai AGENTS/README SSOT 指针化实践回流）
 
