@@ -200,7 +200,9 @@ function main() {
       process.stdout.write(JSON.stringify({ ok: true, matrix: w.rel, doc: matrix }, null, 2) + "\n");
     } else {
       process.stdout.write(
-        `wrote ${w.rel} tested=[${matrix.tested.join(",")}] totals pass=${matrix.totals.pass} fail=${matrix.totals.fail} unproven=${matrix.totals.unproven}\n`
+        `wrote ${w.rel} tested=[${matrix.tested.join(",")}] totals pass=${matrix.totals.pass} fail=${matrix.totals.fail} unproven=${matrix.totals.unproven}` +
+          (matrix.stale_hosts?.length ? ` stale=[${matrix.stale_hosts.join(",")}]` : "") +
+          "\n"
       );
     }
     return;

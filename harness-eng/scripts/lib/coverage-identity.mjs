@@ -45,6 +45,23 @@ function stripChangelog(text) {
   return stripChangelogSections(text);
 }
 
+// 0.8.22: explicit retired history docs must not be scored for quality; only when
+// every cited address is absent from the live inventory (or no address slot exists).
+export const RETIRED_API_RE =
+  /已下线|已删除|已废弃|已弃用|废弃|下线|deprecated|legacy|历史对照|历史接口|不再作为契约/i;
+
+export function isRetiredApiDoc(text, inventoryPaths) {
+  const body = stripChangelog(text);
+  const preamble = body.split(/(?=^##\s)/m)[0] || "";
+  if (!RETIRED_API_RE.test(preamble)) return false;
+  const paths = [
+    ...body.matchAll(/接口地址[^\n]{0,80}?(\/[A-Za-z0-9_./{}*-]+)/g),
+  ].map((m) => m[1]);
+  if (!paths.length) return true;
+  if (!inventoryPaths || !inventoryPaths.size) return false;
+  return !paths.some((p) => inventoryPaths.has(p));
+}
+
 export function apiUnitsFromText(text) {
   const ids = [];
   const seen = new Set();

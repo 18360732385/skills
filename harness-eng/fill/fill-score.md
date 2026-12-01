@@ -67,6 +67,8 @@ audit 只读默认不写。对用户优先中文（**可 AI coding** / **金标�
 | **template_completeness** | 模板必填章 + 列密度（0–100，独立指标） | 见「模板完整度」；**不进** ready 公式 |
 | **gold_ratio** | acceptance 达标占比（0–1） | 见 [truth-quality.md](../modes/truth-quality.md)；**不进** `ai_coding_ready` 公式 |
 
+**excluded_legacy（0.8.22）**：文件头标「已下线 / 不再作为契约 SSOT」且不引用任何 inventory 路径的 API 文档，不计质量分与模板完整度；JSON 顶层 `excluded_legacy[]`、分域 `skipped_legacy` 可见。仍引用 live 路径的文档不排除。
+
 **ready.ok（0.7.0 起对外废弃）**：JSON 仍输出且标 `deprecated: true`；摘要/HTML/仪表盘不展示。内部仍可算 quality/coverage 兼容式，**开干不看此项**。
 
 **ai_coding_ready（开干闸）**：`skeleton_ready && coverage_ready && semantic_ready && fill_plan.all_closed`；若 `gate_profile=strict|gold` 再并入 `gate.*`。  

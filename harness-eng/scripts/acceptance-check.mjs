@@ -78,6 +78,7 @@ function usage() {
   node scripts/acceptance-check.mjs --work-dir <dir> [--gold]
   node scripts/acceptance-check.mjs --files a.md,b.md [--gold]
   Options: --json (stdout JSON only; no human summary) · --json-out <path> (also write a file)
+  Windows: PowerShell ">" / Out-File 会写 UTF-16/BOM；落盘请用 --json-out，或交给 Node 以 UTF-8 写。
   --ssot-only skips docs/<domain>/.fill-work. --units limits gold identity and section stats to those ids.
 Exit: 0 pass · 2 warnings-only · 1 blockers
 Domains: templates/_meta/domains.yaml (not hardcoded)`);
@@ -218,6 +219,10 @@ function stripCodeFences(text) {
   return String(text || "").replace(/```[\s\S]*?```/g, "\n");
 }
 
+// 0.8.22: explicit "no parameters" prose (including `（无）`) is a valid table substitute.
+const NO_PARAM_SECTION_RE =
+  /void|stream|无参数|无请求参数|无请求体|无业务字段|无需参数|无入参|（无）|\(无\)|HttpServletResponse/i;
+
 /** Parse first markdown table under ### 请求参数 / ### 响应参数. */
 function parseParamTable(body, sectionTitle) {
   const sec = body.match(
@@ -230,11 +235,11 @@ function parseParamTable(body, sectionTitle) {
     /\|[^\n]+\|[\r\n]+\|[:\s-|]+\|([\s\S]*?)(?=\n\s*\n|\n###|\n##|$)/
   );
   if (!tableMatch) {
-    if (/void|stream|无参数|无请求体|HttpServletResponse/i.test(rawBlock)) return { skip: true };
+    if (NO_PARAM_SECTION_RE.test(rawBlock)) return { skip: true };
     if (isParamTablePointer(rawBlock)) return { skip: true };
     // only fences / prose, no real table
     if (!/\|[^\n]+\|/.test(block.trim())) {
-      if (/void|stream|无参数|无请求体|HttpServletResponse/i.test(block)) return { skip: true };
+      if (NO_PARAM_SECTION_RE.test(block)) return { skip: true };
       if (isParamTablePointer(block)) return { skip: true };
       return { issues: [{ id: "api-empty-examples", issue: "missing parameter table" }] };
     }

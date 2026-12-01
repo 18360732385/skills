@@ -76,6 +76,8 @@ import {
   citedUnitIds,
   apiUnitId,
   apiUnitsFromText,
+  isRetiredApiDoc,
+  RETIRED_API_RE,
   newFuncClassRe,
 } from "./lib/coverage-identity.mjs";
 import { validateAudit, loadAudit } from "./lib/coverage-audit.mjs";
@@ -348,11 +350,6 @@ function hasHttpMethod(raw) {
   );
 }
 
-// 0.8.19: retired history sections keep their prose but must not inflate coverage.
-// Only skip when no cited path still exists in the code inventory.
-const RETIRED_API_SECTION_RE =
-  /已下线|已删除|已废弃|已弃用|废弃|下线|deprecated|legacy|历史对照|历史接口|不再作为契约/i;
-
 function sectionApiPaths(sec) {
   return [...String(sec || "").matchAll(/接口地址[^\n]{0,80}?(\/[A-Za-z0-9_./{}*-]+)/g)].map(
     (m) => m[1]
@@ -365,7 +362,7 @@ function sectionCitesInventory(sec, inventoryPaths) {
 }
 
 function isRetiredApiSection(sec, fileRetired, inventoryPaths) {
-  if (!(fileRetired || RETIRED_API_SECTION_RE.test(sec))) return false;
+  if (!(fileRetired || RETIRED_API_RE.test(sec))) return false;
   return !sectionCitesInventory(sec, inventoryPaths);
 }
 
@@ -377,7 +374,7 @@ function isRetiredApiSection(sec, fileRetired, inventoryPaths) {
  */
 export function countDocEndpoints(raw, inventoryPaths) {
   const parts = String(raw || "").split(/(?=^##\s)/m);
-  const fileRetired = RETIRED_API_SECTION_RE.test(parts[0] || "");
+  const fileRetired = RETIRED_API_RE.test(parts[0] || "");
   const numbered = parts.filter((sec) => /^##(?!#)\s*\d+\.\s+/.test(sec));
   if (numbered.length) {
     return numbered.filter((sec) => !isRetiredApiSection(sec, fileRetired, inventoryPaths))
@@ -1360,6 +1357,7 @@ function main() {
     morph_scale: "0.7",
     domains: {},
     gaps: [],
+    excluded_legacy: [],
     quality: {},
     coverage: null,
     next_shards: [],
@@ -1412,6 +1410,7 @@ function main() {
     }
     const fileScores = [];
     let skippedNav = 0;
+    let skippedLegacy = 0;
     const domainMiss = {};
     const tcRatios = [];
     for (const f of files) {
@@ -1420,10 +1419,15 @@ function main() {
         skippedNav++;
         continue;
       }
+      const rel = path.relative(root, f).replace(/\\/g, "/");
+      if (d === "api" && isRetiredApiDoc(text, apiInventoryPaths)) {
+        skippedLegacy++;
+        report.excluded_legacy.push({ domain: d, path: rel });
+        continue;
+      }
       const r = scoreTruthFile(text, d, scorePolicy, apiInventoryPaths);
       const tc = templateCompletenessForFile(text, d, scorePolicy);
       r.template_completeness = Math.round(tc.ratio * 100);
-      const rel = path.relative(root, f).replace(/\\/g, "/");
       fileScores.push({ path: rel, ...r });
       tcRatios.push(tc.ratio);
       if (d === "api" && r.endpoints) apiDocEndpoints += r.endpoints;
@@ -1461,6 +1465,7 @@ function main() {
       truths: fileScores.length,
       truths_unfiltered: allFiles.length,
       skipped_nav_indexes: skippedNav || undefined,
+      skipped_legacy: skippedLegacy || undefined,
       module_filter_empty: filteredOut,
       shells: fileScores.filter((x) => x.shell).length,
       miss: domainMiss,

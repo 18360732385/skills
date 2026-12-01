@@ -78,7 +78,18 @@ export function apiExampleFillRatio(text) {
     const exIdx = headers.findIndex((h) => /示例/.test(h));
     if (exIdx < 0) continue;
     hasColumn = true;
+    const nameIdx = headers.findIndex((h) => /参数名|字段名|名称/.test(h));
+    const descIdx = headers.findIndex((h) => /说明|描述/.test(h));
+    const isNoParamRow = (cells) => {
+      const name = String(cells[nameIdx >= 0 ? nameIdx : 0] ?? "")
+        .replace(/[`\s]/g, "");
+      if (!/^(?:（无）|\(无\)|无|—|-|–)$/.test(name)) return false;
+      const desc = String(cells[descIdx >= 0 ? descIdx : 3] ?? "");
+      return /无参数|无请求参数|无请求体|无业务字段|无需参数|无入参/.test(desc);
+    };
     for (const cells of rows) {
+      // 0.8.22: GET 无参的「（无）」占位行不算示例分母；否则作者被迫写假参数行。
+      if (secName === "请求参数" && isNoParamRow(cells)) continue;
       total++;
       const v = (cells[exIdx] ?? "").replace(/`/g, "").trim();
       if (!v) empty++;

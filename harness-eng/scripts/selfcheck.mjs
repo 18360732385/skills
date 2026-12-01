@@ -119,7 +119,7 @@ import {
   hashHarnessMetaText,
   runMetaStableCheck,
 } from "./lib/meta-stable.mjs";
-import { splitTableRows } from "./lib/doc-density.mjs";
+import { splitTableRows, apiExampleFillRatio } from "./lib/doc-density.mjs";
 import {
   replaceCreateTableBlock,
   formatDdlDiff,
@@ -165,7 +165,12 @@ import {
 } from "./render.mjs";
 import { hasApiEvidence } from "./acceptance-check.mjs";
 import { collectFuncDocClassNames, countDocEndpoints } from "./fill-score.mjs";
-import { collectIdentityBlockers, citedUnitIds, inventoryExpectedEvidence } from "./lib/coverage-identity.mjs";
+import {
+  collectIdentityBlockers,
+  citedUnitIds,
+  inventoryExpectedEvidence,
+  isRetiredApiDoc,
+} from "./lib/coverage-identity.mjs";
 import { validateAudit, sha256File } from "./lib/coverage-audit.mjs";
 import { reconcileAudit } from "./lib/reconcile-audit.mjs";
 import { domainsToRun } from "./reconcile-audit.mjs";
@@ -179,6 +184,8 @@ import {
   validateChecksDoc,
   canonicalHost,
   classifyGithooksPaths,
+  formatHostChecklist,
+  mergeSessionLiveReports,
 } from "./lib/live-probes.mjs";
 import { normalizeWarnings } from "./lib/exit-codes.mjs";
 import { mergeTypeExportNote } from "./lib/merge-type-export-note.mjs";
@@ -11161,6 +11168,236 @@ console.log("theme-gate-smoke-ok");
   );
   assert(/0\.8\.19 → 0\.8\.20/.test(upgradeCorpus()), "0.8.20 upgrade.md");
   assert(logExists("0.8.20"), "0.8.20 _log note exists");
+}
+
+// --- 0.8.22: retired quality exclusion · json BOM guard · rules scope · GET no-param · upgrade params · matrix stale ---
+{
+  const invPaths822 = new Set(["/api/v1/live"]);
+  assert(
+    isRetiredApiDoc(
+      "> 本文档保留供历史对照，不再作为契约 SSOT。\n\n## 历史接口\n\n**功能描述：** x\n",
+      invPaths822
+    ) === true,
+    "0.8.22 retired doc with no address slot is excluded"
+  );
+  assert(
+    isRetiredApiDoc(
+      "> 已下线\n\n## 1. old\n\n**接口地址：**`/api/v1/old`\n",
+      invPaths822
+    ) === true,
+    "0.8.22 retired doc with non-inventory path is excluded"
+  );
+  assert(
+    isRetiredApiDoc(
+      "> 已下线\n\n## 1. live\n\n**接口地址：**`/api/v1/live`\n",
+      invPaths822
+    ) === false,
+    "0.8.22 retired marker keeps docs that still cite a live inventory path"
+  );
+  assert(
+    isRetiredApiDoc(
+      "> 已下线\n\n## 1. old\n\n**接口地址：**`/api/v1/old`\n",
+      new Set()
+    ) === false,
+    "0.8.22 retired doc without inventory is not guessed"
+  );
+
+  const legacyRoot822 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0822-legacy-"));
+  try {
+    const write822 = (rel, body) => {
+      fs.mkdirSync(path.join(legacyRoot822, path.dirname(rel)), { recursive: true });
+      fs.writeFileSync(path.join(legacyRoot822, rel), body, "utf8");
+    };
+    write822(
+      "docs/api/modules/01-legacy.md",
+      "> 本文档保留供历史对照，不再作为契约 SSOT。\n\n## 历史接口\n\n**功能描述：** x\n"
+    );
+    write822(
+      "docs/api/modules/02-live.md",
+      "## 1. live\n\n**接口地址：** `/api/v1/live`\n**请求方式：** GET\n"
+    );
+    write822(
+      "docs/api/.fill-work/inventory.json",
+      JSON.stringify({
+        endpoints: [{ http: "GET", path: "/api/v1/live", evidence: "src/A.java#x" }],
+      })
+    );
+    const fsLegacy822 = runNode(
+      [
+        path.join(skillRoot, "scripts/fill-score.mjs"),
+        "--root",
+        legacyRoot822,
+        "--domains",
+        "api",
+        "--json",
+        "--no-write",
+      ],
+      { cwd: skillRoot }
+    );
+    const fsJson822 = JSON.parse(fsLegacy822.stdout || "{}");
+    assert(
+      fsLegacy822.status === 0 &&
+        fsJson822.excluded_legacy.length === 1 &&
+        fsJson822.excluded_legacy[0].path.endsWith("01-legacy.md") &&
+        fsJson822.domains.api.skipped_legacy === 1 &&
+        fsJson822.domains.api.truths === 1,
+      `0.8.22 fill-score excludes retired docs from quality (got ${JSON.stringify(fsJson822.excluded_legacy)})`
+    );
+  } finally {
+    fs.rmSync(legacyRoot822, { recursive: true, force: true });
+  }
+
+  const noParamRatio822 = apiExampleFillRatio(
+    [
+      "### 请求参数",
+      "| 参数名 | 类型 | 必填 | 说明 | 枚举 | 备注 | 示例值 |",
+      "|---|---|---|---|---|---|---|",
+      "| （无） | — | 否 | 无业务字段 | — | — | — |",
+      "### 响应参数",
+      "| 参数名 | 类型 | 必填 | 说明 | 示例值 |",
+      "|---|---|---|---|---|",
+      "| data.a | string | 是 | x | UP |",
+      "| data.b | int | 是 | y | 1 |",
+    ].join("\n")
+  );
+  assert(
+    noParamRatio822.total === 2 && noParamRatio822.ratio === 1,
+    "0.8.22 no-param placeholder row is not an example denominator"
+  );
+
+  const accRoot822 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0822-acc-"));
+  try {
+    const accFile822 = path.join(accRoot822, "get.md");
+    fs.writeFileSync(
+      accFile822,
+      [
+        "## 1. 健康探测",
+        "",
+        "**功能描述:** 返回组件健康状态。",
+        "**接口地址:** `/api/v1/health/components`",
+        "**请求方式:** GET",
+        "**evidence:** `demo/src/HealthController.java#components`",
+        "",
+        "### 功能逻辑",
+        "1. 并行探测各组件。",
+        "2. 汇总返回。",
+        "",
+        "### 请求参数",
+        "",
+        "（无）",
+        "",
+        "### 响应参数",
+        "",
+        "| 参数名 | 类型 | 必填 | 说明 | 示例值 |",
+        "|---|---|---|---|---|",
+        "| data.overall | string | 是 | 总体状态 | UP |",
+      ].join("\n"),
+      "utf8"
+    );
+    const accNoParam822 = runNode([
+      path.join(skillRoot, "scripts/acceptance-check.mjs"),
+      "--files",
+      accFile822,
+      "--gold",
+      "--json",
+    ]);
+    const accNoParamJson822 = JSON.parse(accNoParam822.stdout || "{}");
+    assert(
+      accNoParam822.status === 0 &&
+        !accNoParamJson822.blockers.some((b) => b.id === "api-empty-examples"),
+      "0.8.22 acceptance accepts explicit no-param prose without a table"
+    );
+    const accBytes822 = spawnSync(
+      process.execPath,
+      [
+        path.join(skillRoot, "scripts/acceptance-check.mjs"),
+        "--files",
+        path.join(skillRoot, "scripts/fixtures/acceptance-api-good.md"),
+        "--gold",
+        "--json",
+      ],
+      { cwd: skillRoot, encoding: null, maxBuffer: 20 * 1024 * 1024 }
+    );
+    assert(
+      accBytes822.status === 0 &&
+        accBytes822.stdout[0] === 0x7b &&
+        JSON.parse(accBytes822.stdout.toString("utf8")).ok === true,
+      "0.8.22 acceptance --json stdout starts with { (no BOM)"
+    );
+
+    const harnessNoParams822 = runNode([
+      path.join(skillRoot, "scripts/harness.mjs"),
+      "--root",
+      accRoot822,
+      "--mode",
+      "upgrade",
+      "--dry-run",
+    ]);
+    assert(
+      harnessNoParams822.status === 1 &&
+        /需要 --params/.test(harnessNoParams822.stderr || "") &&
+        /--params -/.test(harnessNoParams822.stderr || "") &&
+        !/Usage:/.test(harnessNoParams822.stdout || ""),
+      "0.8.22 upgrade without --params gives a one-line hint, not the full usage"
+    );
+  } finally {
+    fs.rmSync(accRoot822, { recursive: true, force: true });
+  }
+
+  const checklist822 = formatHostChecklist("t3");
+  assert(
+    /obs 模板/.test(checklist822) && /matched_injected/.test(checklist822),
+    "0.8.22 checklist carries a copyable rules.scope obs template"
+  );
+
+  const matrix822 = mergeSessionLiveReports(
+    [
+      { host: "trae", at: "2026-12-01T03:20:00Z", counts: { pass: 1 } },
+      {
+        host: "t3",
+        at: "2026-12-01T10:00:00Z",
+        skill_version: "0.8.22",
+        counts: { pass: 2 },
+      },
+    ],
+    { skillVersion: "0.8.22", now: "2026-12-01T12:00:00Z", staleDays: 7 }
+  );
+  assert(
+    matrix822.hosts.trae.stale === true &&
+      /version_unknown/.test(matrix822.hosts.trae.stale_reason || "") &&
+      matrix822.hosts.t3.stale === false &&
+      matrix822.totals_active.pass === 2 &&
+      matrix822.stale_hosts.join(",") === "trae",
+    "0.8.22 matrix marks legacy reports stale and counts active totals separately"
+  );
+  const t3Skill822 = evaluateObservations(skillRoot, {
+    host: "t3",
+    githooks: { skip_auto: true },
+  });
+  assert(typeof t3Skill822.skill_version === "string", "0.8.22 session report records skill_version");
+
+  const manifest822 = fs.readFileSync(path.join(skillRoot, "_meta/manifest.yaml"), "utf8");
+  const tplManifest822 = fs.readFileSync(
+    path.join(skillRoot, "templates/_meta/manifest.yaml"),
+    "utf8"
+  );
+  assert(
+    new RegExp(`^version: "${VER_RE}"`, "m").test(manifest822) &&
+      /^rev: 0$/m.test(manifest822) &&
+      new RegExp(`^version: "${VER_RE}"`, "m").test(tplManifest822) &&
+      /^rev: 0$/m.test(tplManifest822),
+    "0.8.22 manifest versions aligned (current)"
+  );
+  assert(
+    /\| 0\.8\.22 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
+    "0.8.22 CHANGELOG"
+  );
+  assert(
+    /0\.8\.22 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
+    "0.8.22 VERIFY.md"
+  );
+  assert(/0\.8\.21 → 0\.8\.22/.test(upgradeCorpus()), "0.8.22 upgrade.md");
+  assert(logExists("0.8.22"), "0.8.22 _log note exists");
 }
 
 console.log(`ok: ${ok.length}`);

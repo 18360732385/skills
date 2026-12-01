@@ -644,7 +644,7 @@ export function main(argv = process.argv) {
     process.exit(0);
   }
 
-  if (!args.root || !args.params) {
+  if (!args.root) {
     printHelp();
     process.exit(1);
   }
@@ -653,6 +653,20 @@ export function main(argv = process.argv) {
     throw new Error(
       `Unknown --mode ${args.mode} (use land|resume|upgrade|pipeline-skeleton|refresh|backfill)`
     );
+  }
+  if (!args.params) {
+    // 0.8.22: upgrade/resume only need an empty object; upgrade backfills disk meta (0.8.15).
+    if (mode === "upgrade" || mode === "resume") {
+      console.error(
+        `harness: --mode ${mode} 需要 --params；空对象即可（后续沿用磁盘 harness-meta 既有值）。`
+      );
+      console.error(
+        `  示例：node scripts/harness.mjs --root ${args.root} --mode ${mode} --params -   # stdin 传 {}`
+      );
+      process.exit(1);
+    }
+    printHelp();
+    process.exit(1);
   }
 
   const loaded = loadParams(args.params);

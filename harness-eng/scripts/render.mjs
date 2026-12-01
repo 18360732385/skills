@@ -2303,7 +2303,7 @@ function main() {
       );
       if (staleCandidates.length) {
         console.error(
-          `harness upgrade: hooks-candidates 有 ${staleCandidates.length} 份本轮未刷新的陈旧候选（未自动删除，人工确认后清理）：${staleCandidates.join(", ")}`
+          `harness upgrade: hooks-candidates 有 ${staleCandidates.length} 份本轮未刷新的候选（不等于内容过期；未自动删除，人工确认后清理）：${staleCandidates.join(", ")}`
         );
       }
     } catch {
