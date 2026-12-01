@@ -80,6 +80,15 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.17 → 0.8.18 迁移要点
+
+1. **meta**：`skill_version` → `0.8.18`
+2. **rule 18**：索引级变更记录只在 `archive/ARCHIVE.md` 维护；`README.md` 不再维护变更记录，更早历史交给 `git log -- docs/superpowers/`。存量仓若 README 仍有变更记录表：人工确认后删除或整表并入 ARCHIVE（upgrade 不自动删用户内容）
+3. **superpowers README**：模板删除重复收口约定与索引级变更记录表；存量仓按需压缩为「状态枚举 + 进行中表 + rule 18 指针」
+4. **分册 AGENTS**：spring 分册「错误码速查」改「错误码（指针）」——号段表以 `docs/api/api.md` 为准，AGENTS 只引用常量名；spring / frontend / module / solo 技术栈只写栈，版本以 `pom.xml` / `package.json` 为准；分册模板不再生成独立变更记录表
+5. **rule 00**：高频避坑新增「SSOT 指针」——AGENTS / README 不复制可演化数据（依赖版本、计数、枚举清单、错误码数字、环境水位）
+6. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.18`）后再 sync
+
 ## 0.8.16 → 0.8.17 迁移要点
 
 1. **meta**：`skill_version` → `0.8.17`

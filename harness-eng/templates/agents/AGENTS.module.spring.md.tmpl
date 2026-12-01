@@ -9,6 +9,7 @@
 |---|---|
 | 职责 | TODO(harness-eng): {{REPO_DESC}} |
 | 边界 | **仅后端**；前端 / 静态资源勿放本模块 |
+| 技术栈 | TODO(harness-eng): 只写栈（如 Spring Boot / Maven）；依赖版本以根 `pom.xml` 为准，勿在本文件维护版本表 |
 | 入口类 | TODO(harness-eng): `Application` 全限定类名 |
 | API 前缀 / 端口 | TODO(harness-eng) |
 | 数据库 | TODO(harness-eng): 按 profile 配置；以 `application-{profile}.yml` 的 datasource 为准 |
@@ -79,12 +80,8 @@ TODO(harness-eng): 列出 controller / service / domain / infrastructure / resou
 | Redis Key | `docs/redis/keys/…` |
 | Cron / 定时任务 | `docs/jobs/tasks/…` |
 
-## 错误码速查（可选）
+## 错误码（指针）
 
-TODO(harness-eng): 本模块业务错误码闭集表（码 / 含义 / 触发条件；无稳定错误码约定则删除本节）。
+> 本文件**不维护**错误码号段 / 含义副本。编号表以 `docs/api/api.md`「错误码」为准（若启用 api 域）；代码常量名是稳定锚点。
 
-## 变更记录
-
-| 日期 | 事项 | 备注 |
-|---|---|---|
-| {{DATE}} | harness-eng 初始化 | — |
+- 本模块常用：TODO(harness-eng): 只列常量名（如 `AI_XXX`），不写数字；无稳定错误码约定则删除本节。

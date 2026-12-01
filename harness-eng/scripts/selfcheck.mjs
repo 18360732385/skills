@@ -10664,6 +10664,75 @@ console.log("theme-gate-smoke-ok");
   assert(logExists("0.8.17"), "0.8.17 _log note exists");
 }
 
+// --- 0.8.18: sms-ai AGENTS/README SSOT 指针化实践回流（P0/P1） ---
+{
+  const rule18 = fs.readFileSync(
+    path.join(skillRoot, "templates/rules/18-superpowers-corpus.mdc.tmpl"),
+    "utf8"
+  );
+  assert(
+    /只在 `archive\/ARCHIVE\.md` 维护/.test(rule18),
+    "0.8.18 rule18 change log only in ARCHIVE"
+  );
+  assert(
+    /README\.md` 不维护变更记录/.test(rule18),
+    "0.8.18 rule18 README drops change log"
+  );
+  const spReadme = fs.readFileSync(
+    path.join(skillRoot, "templates/docs/superpowers/README.md.tmpl"),
+    "utf8"
+  );
+  assert(
+    !/## 变更记录（索引级）/.test(spReadme),
+    "0.8.18 superpowers README drops index change log"
+  );
+  assert(
+    /## 约定/.test(spReadme) && /db\/migration/.test(spReadme) && /rule `18`/.test(spReadme),
+    "0.8.18 superpowers README keeps 约定 + rule18 pointer"
+  );
+  const spring = fs.readFileSync(
+    path.join(skillRoot, "templates/agents/AGENTS.module.spring.md.tmpl"),
+    "utf8"
+  );
+  assert(
+    /## 错误码（指针）/.test(spring) && !/错误码速查/.test(spring),
+    "0.8.18 spring error-code pointer"
+  );
+  assert(
+    /pom\.xml/.test(spring) && !/## 变更记录/.test(spring),
+    "0.8.18 spring tech-stack version pointer + no changelog"
+  );
+  const frontend = fs.readFileSync(
+    path.join(skillRoot, "templates/agents/AGENTS.module.frontend.md.tmpl"),
+    "utf8"
+  );
+  assert(
+    /package\.json/.test(frontend) && !/## 变更记录/.test(frontend),
+    "0.8.18 frontend version pointer + no changelog"
+  );
+  for (const name of ["AGENTS.module.md.tmpl", "AGENTS.root.solo.md.tmpl"]) {
+    const body = fs.readFileSync(path.join(skillRoot, "templates/agents", name), "utf8");
+    assert(
+      /只写栈；依赖版本以构建文件/.test(body),
+      `0.8.18 ${name} tech-stack version pointer`
+    );
+  }
+  const rule00 = fs.readFileSync(
+    path.join(skillRoot, "templates/rules/00-project-docs-overview.mdc.tmpl"),
+    "utf8"
+  );
+  assert(/（SSOT 指针）/.test(rule00), "0.8.18 rule00 SSOT pointer row");
+  assert(
+    /\| 0\.8\.18 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
+    "0.8.18 CHANGELOG"
+  );
+  assert(
+    /0\.8\.18 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
+    "0.8.18 VERIFY.md"
+  );
+  assert(/0\.8\.17 → 0\.8\.18/.test(upgradeCorpus()), "0.8.18 upgrade.md");
+  assert(logExists("0.8.18"), "0.8.18 _log note exists");
+}
 
 console.log(`ok: ${ok.length}`);
 for (const m of ok) console.log(`  ✓ ${m}`);

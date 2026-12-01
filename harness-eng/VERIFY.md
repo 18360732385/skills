@@ -1,10 +1,23 @@
-# harness-eng 验收记录（0.8.17）
+# harness-eng 验收记录（0.8.18）
 
 > **维护者验收**（非上手教程）。静态对照 + 运行时 fixture。真实 land/resume/fill 仍须在目标仓由 Agent 执行并遵守确认闸门。上手见 [QUICKSTART.md](QUICKSTART.md) / [guide/使用手册.md](guide/使用手册.md)。
 
 ## 版本
 
-当前 **0.8.17**（0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+当前 **0.8.18**（sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+
+## 0.8.18 增量验收（sms-ai AGENTS/README SSOT 指针化实践回流）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.18` / `rev` 0；templates `version` 0.8.18 / `rev` 0 | 有 |
+| rule 18：索引级变更记录只在 `archive/ARCHIVE.md`；`README.md` 不维护，更早历史交 `git log -- docs/superpowers/` | 有 |
+| superpowers README 模板删除索引级变更记录表与重复收口约定；保留状态枚举、进行中表、`## 约定` 与 `db/migration` 指针 | 有 |
+| spring 分册「错误码（指针）」：不维护号段表，编号以 `docs/api/api.md` 为准，只引用常量名 | 有 |
+| spring / frontend / module / solo 技术栈只写栈，依赖版本以 `pom.xml` / `package.json` 为准 | 有 |
+| 分册 AGENTS 模板删除独立变更记录表（历史交 git log / 契约索引） | 有 |
+| rule 00 高频避坑新增「SSOT 指针」一行（版本 / 计数 / 枚举 / 错误码数字 / 环境水位） | 有 |
+| upgrade `## 0.8.17 → 0.8.18`；CHANGELOG 0.8.18 | 有 |
 
 ## 0.8.17 增量验收（0.8.16 实战缺陷，只修必要项）
 
@@ -472,7 +485,7 @@
 | soft-gate 六合一：`MIGRATION_ENV_STATUS_CMD`（dev 账本 status + 降级）· `MIGRATION_NEW_SCRIPT`（命名软提醒）；hooks-checks 注入 + domains.yaml 可选键 | 有 |
 | 00 rule 提交门禁含 Apifox 条；文档权威含第 9 位环境/部署文档（可选） | 有 |
 | pitfalls 模板 ID 治理头部 + 「相关」段；`agent-config/mcp/README.md` 模板 + ADR 回链行 | 有 |
-| agents 模板：root 环境变量节 · spring 变更记录/错误码速查/§4.x · frontend 变更记录 | 有 |
+| agents 模板：root 环境变量节 · spring 错误码指针/技术栈版本纪律/§4.x · 分册无独立变更记录表 | 有 |
 | apifox `upgrade-field-tables-to-7col.mjs`（去域化）+ `host/QODER-PARITY.md` + AGENT-INDEX 登记 | 有 |
 | upgrade `## 0.7.48 → 0.7.49`；CHANGELOG 索引 0.7.49 | 有 |
 | `node scripts/selfcheck.mjs` exit 0；`sync-skill-version --check` ok | 有 |
