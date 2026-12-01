@@ -42,7 +42,7 @@ node <harness-eng>/scripts/check-skill-seeds.mjs --root <TARGET> --fail-on-drift
 |---|---|---|---|
 | cursor | `.cursor/rules/*.mdc` | `.cursor/hooks.json` | `.cursor/mcp.json` |
 | qoder | `.qoder/rules/*.md` | `.qoder/settings.json` hooks | 根 `.mcp.json` |
-| trae | `.trae/rules/*.md` | `.trae/hooks.json` | `.trae/mcp.json` |
+| trae | `.trae/rules/*.md` | `.trae/hooks.json`（IDE）/ `.trae/cli/hooks.json`（TRAE CLI） | `.trae/mcp.json` |
 | claude | `.claude/rules/*.md` | `.claude/settings.json` | 根 `.mcp.json` |
 | workbuddy | `.codebuddy/rules/<stem>.md`（保留 FM） | `.codebuddy/settings.json` | 根 `.mcp.json` |
 | codex | `.codex/rules/*.rules`（Starlark） | `.codex/hooks.json` + adapter | `.codex/config.toml.example` |

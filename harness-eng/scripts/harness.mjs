@@ -145,6 +145,7 @@ const GENERATED_HOST_EXACT = new Set([
   ".qoder/settings.json",
   ".qoder/hooks.json",
   ".trae/hooks.json",
+  ".trae/cli/hooks.json",
   ".codebuddy/settings.json",
   ".codex/hooks.json",
 ]);

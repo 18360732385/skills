@@ -421,6 +421,7 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
     status: hooksUnsupported ? STATUS.SKIPPED_NO_LIVE_SURFACE : hooksStatus,
     event_hint: spec.hooks?.event_hint,
     matcher_hint: spec.hooks?.matcher_hint,
+    config_paths: spec.hooks?.config_paths || [],
     command: hooksObs.command || spec.hooks?.probes?.[0]?.safe_command || null,
     note: hooksUnsupported
       ? spec.hooks?.note || "host has no repo hooks surface"

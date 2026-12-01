@@ -197,7 +197,7 @@ hosts:
         - id: hooks_settings_on
           strength: gate
           reason_code: hooks_panel_off
-          how: "Settings → Hooks 已启用项目 hooks（人开；开后跑 hooks_trigger）"
+          how: "Trae IDE：Settings → Hooks 已启用项目 hooks；TRAE CLI：默认 [features].hooks=true，改配置后在 /hooks 重新信任（人开；开后跑 hooks_trigger）"
     mcp:
       secret_paths:
         - ".trae/mcp.json"
@@ -213,10 +213,11 @@ hosts:
           how: "主环境只读调用成功"
     hooks:
       config_paths:
+        - ".trae/cli/hooks.json"
         - ".trae/hooks.json"
       event_hint: PreToolUse
       matcher_hint: "Bash|RunCommand"
-      note: "只认 .trae/hooks.json；禁止用 .cursor/hooks.json 当 Trae 证据"
+      note: "Trae IDE 只认 .trae/hooks.json；TRAE CLI 0.216+ 只认 .trae/cli/hooks.json（旧 .trae/hooks.json 为 legacy，需 traecli migrate hooks --project 后在 /hooks 信任）；禁止用 .cursor/hooks.json 当 Trae 证据"
       probes:
         - id: hooks_trigger
           strength: strong

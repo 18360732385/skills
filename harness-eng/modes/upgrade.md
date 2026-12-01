@@ -80,6 +80,15 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.20 → 0.8.21 迁移要点
+
+1. **meta**：`skill_version` → `0.8.21`
+2. **Trae hooks 路径**：TRAE CLI 0.216+ 官方路径为 `.trae/cli/hooks.json`；存量 `.trae/hooks.json` 会被判 legacy。L5 升级后默认仍写 IDE 旧路径；TRAE CLI 请设 `HARNESS_TRAE_HOOKS=cli` 再跑 `node scripts/agent-config/sync.mjs`（或先 `traecli migrate hooks --project` 让 `.trae/cli/` 标记触发自动切换）
+3. **信任**：写 `.trae/cli/hooks.json` 后，在 TRAE CLI `/hooks` 审查并信任项目 hooks；配置变化会重新标记 modified
+4. **旧文件**：`both` 仅作迁移过渡；确认 `/hooks` 只加载新路径后删除或改名备份旧 `.trae/hooks.json`（sync 不自动删）
+5. **验证**：`node scripts/session-live.mjs --root <TARGET> --host trae --write --from-json <obs>`；`hooks_trigger` 应 pass（`git commit --dry-run` 见注入）
+6. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.21`）后再 sync
+
 ## 0.8.19 → 0.8.20 迁移要点
 
 1. **meta**：`skill_version` → `0.8.20`

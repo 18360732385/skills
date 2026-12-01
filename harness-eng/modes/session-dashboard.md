@@ -167,5 +167,5 @@ node scripts/session-dash.mjs --root <TARGET> \
 
 ## Trae / 多宿主缺口用语
 
-工程轮若触及 Trae：诊断/任务台可读 `.trae/rules` · `.trae/hooks.json` · `.trae/mcp.json`。  
+工程轮若触及 Trae：诊断/任务台可读 `.trae/rules` · `.trae/hooks.json`（IDE）/ `.trae/cli/hooks.json`（TRAE CLI）· `.trae/mcp.json`。  
 **未生成** ≠ **未实证**（后者文件可能已在，只是 IDE 未开或未人验）。详 [audit-report.md](audit-report.md) · [TRAE-PARITY.md](../host/TRAE-PARITY.md)。

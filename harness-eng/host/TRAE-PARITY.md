@@ -28,7 +28,7 @@ harness-eng **0.6.1**（0.6.0 列车已收口；0.6.1-dev spike 已钉号）对�
 
 - detect / MATURE 按任一宿主计（`.trae/rules`、`.trae/hooks.json`）
 - L3+ 全量 rules 镜像；L3+ / L5 **不再**强制冗余 `1x-contract-sync`
-- L3+ `.trae/hooks.json`（`version` + Claude 系嵌套）+ hooks 脚本 + `claude-adapter.js`
+- L3+ hooks：Trae IDE `.trae/hooks.json`；TRAE CLI 0.216+ `.trae/cli/hooks.json`（`version` + Claude 系嵌套）+ hooks 脚本 + `claude-adapter.js`。0.8.21+ L5 `sync.mjs` 支持 `HARNESS_TRAE_HOOKS=ide|cli|both`（默认保持 IDE；`.trae/cli` 标记自动切 CLI），CLI 侧须在 `/hooks` 信任
 - L4+ `.trae/mcp.json.example`；真密 `.trae/mcp.json`；`mcp-paths.mjs` / fill-mcp / calibrate-live 已列该路径 **+ IDE Settings 启用**
 - L3 总是 `.githooks/pre-commit` + gate `--git`
 - `scripts/fixtures/multi-host-hooks` 含 Trae hooks 信号；L5 `sync.mjs` **能**分发 `.trae/`（见 fixture 内同步本）
@@ -39,7 +39,7 @@ P0 spike（0.6.1-dev → 0.6.1）已落地的工程项：
 - 镜像 **保留** Trae frontmatter（不再只剩正文提示）
 - 官方事实页 + 人验清单已写
 - L5 **00-harness-ssot 经 SSOT**：render 保证 `docs/agent-config/rules/00-harness-ssot.mdc`；宿主 rules 目录仍由 sync 托管。2026-09-12 消费仓 sync 清 `1x` ✅、清宿主 00 孤儿 ✅；从 git 恢复宿主副本 ❌（见仓库级档案 TRAE-P0-EVIDENCE）
-- selfcheck 钉 Trae L5 sync 路径（`.trae/rules` / `.trae/hooks.json` / `.trae/mcp.json`）+ `selfcheck-render` `l5-trae-ssot-00-harness`
+- selfcheck 钉 Trae L5 sync 路径（`.trae/rules` / `.trae/hooks.json` / `.trae/cli/hooks.json` / `.trae/mcp.json`）+ `selfcheck-render` `l5-trae-ssot-00-harness`
 
 已实证：
 
@@ -58,7 +58,7 @@ P0 spike（0.6.1-dev → 0.6.1）已落地的工程项：
 |---|---|---|---|
 | **T-P0-1** rules load | Trae 是否把 `.trae/rules/*.md`（含子目录）当项目规则加载；**官方 FM** `alwaysApply` / `globs` 是否生效；嵌套目录是否生效 | 官方路径 + 真实 Trae 会话中规则被注入；对照 Cursor `.mdc` 记「加载范围 + 失败形态」 | **docs + 磁盘 + 行为 PASS**（Round A，c-be-sms-ai，消费仓刷新后）。刷新前磁盘 FAIL 仍见实证页上半场。升级后仍须刷新 `sync.mjs` |
 | **T-P0-2** project MCP / Beta | `.trae/mcp.json` 是否必须打开项目 MCP / Settings 开关；与 Cursor `.cursor/mcp.json` 的操作差在哪 | 官方或实测：启用开关、路径、未开时的失败形态 | **PASS**（2026-09-14 MCP 面板）：**IDE 已消费**文件。Settings 显示 **12** 台。**ON**：gitlab / chrome-devtools / Apifox 导入。**OFF via toggle**（在场）：sonarqube、redis-*、mysql-*。启用 = Settings 开关，不是缺文件 |
-| **T-P0-3** hooks event map | Claude 族 `PreToolUse` / `PostToolUse` / `Stop`（及 matcher `RunCommand` / `Edit\|Write` / `mcp__mysql.*`）在 Trae 是否真触发 | 对照表经实测；至少一条门禁生效；**不**改写成 Cursor 扁平协议 | **docs + 本机行为 PASS**（2026-09-14）。Round C **本机行为 FAIL** = **matcher 误诊**。T-P1-2 matcher `Bash\|RunCommand` + `additionalContext` 已实机验证。hooks PASS **单独不授权**升 **高** |
+| **T-P0-3** hooks event map | Claude 族 `PreToolUse` / `PostToolUse` / `Stop`（及 matcher `RunCommand` / `Edit\|Write` / `mcp__mysql.*`）在 Trae 是否真触发 | 对照表经实测；至少一条门禁生效；**不**改写成 Cursor 扁平协议 | **docs + 本机行为 PASS**（2026-09-14）。Round C **本机行为 FAIL** = **matcher 误诊**。T-P1-2 matcher `Bash\|RunCommand` + `additionalContext` 已实机验证。hooks PASS **单独不授权**升 **高**。TRAE CLI 0.216+ 另认 `.trae/cli/hooks.json` + `/hooks` 信任（0.8.21+ 文档/自证/生成器） |
 | **T-P0-4** skills first-class | `.trae/skills/` 是否一等公民（项目 skills 可发现、可点名） | 官方或实测：发现规则与 Cursor 对等或明确差集；适配卡去掉「若宿主支持」 | **PASS**（会话：`harness-eng` 可见可点名；`release-eng` 因 `disable-model-invocation` 隐藏） |
 
 P0 文档产出已在仓库级档案 TRAE-P0-EVIDENCE。T-P0-1 的 strip-FM 是文档揭示的明确 harness bug，本 spike **已按宿主分支修好**（Claude/Qoder 仍 strip）。
@@ -70,7 +70,7 @@ P0 过关后再动生成器 / fixture / 矩阵。
 | ID | 工作 | 完成判据 |
 |---|---|---|
 | **T-P1-1** preserve / translate globs | 镜像 `.mdc` → `.trae/rules/*.md` 时，`globs` / `alwaysApply` 不要只降级成正文提示（若 T-P0-1 证明 Trae 有原生或等价作用域） | 有作用域则保留或翻译成 Trae 认识的元数据；无则文档写明「仅自然语言提示」且与 Claude/Qoder 一致；`render.mjs` / L5 `sync.mjs` 行为与适配卡一致。**P0 hotfix 已保留 FM**；人验通过后可勾 |
-| **T-P1-2** hooks + githooks | 原生 Claude 族 hooks 与 L3 `.githooks` 兜底一起对 Trae 可靠 | 不改族、只修 matcher：`TRAE_STYLE` 门禁 **`RunCommand`**（`Bash\|RunCommand` 兼容）；adapter 软放行补 `additionalContext`；gate 类仍有 `--git` 兜底。**生成器已落地** + **2026-09-14 真人 live PASS**。hooks PASS **单独不授权**升 **高** |
+| **T-P1-2** hooks + githooks | 原生 Claude 族 hooks 与 L3 `.githooks` 兜底一起对 Trae 可靠 | 不改族、只修 matcher：`TRAE_STYLE` 门禁 **`Bash\|RunCommand`**（CLI Shell=`Bash`，IDE=`RunCommand`）；adapter 软放行补 `additionalContext`；gate 类仍有 `--git` 兜底。**生成器已落地** + **2026-09-14 真人 live PASS**。0.8.21+ 配置路径分 IDE/CLI 两形态（`HARNESS_TRAE_HOOKS`）。hooks PASS **单独不授权**升 **高** |
 | **T-P1-3** MCP docs + fill path | 文档与 fill 路径对齐 T-P0-2 | [ai-tools.md](ai-tools.md) · [fill-mcp.md](../fill/fill-mcp.md) · `mcp-paths.mjs` · calibrate-live 优先级写清 `.trae/mcp.json` 与 Settings 启用；gitignore snippet 已有则不重复发明 |
 | **T-P1-4** fixtures | 补 Trae 黄金集 | 新增 `mature-trae`（对照 `mature-claude`：根 AGENTS + `.trae/rules` + 契约骨架 + agent-kb，**无** `.cursor/rules` 仍判 MATURE）；selfcheck 钉 L5 sync 路径（`.trae/rules` / hooks / mcp + `l5-trae-ssot-00-harness`）；不另造巨型黄金树 |
 | **T-P1-5** matrix bump | 矩阵 Trae **中高 → 高** | 仅当 P0 全过且 T-P1-1…4 绿；同步改 [ai-tools.md](ai-tools.md) · [adapters/trae.md](../templates/ai-tools/adapters/trae.md) · [sync-hosts.md](sync-hosts.md) · QUICKSTART / 手册矩阵句；**同时**改 selfcheck 里「marks Trae as 中高」类断言 |

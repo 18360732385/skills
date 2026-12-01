@@ -9991,6 +9991,10 @@ console.log("theme-gate-smoke-ok");
   const checks815 = loadSessionLiveChecks();
   assert(validateChecksDoc(checks815).ok, "0.8.15 session-live checks 1.2 valid with t3");
   assert(
+    JSON.stringify(checks815.hosts?.trae || {}).includes(".trae/cli/hooks.json"),
+    "0.8.21 session-live trae hooks include TRAE CLI path"
+  );
+  assert(
     canonicalHost("acp") === "t3" && canonicalHost("t3code") === "t3" && getHostSpec("t3-code")?.id === "t3",
     "0.8.15 t3 host aliases resolve"
   );
@@ -11141,11 +11145,11 @@ console.log("theme-gate-smoke-ok");
     "utf8"
   );
   assert(
-    /^version: "0\.8\.20"/m.test(manifest820) &&
+    new RegExp(`^version: "${VER_RE}"`, "m").test(manifest820) &&
       /^rev: 0$/m.test(manifest820) &&
-      /^version: "0\.8\.20"/m.test(tplManifest820) &&
+      new RegExp(`^version: "${VER_RE}"`, "m").test(tplManifest820) &&
       /^rev: 0$/m.test(tplManifest820),
-    "0.8.20 manifest versions aligned"
+    "manifest versions aligned (current)"
   );
   assert(
     /\| 0\.8\.20 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),

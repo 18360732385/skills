@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>harness-eng 使用手册 · v0.8.20</title>
+  <title>harness-eng 使用手册 · v0.8.21</title>
   <meta name="description" content="harness-eng：把 AI 编程脚手架工程化落地到目标仓库的使用手册。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -587,7 +587,7 @@
     <div class="search">
       <input id="q" type="search" placeholder="搜索手册内容…" autocomplete="off" />
     </div>
-    <div class="ver">v0.8.20</div>
+    <div class="ver">v0.8.21</div>
   </header>
 
   <div class="shell">
@@ -869,7 +869,7 @@ node scripts/selfcheck.mjs</code></pre>
               <tr><td><strong>Cursor 族</strong></td><td><code>cursor</code></td><td><code>.cursor/hooks.json</code> + hooks 家族全套</td><td><code>.cursor/mcp.json.example</code></td></tr>
               <tr><td rowspan="4"><strong>Claude 族</strong></td><td><code>claude</code></td><td><code>.claude/settings.json</code> + adapter</td><td>根 <code>.mcp.json.example</code></td></tr>
               <tr><td><code>qoder</code></td><td><code>.qoder/settings.json</code> + adapter</td><td>根 <code>.mcp.json.example</code></td></tr>
-              <tr><td><code>trae</code></td><td><code>.trae/hooks.json</code> + adapter</td><td><code>.trae/mcp.json.example</code></td></tr>
+              <tr><td><code>trae</code></td><td><code>.trae/hooks.json</code>（IDE）/ <code>.trae/cli/hooks.json</code>（TRAE CLI）+ adapter</td><td><code>.trae/mcp.json.example</code></td></tr>
               <tr><td><code>workbuddy</code></td><td><code>.codebuddy/settings.json</code> 全家桶 + adapter；热加载须 <strong>/hooks</strong></td><td>根 <code>.mcp.json</code> / <code>.example</code></td></tr>
               <tr><td><strong>部分对齐·不默认</strong></td><td><code>codex</code></td><td>基础 commit gate</td><td>见 adapters/codex.md</td></tr>
               <tr><td><strong>兜底</strong></td><td>任意 L3+</td><td colspan="2">建议 <code>git config core.hooksPath .githooks</code></td></tr>
@@ -1137,7 +1137,7 @@ node scripts/fill-report-html.mjs --root &lt;目标仓&gt; --score docs/harness-
         </details>
         <details>
           <summary>Q9：Qoder / Trae 为什么不用 Cursor 式 hooks？</summary>
-          <div class="ans"><p>走 <strong>Claude 族</strong>协议（<code>settings.json</code> 或 <code>.trae/hooks.json</code> + <code>claude-adapter.js</code>），<strong>有 hooks</strong>，只是事件名与 Cursor 不同。Claude 族含 claude / qoder / trae / workbuddy；L3 另有 <code>.githooks</code> 兜底。</p></div>
+          <div class="ans"><p>走 <strong>Claude 族</strong>协议（<code>settings.json</code>；Trae IDE <code>.trae/hooks.json</code> / TRAE CLI 0.216+ <code>.trae/cli/hooks.json</code> + <code>claude-adapter.js</code>），<strong>有 hooks</strong>，只是事件名与 Cursor 不同。Claude 族含 claude / qoder / trae / workbuddy；L3 另有 <code>.githooks</code> 兜底。</p></div>
         </details>
         <details>
           <summary>Q10：打分 overall 很高但开干仍是 NO？</summary>
@@ -1194,7 +1194,7 @@ node scripts/fill-report-html.mjs --root &lt;目标仓&gt; --score docs/harness-
 
         <div class="footer">
           本手册描述技能用法与仓库侧约定；具体 WritePlan 以当次探测与确认结果为准。<br />
-          HTML 与 Markdown 双维护，改内容须同步 · harness-eng v0.8.20
+          HTML 与 Markdown 双维护，改内容须同步 · harness-eng v0.8.21
         </div>
       </section>
     </main>
