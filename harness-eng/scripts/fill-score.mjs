@@ -70,7 +70,14 @@ import {
   runAcceptanceJson,
   shardsFromAcceptanceItems,
 } from "./lib/acceptance-report.mjs";
-import { inventoryUnitIds, inventoryExpectedEvidence, citedUnitIds, newFuncClassRe } from "./lib/coverage-identity.mjs";
+import {
+  inventoryUnitIds,
+  inventoryExpectedEvidence,
+  citedUnitIds,
+  apiUnitId,
+  apiUnitsFromText,
+  newFuncClassRe,
+} from "./lib/coverage-identity.mjs";
 import { validateAudit, loadAudit } from "./lib/coverage-audit.mjs";
 import {
   morphDepthBonus,
@@ -341,11 +348,48 @@ function hasHttpMethod(raw) {
   );
 }
 
-function countDocEndpoints(raw) {
-  const numbered = raw.match(/^##\s+\d+\.\s+/gm);
-  if (numbered && numbered.length) return numbered.length;
-  const paths = raw.match(/\*\*接口地址[：:]?\*\*\s*\/\S+|\*\*接口地址\*\*[：:]?\s*\/\S+/g);
-  return paths ? paths.length : 0;
+// 0.8.19: retired history sections keep their prose but must not inflate coverage.
+// Only skip when no cited path still exists in the code inventory.
+const RETIRED_API_SECTION_RE =
+  /已下线|已删除|已废弃|已弃用|废弃|下线|deprecated|legacy|历史对照|历史接口|不再作为契约/i;
+
+function sectionApiPaths(sec) {
+  return [...String(sec || "").matchAll(/接口地址[^\n]{0,80}?(\/[A-Za-z0-9_./{}*-]+)/g)].map(
+    (m) => m[1]
+  );
+}
+
+function sectionCitesInventory(sec, inventoryPaths) {
+  if (!inventoryPaths || !inventoryPaths.size) return false;
+  return sectionApiPaths(sec).some((p) => inventoryPaths.has(p));
+}
+
+function isRetiredApiSection(sec, fileRetired, inventoryPaths) {
+  if (!(fileRetired || RETIRED_API_SECTION_RE.test(sec))) return false;
+  return !sectionCitesInventory(sec, inventoryPaths);
+}
+
+/**
+ * 0.8.19: coverage counts live numbered sections only; unnumbered files fall back
+ * to unique `METHOD path` citations (dedupe, retired-aware).
+ * @param {string} raw
+ * @param {Set<string>} [inventoryPaths]
+ */
+export function countDocEndpoints(raw, inventoryPaths) {
+  const parts = String(raw || "").split(/(?=^##\s)/m);
+  const fileRetired = RETIRED_API_SECTION_RE.test(parts[0] || "");
+  const numbered = parts.filter((sec) => /^##(?!#)\s*\d+\.\s+/.test(sec));
+  if (numbered.length) {
+    return numbered.filter((sec) => !isRetiredApiSection(sec, fileRetired, inventoryPaths))
+      .length;
+  }
+  const ids = new Set();
+  for (const sec of parts) {
+    if (!sec.trim()) continue;
+    if (isRetiredApiSection(sec, fileRetired, inventoryPaths)) continue;
+    for (const id of apiUnitsFromText(sec)) ids.add(id);
+  }
+  return ids.size;
 }
 
 /** Field comment coverage from ## 字段 table (col 说明). */
@@ -519,7 +563,7 @@ function buildChecks(text, domain, policy) {
  * 0.7.0: probe tier ≈75 + depth tier ≈+25 → max 100.
  * Depth reuses acceptance-style heuristics (morph-depth.mjs).
  */
-function scoreTruthFile(text, domain, policy) {
+function scoreTruthFile(text, domain, policy, apiInventoryPaths) {
   const raw = text || "";
   let score = 10;
   const issues = [];
@@ -609,7 +653,7 @@ function scoreTruthFile(text, domain, policy) {
     issues,
     checks,
     shell: countActionableHarnessTodos(raw) > 0 && score < 40,
-    endpoints: domain === "api" ? countDocEndpoints(raw) : undefined,
+    endpoints: domain === "api" ? countDocEndpoints(raw, apiInventoryPaths) : undefined,
   };
 }
 
@@ -1278,6 +1322,15 @@ function main() {
       }
     }
   }
+  // 0.8.19: paths only (method-agnostic) decide whether a retired section still
+  // documents a live endpoint.
+  const apiInventoryPaths = new Set();
+  for (const e of inventory?.endpoints || []) {
+    const id = apiUnitId(e.http || e.method, e.path);
+    if (!id) continue;
+    const p = id.slice(id.indexOf(" ") + 1);
+    if (p) apiInventoryPaths.add(p);
+  }
   const prev = loadJson(args.compare);
 
   const domains = resolveScoreDomains({
@@ -1367,7 +1420,7 @@ function main() {
         skippedNav++;
         continue;
       }
-      const r = scoreTruthFile(text, d, scorePolicy);
+      const r = scoreTruthFile(text, d, scorePolicy, apiInventoryPaths);
       const tc = templateCompletenessForFile(text, d, scorePolicy);
       r.template_completeness = Math.round(tc.ratio * 100);
       const rel = path.relative(root, f).replace(/\\/g, "/");

@@ -47,14 +47,25 @@ function stripChangelog(text) {
 
 export function apiUnitsFromText(text) {
   const ids = [];
+  const seen = new Set();
   const parts = stripChangelog(text).split(/(?=^##\s)/m);
   for (const sec of parts) {
     if (/^##(?!#)[^\n]*变更记录/.test(sec)) continue;
-    const pathM = sec.match(/接口地址[^\n]{0,80}?(\/[A-Za-z0-9_./{}*-]+)/);
-    if (!pathM) continue;
-    const methodM = sec.match(/请求方式[^\n]{0,40}?(GET|POST|PUT|DELETE|PATCH)\b/i);
-    const id = apiUnitId(methodM ? methodM[1] : "GET", pathM[1]);
-    if (id) ids.push(id);
+    // 0.8.19: one `##` section may register several endpoints (同源补登). Pair each
+    // address with the first method after it and before the next address.
+    const hits = [];
+    const pathRe = /接口地址[^\n]{0,80}?(\/[A-Za-z0-9_./{}*-]+)/g;
+    let m;
+    while ((m = pathRe.exec(sec))) hits.push({ path: m[1], index: m.index });
+    for (let i = 0; i < hits.length; i++) {
+      const end = i + 1 < hits.length ? hits[i + 1].index : sec.length;
+      const chunk = sec.slice(hits[i].index, end);
+      const methodM = chunk.match(/请求方式[^\n]{0,40}?(GET|POST|PUT|DELETE|PATCH)\b/i);
+      const id = apiUnitId(methodM ? methodM[1] : "GET", hits[i].path);
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      ids.push(id);
+    }
   }
   return ids;
 }

@@ -477,6 +477,9 @@ export function emitUpgradeStrictnessDiff(root, opts = {}) {
     (a) => a.action && a.action !== "noop"
   ).length;
   const line = [
+    payload.ready_regressed
+      ? "harness: [WARN] upgrade 门禁回退 ready YES→NO（升级命令本身成功；CI 可用 --fail-on-ready-regress 改 exit 2）"
+      : "",
     `harness: upgrade 升严差分 added=${payload.added.length} removed=${payload.removed.length}` +
       (payload.score_error ? ` score_error` : "") +
       (payload.ready_regressed ? ` ready_regressed` : "") +

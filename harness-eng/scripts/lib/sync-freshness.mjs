@@ -489,6 +489,14 @@ export function warnMcpExampleProfile(root, log = console) {
   return { warned: true, example, live, profile };
 }
 
+const THICK_TEMPLATE_NOTE =
+  "harness: 模板漂移提醒：技能 API 模板 vs 仓内 docs/api 厚模板可能不一致；upgrade on_exists=skip 以仓为准。";
+
+/** 0.8.19: healthy freshness stays quiet; set HARNESS_VERBOSE=1 to see the caveat. */
+function logThickTemplateNote(log) {
+  if (process.env.HARNESS_VERBOSE === "1") log.error(THICK_TEMPLATE_NOTE);
+}
+
 /**
  * Check-mode: skip (no consumer script) and fresh → 0; stale / error → 1.
  */
@@ -496,9 +504,7 @@ export function runFreshnessCheck(targetRoot, skillRoot = DEFAULT_SKILL_ROOT, lo
   const report = compareSyncFreshness(targetRoot, skillRoot);
   if (report.status === "skip") {
     log.error(`harness: --check-freshness skip（目标仓无 ${CONSUMER_SYNC_REL}）。`);
-    log.error(
-      "harness: 模板漂移提醒：技能 API 模板 vs 仓内 docs/api 厚模板可能不一致；upgrade on_exists=skip 以仓为准。"
-    );
+    log.error(THICK_TEMPLATE_NOTE);
     warnManualReplaceGaps(targetRoot, log);
     return 0;
   }
@@ -507,16 +513,12 @@ export function runFreshnessCheck(targetRoot, skillRoot = DEFAULT_SKILL_ROOT, lo
       `harness: sync.mjs freshness OK（HARNESS_SYNC_TMPL_ID=${report.skillId}` +
         `${report.skillRev != null ? ` HARNESS_ENG_REV=${report.skillRev}` : ""}）。`
     );
-    log.error(
-      "harness: 模板漂移提醒：技能 API 模板 vs 仓内 docs/api 厚模板可能不一致；upgrade on_exists=skip 以仓为准。"
-    );
+    logThickTemplateNote(log);
     warnManualReplaceGaps(targetRoot, log);
     return 0;
   }
   log.error(formatFreshnessMessage(report, targetRoot));
-  log.error(
-    "harness: 模板漂移提醒：技能 API 模板 vs 仓内 docs/api 厚模板可能不一致；upgrade on_exists=skip 以仓为准。"
-  );
+  log.error(THICK_TEMPLATE_NOTE);
   warnManualReplaceGaps(targetRoot, log);
   return 1;
 }

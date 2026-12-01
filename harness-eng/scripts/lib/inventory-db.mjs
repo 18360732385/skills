@@ -486,7 +486,11 @@ export function main(argv = process.argv) {
         comment,
       })),
     });
-    warnings.push(`table ${key}: entity-only (no CREATE TABLE in sql-root)`);
+    warnings.push({
+      code: "entity_only",
+      message: `table ${key}: entity-only (no CREATE TABLE in sql-root)`,
+      path: "",
+    });
   }
 
   // 0.7.29 FC-6: preserve SQL/migration discovery order (do not alpha-sort names)

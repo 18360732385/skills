@@ -163,7 +163,7 @@ import {
   ensureStandardPlaceholders,
 } from "./render.mjs";
 import { hasApiEvidence } from "./acceptance-check.mjs";
-import { collectFuncDocClassNames } from "./fill-score.mjs";
+import { collectFuncDocClassNames, countDocEndpoints } from "./fill-score.mjs";
 import { collectIdentityBlockers, citedUnitIds, inventoryExpectedEvidence } from "./lib/coverage-identity.mjs";
 import { validateAudit, sha256File } from "./lib/coverage-audit.mjs";
 import { reconcileAudit } from "./lib/reconcile-audit.mjs";
@@ -188,6 +188,7 @@ import {
   warnManualReplaceGaps,
   warnRetiredRule17Coexistence,
   compareSyncFreshness,
+  runFreshnessCheck,
 } from "./lib/sync-freshness.mjs";
 import {
   DOC_MOVES,
@@ -10732,6 +10733,326 @@ console.log("theme-gate-smoke-ok");
   );
   assert(/0\.8\.17 → 0\.8\.18/.test(upgradeCorpus()), "0.8.18 upgrade.md");
   assert(logExists("0.8.18"), "0.8.18 _log note exists");
+}
+
+// --- 0.8.19: API identity multi-endpoint · retired coverage · audit rehash · upgrade exit · low items ---
+{
+  const mergedApi819 = [
+    "## 51. 事件样例专用集合全量同步",
+    "",
+    "**接口地址：**`/api/v1/sync/sample/full`  ",
+    "**请求方式：**POST  ",
+    "",
+    "### 同源补登端点",
+    "",
+    "**接口地址：**`/api/v1/sync/sample/incremental`  ",
+    "**请求方式：**POST · taskCode：sample:incremental  ",
+    "",
+    "**接口地址：**`/api/v1/sync/cause/full`  ",
+    "**请求方式：**PUT",
+    "",
+    "**接口地址：**`/api/v1/sync/sample/full`  ",
+    "**请求方式：**POST",
+  ].join("\n");
+  const mergedIds819 = citedUnitIds("api", mergedApi819);
+  assert(
+    mergedIds819.length === 3 &&
+      mergedIds819.includes("POST /api/v1/sync/sample/full") &&
+      mergedIds819.includes("POST /api/v1/sync/sample/incremental") &&
+      mergedIds819.includes("PUT /api/v1/sync/cause/full"),
+    `0.8.19 api identity keeps every merged endpoint (got ${mergedIds819.join(",")})`
+  );
+
+  const invPaths819 = new Set(["/api/v1/a/full"]);
+  const numbered819 = [
+    "> 本文档保留供历史对照，不再作为契约 SSOT。",
+    "",
+    "## 1. live a",
+    "",
+    "**接口地址：**`/api/v1/a/full`  ",
+    "**请求方式：**POST  ",
+    "",
+    "## 2. retired b（已下线）",
+    "",
+    "**接口地址：**`/api/v1/old/b`  ",
+    "**请求方式：**POST",
+  ].join("\n");
+  assert(
+    countDocEndpoints(numbered819, invPaths819) === 1,
+    "0.8.19 retired numbered section does not inflate coverage"
+  );
+  const liveMarker819 = [
+    "## 1. still live（已下线字样但路径仍在库存）",
+    "",
+    "**接口地址：**`/api/v1/a/full`  ",
+    "**请求方式：**POST",
+  ].join("\n");
+  assert(
+    countDocEndpoints(liveMarker819, invPaths819) === 1,
+    "0.8.19 retired marker keeps sections whose path is still in inventory"
+  );
+  const fallback819 = [
+    "## 历史接口：旧端点（已下线）",
+    "",
+    "**接口地址：**`/api/v1/old/x`  ",
+    "**请求方式：**POST",
+  ].join("\n");
+  assert(
+    countDocEndpoints(fallback819, invPaths819) === 0,
+    "0.8.19 retired fallback section is not counted"
+  );
+  const dedupe819 = [
+    "## A",
+    "",
+    "**接口地址：**`/api/v1/dup`  ",
+    "**请求方式：**GET",
+    "",
+    "**接口地址：**`/api/v1/dup`  ",
+    "**请求方式：**GET",
+  ].join("\n");
+  assert(countDocEndpoints(dedupe819, invPaths819) === 1, "0.8.19 fallback dedupes repeated citations");
+
+  const rehashRoot819 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0819-rehash-"));
+  try {
+    const write819 = (rel, body) => {
+      fs.mkdirSync(path.join(rehashRoot819, path.dirname(rel)), { recursive: true });
+      fs.writeFileSync(path.join(rehashRoot819, rel), body, "utf8");
+    };
+    write819("docs/api/modules/a.md", "# a v1\n");
+    write819("docs/api/modules/b.md", "# b v1\n");
+    write819("src/A.java", "class A {}\n");
+    write819("src/B.java", "class B {}\n");
+    const truthA819 = path.join(rehashRoot819, "docs/api/modules/a.md");
+    const truthB819 = path.join(rehashRoot819, "docs/api/modules/b.md");
+    const evA819 = path.join(rehashRoot819, "src/A.java");
+    const evB819 = path.join(rehashRoot819, "src/B.java");
+    const oldTruthA819 = sha256File(truthA819);
+    const oldTruthB819 = sha256File(truthB819);
+    const oldEvA819 = sha256File(evA819);
+    const oldEvB819 = sha256File(evB819);
+    const auditRel819 = "docs/harness-eng/coverage-audit/api.json";
+    fs.mkdirSync(path.join(rehashRoot819, "docs/harness-eng/coverage-audit"), { recursive: true });
+    fs.writeFileSync(
+      path.join(rehashRoot819, auditRel819),
+      JSON.stringify(
+        {
+          units: [
+            {
+              unit_id: "GET /a",
+              truth_path: "docs/api/modules/a.md",
+              evidence_path: "src/A.java",
+              verdict: "pass",
+              reason: "ok",
+              truth_sha256: oldTruthA819,
+              evidence_sha256: oldEvA819,
+            },
+            {
+              unit_id: "POST /b",
+              truth_path: "docs/api/modules/b.md",
+              evidence_path: "src/B.java",
+              verdict: "pass",
+              reason: "ok",
+              truth_sha256: oldTruthB819,
+              evidence_sha256: oldEvB819,
+            },
+          ],
+        },
+        null,
+        2
+      ) + "\n",
+      "utf8"
+    );
+    // a: truth changed only (rehashable); b: evidence changed (must refuse)
+    fs.writeFileSync(truthA819, "# a v2\n", "utf8");
+    fs.writeFileSync(evB819, "class B { int x; }\n", "utf8");
+
+    const cli819 = (extra) =>
+      runNode([
+        path.join(skillRoot, "scripts/coverage-audit.mjs"),
+        "--root",
+        rehashRoot819,
+        "--rehash",
+        "--json",
+        ...extra,
+      ]);
+    const dry819 = cli819([]);
+    const dryJson819 = JSON.parse(dry819.stdout || "{}");
+    const dryApi819 = (dryJson819.reports || []).find((r) => r.domain === "api");
+    assert(
+      dry819.status === 0 &&
+        dryApi819.updated.length === 1 &&
+        dryApi819.updated[0].unit_id === "GET /a" &&
+        dryApi819.refused.length === 1 &&
+        dryApi819.refused[0].unit_id === "POST /b" &&
+        !dryApi819.written,
+      "0.8.19 coverage-audit --rehash dry-run updates truth-only rows and refuses evidence changes"
+    );
+    const beforeWrite819 = JSON.parse(fs.readFileSync(path.join(rehashRoot819, auditRel819), "utf8"));
+    assert(
+      beforeWrite819.units[0].truth_sha256 === oldTruthA819 &&
+        beforeWrite819.units[1].evidence_sha256 === oldEvB819,
+      "0.8.19 coverage-audit dry-run does not write"
+    );
+    const writeRun819 = cli819(["--write"]);
+    assert(writeRun819.status === 0, "0.8.19 coverage-audit --rehash --write exits 0");
+    const afterWrite819 = JSON.parse(fs.readFileSync(path.join(rehashRoot819, auditRel819), "utf8"));
+    const rowA819 = afterWrite819.units.find((u) => u.unit_id === "GET /a");
+    const rowB819 = afterWrite819.units.find((u) => u.unit_id === "POST /b");
+    assert(
+      rowA819.truth_sha256 === sha256File(truthA819) &&
+        rowA819.verdict === "pass" &&
+        /rehash:/.test(rowA819.reason),
+      "0.8.19 coverage-audit rewrites truth hash, keeps verdict, appends reason"
+    );
+    assert(
+      rowB819.evidence_sha256 === oldEvB819 &&
+        rowB819.truth_sha256 === oldTruthB819 &&
+        rowB819.reason === "ok",
+      "0.8.19 coverage-audit refuses evidence-changed rows"
+    );
+    const again819 = cli819([]);
+    const againJson819 = JSON.parse(again819.stdout || "{}");
+    const againApi819 = (againJson819.reports || []).find((r) => r.domain === "api");
+    assert(
+      again819.status === 0 &&
+        againApi819.updated.length === 0 &&
+        againApi819.unchanged.length === 1 &&
+        againApi819.refused.length === 1,
+      "0.8.19 coverage-audit rehash is idempotent"
+    );
+  } finally {
+    fs.rmSync(rehashRoot819, { recursive: true, force: true });
+  }
+
+  const help819 = runNode([path.join(skillRoot, "scripts/harness.mjs"), "--help"]);
+  const harnessSrc819 = fs.readFileSync(path.join(skillRoot, "scripts/harness.mjs"), "utf8");
+  assert(
+    help819.status === 0 && /--fail-on-ready-regress/.test(help819.stdout || ""),
+    "0.8.19 harness help lists --fail-on-ready-regress"
+  );
+  assert(
+    /args\.failOnReadyRegress\)\s*process\.exit\(2\)/.test(harnessSrc819),
+    "0.8.19 --fail-on-ready-regress maps ready regression to exit 2"
+  );
+  assert(
+    /\[WARN\] upgrade 门禁回退 ready YES→NO/.test(
+      fs.readFileSync(path.join(skillRoot, "scripts/lib/upgrade-diff.mjs"), "utf8")
+    ),
+    "0.8.19 upgrade-diff warns ready regression first line"
+  );
+
+  const dbSrc819 = fs.readFileSync(path.join(skillRoot, "scripts/lib/inventory-db.mjs"), "utf8");
+  assert(/code: "entity_only"/.test(dbSrc819), "0.8.19 db entity-only warning carries a code");
+  const entityWarn819 = normalizeWarnings([
+    {
+      code: "entity_only",
+      message: "table sys_file: entity-only (no CREATE TABLE in sql-root)",
+      path: "",
+    },
+  ]);
+  assert(
+    entityWarn819.length === 1 && entityWarn819[0].code === "entity_only",
+    "0.8.19 entity-only warning is machine-filterable"
+  );
+
+  const ghObs819 = evaluateObservations(skillRoot, {
+    host: "cursor",
+    githooks: { skip_auto: true, path_ok: false, precommit_ok: false },
+  });
+  const ghNote819 = ghObs819.checks.find((c) => c.id === "githooks_path")?.note || "";
+  assert(
+    /git config core\.hooksPath \.githooks/.test(ghNote819),
+    "0.8.19 githooks_path note carries the repair command"
+  );
+
+  const t3Obs819 = evaluateObservations(skillRoot, {
+    host: "t3",
+    mcp: { tools_seen: ["t3_code"], readonly_call: { ok: true } },
+    githooks: { skip_auto: true },
+  });
+  assert(
+    /mcp_gate_path_a/.test(t3Obs819.claims.behavior_pass_claim_note || "") &&
+      /githooks_ok/.test(t3Obs819.claims.behavior_pass_claim_note || ""),
+    "0.8.19 t3 claims note explains behavior_pass_claim is not applicable"
+  );
+
+  const freshLog819 = [];
+  const prevVerbose819 = process.env.HARNESS_VERBOSE;
+  delete process.env.HARNESS_VERBOSE;
+  try {
+    runFreshnessCheck(
+      path.join(skillRoot, "scripts/fixtures/l5-sync-golden"),
+      skillRoot,
+      { error: (...a) => freshLog819.push(a.join(" ")) }
+    );
+    assert(
+      !freshLog819.join("\n").includes("模板漂移提醒"),
+      "0.8.19 healthy freshness does not print the thick-template caveat"
+    );
+    process.env.HARNESS_VERBOSE = "1";
+    const verboseLog819 = [];
+    runFreshnessCheck(
+      path.join(skillRoot, "scripts/fixtures/l5-sync-golden"),
+      skillRoot,
+      { error: (...a) => verboseLog819.push(a.join(" ")) }
+    );
+    assert(
+      verboseLog819.join("\n").includes("模板漂移提醒"),
+      "0.8.19 HARNESS_VERBOSE=1 restores the thick-template caveat"
+    );
+  } finally {
+    if (prevVerbose819 == null) delete process.env.HARNESS_VERBOSE;
+    else process.env.HARNESS_VERBOSE = prevVerbose819;
+  }
+
+  const seed819 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0819-seed-"));
+  try {
+    fs.mkdirSync(path.join(seed819, "docs/agent-config/skills/repo-owned"), { recursive: true });
+    fs.writeFileSync(
+      path.join(seed819, "docs/agent-config/skills/repo-owned/SKILL.md"),
+      "# repo owned\n",
+      "utf8"
+    );
+    const seedCli819 = runNode(
+      [path.join(skillRoot, "scripts/check-skill-seeds.mjs"), "--root", seed819],
+      { cwd: seed819 }
+    );
+    assert(
+      seedCli819.status === 0 && /target_only: repo-owned/.test(seedCli819.stdout || ""),
+      "0.8.19 check-skill-seeds plain text names target_only skills"
+    );
+  } finally {
+    fs.rmSync(seed819, { recursive: true, force: true });
+  }
+
+  const writePlan819 = fs.readFileSync(path.join(skillRoot, "modes/write-plan.md"), "utf8");
+  assert(
+    /PowerShell `\*>`/.test(writePlan819) && /UTF-16/.test(writePlan819),
+    "0.8.19 write-plan documents PowerShell *> UTF-16 caveat"
+  );
+
+  const manifest819 = fs.readFileSync(path.join(skillRoot, "_meta/manifest.yaml"), "utf8");
+  const tplManifest819 = fs.readFileSync(
+    path.join(skillRoot, "templates/_meta/manifest.yaml"),
+    "utf8"
+  );
+  assert(
+    /^version: "0\.8\.19"/m.test(manifest819) &&
+      /^rev: 0$/m.test(manifest819) &&
+      /^version: "0\.8\.19"/m.test(tplManifest819) &&
+      /^rev: 0$/m.test(tplManifest819),
+    "0.8.19 manifest versions aligned"
+  );
+  assert(
+    /\| 0\.8\.19 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
+    "0.8.19 CHANGELOG"
+  );
+  assert(
+    /0\.8\.19 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
+    "0.8.19 VERIFY.md"
+  );
+  assert(/0\.8\.18 → 0\.8\.19/.test(upgradeCorpus()), "0.8.19 upgrade.md");
+  assert(logExists("0.8.19"), "0.8.19 _log note exists");
 }
 
 console.log(`ok: ${ok.length}`);

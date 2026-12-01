@@ -468,7 +468,9 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
         `宿主注入 effective=${gh.hooksPath || "(unset)"}；仓内 local=${gh.localHooksPath || "(unset)"}（本会话 commit 不跑 .githooks）`
       );
     } else if (!gh.pathOk) {
-      ghNotes.push(`core.hooksPath=${gh.hooksPath || "(unset)"} 未指向 .githooks`);
+      ghNotes.push(
+        `core.hooksPath=${gh.hooksPath || "(unset)"} 未指向 .githooks；修复：git config core.hooksPath .githooks`
+      );
     }
     results.push({
       id: "githooks_path",
@@ -582,6 +584,18 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
   // No gates (e.g. T3/ACP host) means nothing is blocked, not "unproven".
   const humanGatesOk = gateChecks.every((c) => c.status === STATUS.PASS);
 
+  const claims = {
+    behavior_pass_claim: mcpPass && hooksPass && !hooksFail && !mcpFail,
+    mcp_gate_path_a: mcpPass,
+    githooks_ok: !!githooksOk,
+    human_gates_ok: !!humanGatesOk,
+  };
+  if (
+    results.find((c) => c.id === "hooks_trigger")?.status === STATUS.SKIPPED_NO_LIVE_SURFACE
+  ) {
+    claims.behavior_pass_claim_note =
+      "本宿主无 repo hooks 面（hooks_trigger=skipped_no_live_surface）；behavior_pass_claim 不适用，改看 mcp_gate_path_a 与 githooks_ok";
+  }
   return {
     schema: "session-live/v1.2",
     at: now,
@@ -589,12 +603,7 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
     family: spec.family,
     checks: results,
     counts,
-    claims: {
-      behavior_pass_claim: mcpPass && hooksPass && !hooksFail && !mcpFail,
-      mcp_gate_path_a: mcpPass,
-      githooks_ok: !!githooksOk,
-      human_gates_ok: !!humanGatesOk,
-    },
+    claims,
     skipped_hosts: buildSkippedHosts(host, aiTools, checks),
     notes: obs.notes || [],
   };

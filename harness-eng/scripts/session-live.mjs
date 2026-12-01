@@ -235,6 +235,9 @@ function main() {
           `meta ${meta.rel} session_live.host=${report.host}`,
           `counts pass=${report.counts.pass} fail=${report.counts.fail} unproven=${report.counts.unproven} skipped=${report.counts.skipped}`,
           `behavior_pass_claim=${report.claims.behavior_pass_claim} mcp_gate_path_a=${report.claims.mcp_gate_path_a} githooks_ok=${report.claims.githooks_ok} human_gates_ok=${report.claims.human_gates_ok}`,
+          ...(report.claims.behavior_pass_claim_note
+            ? [`note ${report.claims.behavior_pass_claim_note}`]
+            : []),
           "",
         ].join("\n")
       );

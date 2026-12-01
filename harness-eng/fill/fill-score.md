@@ -63,7 +63,7 @@ audit 只读默认不写。对用户优先中文（**可 AI coding** / **金标�
 | 轴 | 含义 | 高分条件 |
 |---|---|---|
 | **quality** | 文档形态（0–100，再加权 overall） | **0.7**：探针≈75 + 深度≈25；见下「分项」 |
-| **coverage** | 相对代码覆盖（有 inventory 时） | api：`docs 已登记接口数 / inventory 接口数` |
+| **coverage** | 相对代码覆盖（有 inventory 时） | api：`docs 已登记接口数 / inventory 接口数`；0.8.19 起不计标「已下线 / legacy / 历史对照」且路径不在 inventory 的编号节，历史文档不再虚高 |
 | **template_completeness** | 模板必填章 + 列密度（0–100，独立指标） | 见「模板完整度」；**不进** ready 公式 |
 | **gold_ratio** | acceptance 达标占比（0–1） | 见 [truth-quality.md](../modes/truth-quality.md)；**不进** `ai_coding_ready` 公式 |
 
