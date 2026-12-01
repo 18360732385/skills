@@ -80,6 +80,17 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.21 → 0.8.22 迁移要点
+
+1. **meta**：`skill_version` → `0.8.22`
+2. **历史文档质量分**：`fill-score` 对「文件头标已下线 / 不再作为契约 SSOT，且不引用任何 inventory 路径」的 API 文档不再计质量分/模板完整度；报告新增 `excluded_legacy[]` 与分域 `skipped_legacy`。历史文档无需改标题或删正文；API 域质量分可能回升
+3. **acceptance --json**：stdout 为纯 UTF-8（首字节 `{`）。Windows PowerShell `>` / `Out-File` 会写 UTF-16/BOM，落盘用 `--json-out <path>` 或交给 Node 写 UTF-8
+4. **rules_scope**：`session-live --checklist` 直接给可复制 obs 模板；`rules.scope` 必须同时有 `matched_injected` / `unmatched_weak` 两个布尔与 `matched_path` / `unmatched_path` 两条真实路径，缺一即 unproven
+5. **GET 无参**：请求参数写「（无）/ 无业务字段」即可，不再强制占位表；占位行不再拉低 `dens-examples` 示例率
+6. **缺参提示**：`upgrade` / `resume` 缺 `--params` 时给单行提示与 `--params -` 示例（stdin 传 `{}`），不再打印整页 Usage
+7. **候选与矩阵**：`hooks-candidates` 告警改称「本轮未刷新（不等于内容过期）」；session-live matrix 记录 `skill_version`，对版本不一致/缺失/超 7 天的宿主报告标 `stale`，并给 `totals_active` / `stale_hosts`
+8. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.22`）后再 sync
+
 ## 0.8.20 → 0.8.21 迁移要点
 
 1. **meta**：`skill_version` → `0.8.21`

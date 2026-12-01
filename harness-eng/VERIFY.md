@@ -1,10 +1,25 @@
-# harness-eng 验收记录（0.8.21）
+# harness-eng 验收记录（0.8.22）
 
 > **维护者验收**（非上手教程）。静态对照 + 运行时 fixture。真实 land/resume/fill 仍须在目标仓由 Agent 执行并遵守确认闸门。上手见 [QUICKSTART.md](QUICKSTART.md) / [guide/使用手册.md](guide/使用手册.md)。
 
 ## 版本
 
-当前 **0.8.21**（TRAE CLI hooks 路径收口：`.trae/cli/hooks.json` 生成/自证/文档对齐；其上 0.8.20 实战报告缺陷收口：共享方法行配对 · acceptance `--json` · WARN 位置文案 · 陈旧 hooks 候选标注；其上 0.8.19 实战报告缺陷收口：API 身份单节多端点 · 覆盖不计已下线历史节 · audit 批量重算 CLI · 升级回退退出码 · 低优先级告警/文案；其上 sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+当前 **0.8.22**（0.8.21 实战报告缺陷收口：历史文档质量分排除 · `--json` 无 BOM 守卫 · rules_scope 模板 · GET 无参两闸 · upgrade 缺参提示 · 矩阵 stale 标记；其上 TRAE CLI hooks 路径收口 · 0.8.20 实战报告缺陷收口：共享方法行配对 · acceptance `--json` · WARN 位置文案 · 陈旧 hooks 候选标注；其上 0.8.19 实战报告缺陷收口：API 身份单节多端点 · 覆盖不计已下线历史节 · audit 批量重算 CLI · 升级回退退出码 · 低优先级告警/文案；其上 sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+
+## 0.8.22 增量验收（0.8.21 实战报告缺陷收口）
+
+| 项 | 期望 |
+|---|---|
+| manifest / templates `0.8.22` rev 0 | 有 |
+| `isRetiredApiDoc`：文件头标已下线且不引用任何 inventory 路径 → 排除；仍引用 live 路径 → 保留；无 inventory → 不猜 | 有 |
+| `fill-score` 输出 `excluded_legacy[]` 与分域 `skipped_legacy`；历史文档不进质量分/模板完整度分母 | 有 |
+| `acceptance --json` stdout 首字节为 `{`（无 BOM）；PowerShell `>`/`Out-File` 的 UTF-16/BOM 改用 `--json-out` | 有 |
+| `session-live --checklist` 含 `rules.scope` obs 模板（两个布尔 + 两条路径）；文档同步最小 JSON | 有 |
+| GET 无参：`apiExampleFillRatio` 跳过「（无）」占位行；`acceptance` 接受 `（无）`/`无业务字段` 等显式说明 | 有 |
+| `upgrade`/`resume` 缺 `--params`：单行提示 + `--params -` 示例，不打印整页 Usage | 有 |
+| `hooks-candidates` 告警措辞为「本轮未刷新（不等于内容过期）」，仍不自动删除 | 有 |
+| session-live matrix 记录 `skill_version`；版本不一致/缺失/超 7 天标 `stale`，给 `totals_active` 与 `stale_hosts` | 有 |
+| upgrade `## 0.8.21 → 0.8.22`；CHANGELOG 0.8.22 | 有 |
 
 ## 0.8.21 增量验收（TRAE CLI hooks 路径收口）
 
