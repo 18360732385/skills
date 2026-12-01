@@ -23,6 +23,7 @@ import {
   MCP_SECRET_CANDIDATES,
 } from "./mcp-paths.mjs";
 import { codexTomlToMcpDoc } from "./codex-mcp-toml.mjs";
+import { readSkillVersion } from "./skill-version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const SKILL_ROOT = path.resolve(__dirname, "../..");
@@ -600,6 +601,7 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
   return {
     schema: "session-live/v1.2",
     at: now,
+    skill_version: readSkillVersion(SKILL_ROOT),
     host,
     family: spec.family,
     checks: results,
@@ -718,6 +720,13 @@ export function formatHostChecklist(hostId, checks = loadSessionLiveChecks()) {
       const rc = p.reason_code ? ` reason=${p.reason_code}` : "";
       lines.push(
         `- [${p.strength}] ${p.id}: ${p.how || p.expect || p.safe_command || ""}${rc}${safe}`
+      );
+    }
+    if (surface === "rules" && block.probes.some((p) => p.id === "rules_scope_probe")) {
+      lines.push(
+        "",
+        "obs 模板（rules.scope 需两个布尔 + 两条真实路径，缺一项 unproven）：",
+        '{"rules":{"scope":{"matched_injected":true,"unmatched_weak":true,"matched_path":"<命中路径>","unmatched_path":"<不命中路径>","note":"作用域双探"}}}'
       );
     }
     lines.push("");
@@ -873,33 +882,60 @@ export function writePlaybook(root, playbook) {
 
 /**
  * Merge per-host reports into session-live-matrix.yaml.
+ * 0.8.22: per-host skill_version + stale marking (version mismatch / older than N days / version unknown).
+ * Stale reports stay visible but do not count as current evidence.
  * @param {object[]} reports
+ * @param {{ skillVersion?: string, now?: string, staleDays?: number }} [opts]
  */
-export function mergeSessionLiveReports(reports) {
+export function mergeSessionLiveReports(reports, opts = {}) {
+  const currentVersion = opts.skillVersion || readSkillVersion(SKILL_ROOT);
+  const nowMs = Date.parse(opts.now || new Date().toISOString());
+  const staleDays = Number.isFinite(opts.staleDays) ? opts.staleDays : 7;
   const byHost = {};
   const totals = { pass: 0, fail: 0, unproven: 0, skipped: 0 };
+  const totalsActive = { pass: 0, fail: 0, unproven: 0, skipped: 0 };
+  const staleHosts = [];
   for (const r of reports || []) {
     if (!r?.host) continue;
+    const atMs = Date.parse(r.at);
+    const ageDays = Number.isFinite(atMs) ? Math.floor((nowMs - atMs) / 86400000) : null;
+    const version = r.skill_version || null;
+    const reasons = [];
+    if (!version) reasons.push("version_unknown");
+    else if (currentVersion && version !== currentVersion) reasons.push("version_changed");
+    if (ageDays != null && ageDays > staleDays) reasons.push(`older_than_${staleDays}d`);
+    const stale = reasons.length > 0;
+    if (stale) staleHosts.push(r.host);
     byHost[r.host] = {
       at: r.at,
+      skill_version: version,
+      age_days: ageDays,
+      stale,
+      stale_reason: reasons.length ? reasons.join(",") : null,
       claims: r.claims || {},
       counts: r.counts || {},
       checks_n: Array.isArray(r.checks) ? r.checks.length : 0,
     };
     for (const k of Object.keys(totals)) {
-      totals[k] += Number(r.counts?.[k] || 0);
+      const n = Number(r.counts?.[k] || 0);
+      totals[k] += n;
+      if (!stale) totalsActive[k] += n;
     }
   }
   const tested = Object.keys(byHost);
   return {
     schema: "session-live-matrix/v1",
     at: new Date().toISOString(),
+    skill_version: currentVersion || null,
     hosts: byHost,
     tested,
+    stale_hosts: staleHosts,
     totals,
+    totals_active: totalsActive,
     notes: [
       "human_gates_ok false does not block fill-mcp",
       "behavior_pass_claim is per-host; matrix does not invent cross-host PASS",
+      "stale_hosts (version mismatch / version unknown / older than N days) are not current evidence; re-run in that host",
     ],
   };
 }
