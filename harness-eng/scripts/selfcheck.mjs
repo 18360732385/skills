@@ -161,6 +161,7 @@ import {
   defaultGlobFrontend,
   readLegacyFrontendGlobs,
   ensureStandardPlaceholders,
+  listStaleHookCandidates,
 } from "./render.mjs";
 import { hasApiEvidence } from "./acceptance-check.mjs";
 import { collectFuncDocClassNames, countDocEndpoints } from "./fill-score.mjs";
@@ -11031,18 +11032,6 @@ console.log("theme-gate-smoke-ok");
     "0.8.19 write-plan documents PowerShell *> UTF-16 caveat"
   );
 
-  const manifest819 = fs.readFileSync(path.join(skillRoot, "_meta/manifest.yaml"), "utf8");
-  const tplManifest819 = fs.readFileSync(
-    path.join(skillRoot, "templates/_meta/manifest.yaml"),
-    "utf8"
-  );
-  assert(
-    /^version: "0\.8\.19"/m.test(manifest819) &&
-      /^rev: 0$/m.test(manifest819) &&
-      /^version: "0\.8\.19"/m.test(tplManifest819) &&
-      /^rev: 0$/m.test(tplManifest819),
-    "0.8.19 manifest versions aligned"
-  );
   assert(
     /\| 0\.8\.19 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
     "0.8.19 CHANGELOG"
@@ -11053,6 +11042,121 @@ console.log("theme-gate-smoke-ok");
   );
   assert(/0\.8\.18 → 0\.8\.19/.test(upgradeCorpus()), "0.8.19 upgrade.md");
   assert(logExists("0.8.19"), "0.8.19 _log note exists");
+}
+
+// --- 0.8.20: shared method pairing · acceptance --json · WARN wording · stale hook candidates ---
+{
+  const sharedMethod820 = [
+    "## 1. tools",
+    "",
+    "**接口地址：**`/api/v1/tools/list`  ",
+    "**接口地址：**`/api/v1/tools`  ",
+    "**请求方式：**POST  ",
+  ].join("\n");
+  const sharedIds820 = citedUnitIds("api", sharedMethod820);
+  assert(
+    sharedIds820.length === 2 &&
+      sharedIds820.includes("POST /api/v1/tools/list") &&
+      sharedIds820.includes("POST /api/v1/tools"),
+    `0.8.20 consecutive addresses share one trailing method (got ${sharedIds820.join(",")})`
+  );
+  const ownMethod820 = [
+    "## 1. tools",
+    "",
+    "**接口地址：**`/api/v1/a`  ",
+    "**请求方式：**POST  ",
+    "**接口地址：**`/api/v1/b`  ",
+    "**请求方式：**PUT",
+  ].join("\n");
+  const ownIds820 = citedUnitIds("api", ownMethod820);
+  assert(
+    ownIds820.includes("POST /api/v1/a") && ownIds820.includes("PUT /api/v1/b"),
+    "0.8.20 per-address method lines keep their own methods"
+  );
+
+  const accJson820 = runNode([
+    path.join(skillRoot, "scripts/acceptance-check.mjs"),
+    "--files",
+    path.join(skillRoot, "scripts/fixtures/acceptance-api-good.md"),
+    "--gold",
+    "--json",
+  ]);
+  assert(
+    accJson820.status === 0 &&
+      !/Unknown arg/.test(accJson820.stderr || "") &&
+      JSON.parse(accJson820.stdout || "{}").ok === true &&
+      !/ACCEPTANCE OK/.test(accJson820.stderr || ""),
+    "0.8.20 acceptance-check --json is accepted and keeps stdout JSON"
+  );
+  const accHelp820 = runNode([
+    path.join(skillRoot, "scripts/acceptance-check.mjs"),
+    "--help",
+  ]);
+  assert(
+    /--json\b/.test(accHelp820.stdout || ""),
+    "0.8.20 acceptance-check help lists --json"
+  );
+
+  const harnessHelp820 = runNode([path.join(skillRoot, "scripts/harness.mjs"), "--help"]);
+  assert(
+    /升级收尾差分摘要首行/.test(harnessHelp820.stdout || "") &&
+      !/stderr 首行标 \[WARN\]/.test(harnessHelp820.stdout || ""),
+    "0.8.20 fail-on-ready-regress help names the correct WARN position"
+  );
+  const upgradeDoc820 = fs.readFileSync(path.join(skillRoot, "modes/upgrade.md"), "utf8");
+  assert(
+    /升级收尾差分摘要首行/.test(upgradeDoc820),
+    "0.8.20 upgrade.md names the correct WARN position"
+  );
+
+  const staleRoot820 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0820-cand-"));
+  try {
+    const candDir820 = path.join(staleRoot820, "docs/harness-eng/hooks-candidates");
+    fs.mkdirSync(candDir820, { recursive: true });
+    fs.writeFileSync(path.join(candDir820, "old-hook.js"), "// old\n", "utf8");
+    fs.writeFileSync(
+      path.join(candDir820, ".claude__hooks__claude-adapter.js"),
+      "// current\n",
+      "utf8"
+    );
+    const stale820 = listStaleHookCandidates(staleRoot820, [
+      { path: ".claude/hooks/claude-adapter.js", action: "candidate" },
+    ]);
+    assert(
+      stale820.length === 1 && stale820[0].endsWith("old-hook.js"),
+      `0.8.20 stale hook candidates exclude refreshed ones (got ${stale820.join(",")})`
+    );
+    const renderSrc820 = fs.readFileSync(path.join(skillRoot, "scripts/render.mjs"), "utf8");
+    assert(
+      /hooks_candidates_stale/.test(renderSrc820) && /未自动删除/.test(renderSrc820),
+      "0.8.20 upgrade warns about stale hook candidates without deleting them"
+    );
+  } finally {
+    fs.rmSync(staleRoot820, { recursive: true, force: true });
+  }
+
+  const manifest820 = fs.readFileSync(path.join(skillRoot, "_meta/manifest.yaml"), "utf8");
+  const tplManifest820 = fs.readFileSync(
+    path.join(skillRoot, "templates/_meta/manifest.yaml"),
+    "utf8"
+  );
+  assert(
+    /^version: "0\.8\.20"/m.test(manifest820) &&
+      /^rev: 0$/m.test(manifest820) &&
+      /^version: "0\.8\.20"/m.test(tplManifest820) &&
+      /^rev: 0$/m.test(tplManifest820),
+    "0.8.20 manifest versions aligned"
+  );
+  assert(
+    /\| 0\.8\.20 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
+    "0.8.20 CHANGELOG"
+  );
+  assert(
+    /0\.8\.20 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
+    "0.8.20 VERIFY.md"
+  );
+  assert(/0\.8\.19 → 0\.8\.20/.test(upgradeCorpus()), "0.8.20 upgrade.md");
+  assert(logExists("0.8.20"), "0.8.20 _log note exists");
 }
 
 console.log(`ok: ${ok.length}`);

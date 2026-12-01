@@ -287,7 +287,7 @@ Canonical Agent write entry (0.6.0+).
   --check-meta-stable: harness-meta 内容 hash（默认忽略 last_mode）；可选 --baseline 比对。
     仅 last_mode 差 → exit 0；其它内容差 → exit 1。供 CI 跨 mode 稳态检查。
   --fail-on-ready-regress: upgrade 后 ready YES→NO（upgrade-diff.ready_regressed）
-    时 exit 2；默认仍 exit 0（stderr 首行标 [WARN]）。
+    时 exit 2；默认仍 exit 0（升级收尾差分摘要首行标 [WARN]）。
   --retire-wrappers: upgrade/refresh 将 fill-score-ready / cold-bootstrap 移到
     scripts/agent-kb/_obsolete/（默认只 warn；不删 refresh-score.mjs）。
     环境变量 HARNESS_RETIRE_WRAPPERS=1 等价开启。

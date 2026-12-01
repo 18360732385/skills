@@ -973,6 +973,35 @@ function ensureDir(filePath) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
 }
 
+/** 0.8.20: flat candidate path for one hook target (shared by writer and stale scan). */
+function hookCandidateRel(rel) {
+  return `docs/harness-eng/hooks-candidates/${String(rel)
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "")
+    .replace(/[^A-Za-z0-9._-]+/g, "__")}`;
+}
+
+/**
+ * Existing candidate files not refreshed by this upgrade round.
+ * Non-destructive: callers only warn; stale files stay until a human removes them.
+ */
+export function listStaleHookCandidates(root, hooksReviewed) {
+  const dir = path.join(root, "docs", "harness-eng", "hooks-candidates");
+  if (!fs.existsSync(dir)) return [];
+  const expected = new Set(
+    (hooksReviewed || [])
+      .filter((x) => x && x.action === "candidate")
+      .map((x) => hookCandidateRel(x.path))
+  );
+  const stale = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!/\.js$/i.test(name)) continue;
+    const rel = `docs/harness-eng/hooks-candidates/${name}`;
+    if (!expected.has(rel)) stale.push(rel);
+  }
+  return stale.sort();
+}
+
 function isMcpJson(targetRel) {
   const n = String(targetRel || "").replace(/\\/g, "/");
   return (
@@ -1773,12 +1802,6 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
   };
   const skipCustomHookMessage = (rel) =>
     `harness upgrade: skip ${rel}（检测到模板外定制；不做自动三方合并——技能未保留安装时基线。upgrade_fix_hooks=candidate 可写候选副本供人工合并；replace 可备份后强制覆盖；或手改旋钮；旋钮亦可靠 params/inventory 回填）`;
-  const candidateRelFor = (rel) =>
-    `docs/harness-eng/hooks-candidates/${String(rel)
-      .replace(/\\/g, "/")
-      .replace(/^\.\//, "")
-      .replace(/[^A-Za-z0-9._-]+/g, "__")}`;
-
   if (dryRun) {
     if (isFixHook && exists) {
       const fixMode = normalizeUpgradeFixHooks(opts.params?.upgrade_fix_hooks);
@@ -1820,7 +1843,7 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
         return;
       }
       if (decided === "candidate") {
-        const candRel = candidateRelFor(targetRel);
+        const candRel = hookCandidateRel(targetRel);
         recordSkippedCustomHook(targetRel);
         recordHooksReviewed(targetRel, "candidate");
         console.error(
@@ -1923,7 +1946,7 @@ function applyOne(root, item, placeholders, dryRun, log, opts = {}) {
         return;
       }
       if (decided === "candidate") {
-        const candRel = candidateRelFor(targetRel);
+        const candRel = hookCandidateRel(targetRel);
         const candAbs = path.join(root, candRel);
         ensureDir(candAbs);
         writeRenderedFile(candAbs, rendered, candRel);
@@ -2244,6 +2267,7 @@ function main() {
   const hooksNotInWriteSet = [...UPGRADE_FIX_HOOK_SCRIPTS]
     .filter((b) => !reviewedBases.has(b))
     .sort();
+  let staleCandidates = [];
   // 0.7.54: sidecar for parent harness / upgrade-diff (child process cannot mutate params file)
   if (
     !args.dryRun &&
@@ -2252,12 +2276,14 @@ function main() {
     try {
       const skipDir = path.join(root, "docs", "harness-eng");
       fs.mkdirSync(skipDir, { recursive: true });
+      staleCandidates = listStaleHookCandidates(root, hooksReviewed);
       const side = {
         skill_version: readSkillVersion(SKILL_ROOT),
         upgrade_fix_hooks: normalizeUpgradeFixHooks(params.upgrade_fix_hooks),
         hooks_skipped_custom: hooksSkippedCustom,
         hooks_reviewed: hooksReviewed,
         hooks_not_in_write_set: hooksNotInWriteSet,
+        hooks_candidates_stale: staleCandidates,
       };
       fs.writeFileSync(
         path.join(skipDir, "hooks-fix-skip.json"),
@@ -2275,6 +2301,11 @@ function main() {
             ? `；not_in_write_set=${hooksNotInWriteSet.join(",")}`
             : "")
       );
+      if (staleCandidates.length) {
+        console.error(
+          `harness upgrade: hooks-candidates 有 ${staleCandidates.length} 份本轮未刷新的陈旧候选（未自动删除，人工确认后清理）：${staleCandidates.join(", ")}`
+        );
+      }
     } catch {
       /* ignore */
     }
@@ -2292,6 +2323,7 @@ function main() {
         hooks_skipped_custom: hooksSkippedCustom,
         hooks_reviewed: hooksReviewed,
         hooks_not_in_write_set: hooksNotInWriteSet,
+        hooks_candidates_stale: staleCandidates,
         results: log,
       },
       null,

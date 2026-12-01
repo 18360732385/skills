@@ -83,6 +83,8 @@ inventory（脚本；jobs=`fill-inventory.mjs --domain jobs`）
 | 请求参数 | 表；有 DTO 则展开 |
 | 响应参数 | **展开 data 字段**或标明 stream/void |
 
+一节多端点：每个 `**接口地址：**` 后跟自己的 `**请求方式：**`；若连续多个地址共享同一方法，把这组地址后唯一的 `**请求方式：**` 放在最后一个地址之后即可（身份抽取按最近后继方法配对）。
+
 ### func / db / redis
 
 同 [truth-quality.md](../modes/truth-quality.md) 表格；db 须完整 DDL；redis 须 TTL+读写方。

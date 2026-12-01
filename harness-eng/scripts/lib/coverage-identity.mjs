@@ -51,16 +51,17 @@ export function apiUnitsFromText(text) {
   const parts = stripChangelog(text).split(/(?=^##\s)/m);
   for (const sec of parts) {
     if (/^##(?!#)[^\n]*变更记录/.test(sec)) continue;
-    // 0.8.19: one `##` section may register several endpoints (同源补登). Pair each
-    // address with the first method after it and before the next address.
+    // 0.8.20: one `##` section may register several endpoints (同源补登). Consecutive
+    // addresses may share one trailing method line, so keep searching forward for
+    // the nearest method instead of stopping at the next address (0.8.19 regression).
     const hits = [];
     const pathRe = /接口地址[^\n]{0,80}?(\/[A-Za-z0-9_./{}*-]+)/g;
     let m;
     while ((m = pathRe.exec(sec))) hits.push({ path: m[1], index: m.index });
+    const methodRe = /请求方式[^\n]{0,40}?(GET|POST|PUT|DELETE|PATCH)\b/i;
     for (let i = 0; i < hits.length; i++) {
-      const end = i + 1 < hits.length ? hits[i + 1].index : sec.length;
-      const chunk = sec.slice(hits[i].index, end);
-      const methodM = chunk.match(/请求方式[^\n]{0,40}?(GET|POST|PUT|DELETE|PATCH)\b/i);
+      const rest = sec.slice(hits[i].index);
+      const methodM = rest.match(methodRe);
       const id = apiUnitId(methodM ? methodM[1] : "GET", hits[i].path);
       if (!id || seen.has(id)) continue;
       seen.add(id);

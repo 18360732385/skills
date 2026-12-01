@@ -68,7 +68,7 @@ batches:
 node scripts/fill-plan.mjs --root <TARGET> --init --gold --sample-n 30 --domains api,func,db,redis,jobs --modules sms-entrance
 node scripts/fill-plan.mjs --root <TARGET> --status
 node scripts/fill-plan.mjs --root <TARGET> --set <batch-id> --batch-status in_progress
-node scripts/acceptance-check.mjs --root <TARGET> --domain api [--gold]
+node scripts/acceptance-check.mjs --root <TARGET> --domain api [--gold] [--json]
 node scripts/fill-plan.mjs --root <TARGET> --close <batch-id>
 # 金标批次已关、开干已 YES 但仍有 warnings：
 node scripts/fill-plan.mjs --root <TARGET> --residual [--gold]

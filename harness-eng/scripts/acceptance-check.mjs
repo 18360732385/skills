@@ -42,6 +42,7 @@ function parseArgs(argv) {
     ssotOnly: false,
     units: null,
     help: false,
+    json: false,
     jsonOut: null,
   };
   for (let i = 2; i < argv.length; i++) {
@@ -62,6 +63,7 @@ function parseArgs(argv) {
         .map((s) => s.trim())
         .filter(Boolean);
     }
+    else if (a === "--json") out.json = true;
     else if (a === "--json-out") out.jsonOut = argv[++i];
     else if (a === "--help" || a === "-h") out.help = true;
     else throw new Error(`Unknown arg: ${a}`);
@@ -75,7 +77,7 @@ function usage() {
   node scripts/acceptance-check.mjs --root <TARGET> [--domain ${ids}|all] [--gold] [--ssot-only] [--units a,b]
   node scripts/acceptance-check.mjs --work-dir <dir> [--gold]
   node scripts/acceptance-check.mjs --files a.md,b.md [--gold]
-  Options: --json-out <path>
+  Options: --json (stdout JSON only; no human summary) · --json-out <path> (also write a file)
   --ssot-only skips docs/<domain>/.fill-work. --units limits gold identity and section stats to those ids.
 Exit: 0 pass · 2 warnings-only · 1 blockers
 Domains: templates/_meta/domains.yaml (not hardcoded)`);
@@ -801,18 +803,19 @@ function main() {
     fs.writeFileSync(out, json, "utf8");
     console.error(`Wrote ${out}`);
   }
+  const note = args.json ? () => {} : (...a) => console.error(...a);
   if (hasBlockers) {
-    console.error(
+    note(
       `ACCEPTANCE FAIL: blockers=${report.blockers.length} warnings=${report.warnings.length} gold_pass_ratio=${report.gold_pass_ratio}`
     );
     process.exitCode = 1;
   } else if (hasWarnings) {
-    console.error(
+    note(
       `ACCEPTANCE WARN: warnings=${report.warnings.length} gold_pass_ratio=${report.gold_pass_ratio}`
     );
     process.exitCode = 2;
   } else {
-    console.error(`ACCEPTANCE OK gold_pass_ratio=${report.gold_pass_ratio}`);
+    note(`ACCEPTANCE OK gold_pass_ratio=${report.gold_pass_ratio}`);
     process.exitCode = 0;
   }
 }
