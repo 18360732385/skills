@@ -63,6 +63,10 @@ export function main(argv = process.argv) {
     console.log(
       `check-skill-seeds: compared=${report.summary.compared} same=${report.summary.same} stale=${report.summary.stale} missing=${report.summary.missing_target} target_only=${report.summary.target_only}`
     );
+    const targetOnly = (report.skills || [])
+      .filter((s) => s.status === "target_only")
+      .map((s) => s.name);
+    if (targetOnly.length) console.log(`  target_only: ${targetOnly.join("、")}`);
   }
   if (args.failOnDrift && report.summary.drift > 0) process.exit(2);
 }

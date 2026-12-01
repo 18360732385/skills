@@ -177,6 +177,7 @@ function parseArgs(argv) {
     baseline: null,
     findings: null,
     retireWrappers: false,
+    failOnReadyRegress: false,
     confirm: [],
     /**
      * null = unset（0.7.48：厚仓默认 dry-run，薄仓默认 auto）
@@ -202,6 +203,7 @@ function parseArgs(argv) {
     else if (a === "--check-meta-stable") out.checkMetaStable = true;
     else if (a === "--baseline") out.baseline = argv[++i];
     else if (a === "--retire-wrappers") out.retireWrappers = true;
+    else if (a === "--fail-on-ready-regress") out.failOnReadyRegress = true;
     else if (a === "--confirm") {
       const v = argv[++i];
       if (v == null || v === "" || String(v).startsWith("--")) {
@@ -256,6 +258,7 @@ function printHelp() {
   node scripts/harness.mjs --root <TARGET> --params <params.json|->
       [--mode land|resume|upgrade|pipeline-skeleton|refresh|backfill]
       [--confirm <闸门词>] [--dry-run] [--manifest <path>] [--backup] [--no-sync]
+      [--fail-on-ready-regress]
   node scripts/harness.mjs --mode refresh --root <TARGET> [--dry-run] [--no-write] [--exit-zero] [--retire-wrappers] [--confirm <闸门词>]
   node scripts/harness.mjs --mode backfill --root <TARGET> --findings <file|dir>
   node scripts/harness.mjs --check-freshness --root <TARGET>
@@ -283,6 +286,8 @@ Canonical Agent write entry (0.6.0+).
     与 --params 同传时：非 L5 仅跑 freshness（短路、不渲染）；L5 仍 render+sync，再校验 freshness。
   --check-meta-stable: harness-meta 内容 hash（默认忽略 last_mode）；可选 --baseline 比对。
     仅 last_mode 差 → exit 0；其它内容差 → exit 1。供 CI 跨 mode 稳态检查。
+  --fail-on-ready-regress: upgrade 后 ready YES→NO（upgrade-diff.ready_regressed）
+    时 exit 2；默认仍 exit 0（stderr 首行标 [WARN]）。
   --retire-wrappers: upgrade/refresh 将 fill-score-ready / cold-bootstrap 移到
     scripts/agent-kb/_obsolete/（默认只 warn；不删 refresh-score.mjs）。
     环境变量 HARNESS_RETIRE_WRAPPERS=1 等价开启。
@@ -686,6 +691,7 @@ export function main(argv = process.argv) {
       process.exit(runFreshnessCheck(args.root, skillRoot));
     }
     const st = forward(runRender(args), { label: "render.mjs" });
+    let readyRegressed = false;
     if (st === 0) {
       maybeMigrateScorePolicy(args.root, mode, args.dryRun);
       maybeApplyGateProfile(args.root, params, mode, args.dryRun);
@@ -698,13 +704,15 @@ export function main(argv = process.argv) {
         // 0.8.2 patch (D11): legacy rule 17 coexisting with rule 101 → warn only.
         warnRetiredRule17Coexistence(args.root);
         maybeHandleObsoleteWrappers(args.root, args.retireWrappers);
-        emitUpgradeStrictnessDiff(args.root, {
+        const diff = emitUpgradeStrictnessDiff(args.root, {
           migrateDocs: args.migrateDocs,
           coverageMode: args.migrateCoverage,
         });
+        readyRegressed = !!diff?.ready_regressed;
         warnSkillSeedDrift(args.root, skillRoot);
       }
     }
+    if (st === 0 && readyRegressed && args.failOnReadyRegress) process.exit(2);
     process.exit(st);
   }
 
@@ -749,6 +757,7 @@ export function main(argv = process.argv) {
   const synced = runSync(args.root);
   // sync 的 [agent-config] 行不得污染 stdout（Agent 可能 JSON.parse land 输出）
   const syncStatus = forward(synced, { stdoutToStderr: true, label: "scripts/agent-config/sync.mjs" });
+  let readyRegressed = false;
   if (syncStatus === 0) {
     tipGitHooks(args.root, mode);
     if (mode === "upgrade") {
@@ -758,13 +767,15 @@ export function main(argv = process.argv) {
       // 0.8.2 patch (D11): legacy rule 17 coexisting with rule 101 → warn only.
       warnRetiredRule17Coexistence(args.root);
       maybeHandleObsoleteWrappers(args.root, args.retireWrappers);
-      emitUpgradeStrictnessDiff(args.root, {
+      const diff = emitUpgradeStrictnessDiff(args.root, {
         migrateDocs: args.migrateDocs,
         coverageMode: args.migrateCoverage,
       });
+      readyRegressed = !!diff?.ready_regressed;
       warnSkillSeedDrift(args.root, skillRoot);
     }
   }
+  if (syncStatus === 0 && readyRegressed && args.failOnReadyRegress) process.exit(2);
   process.exit(syncStatus);
 }
 

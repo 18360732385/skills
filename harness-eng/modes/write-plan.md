@@ -103,6 +103,7 @@ node scripts/harness.mjs --root <TARGET> --confirm 取消预授权
 `questions-next` / answers / score / harness params 等：用 Node `writeFileSync(..., 'utf8')` 写 **UTF-8 无 BOM** JSON 文件，再把**路径**传给 node。
 
 读取端同时接受 **UTF-16 LE/BE**（带 BOM；UTF-16 LE 的 ASCII JSON 无 BOM 也可）。PowerShell `>` / `Out-File` 写出的 UTF-16 可以被读入。仍不要把大段 JSON 塞进命令行参数。  
+PowerShell `*>` 重定向可能把 stdout/stderr 日志写成 UTF-16/BOM；要交给外部脚本解析时，优先 `--json` 直出或让 Node 以 UTF-8 写盘，不要 `*>` 落盘后再按 UTF-8 解析。  
 **stdin**：`--params -` / `questions-next --answers -` 用同一套解码。CI 跑 `--mode refresh` 时可用 `--exit-zero` 把「未开干(2)」视为成功。
 
 写盘还要带确认词，见上一节。`--dry-run` 不需要 `--confirm`。

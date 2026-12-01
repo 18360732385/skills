@@ -83,6 +83,107 @@ function normRel(p) {
   return String(p || "").replace(/\\/g, "/").replace(/^\.\//, "");
 }
 
+const REHASH_REASON = "rehash: truth 哈希按规范化内容重算（evidence 未变）";
+
+/**
+ * 0.8.19: recompute stale truth hashes only when the evidence hash still matches.
+ * Verdicts are preserved; evidence-changed rows are refused (manual re-audit).
+ * @param {{ root: string, domain: string, write?: boolean }} input
+ */
+export function rehashAudit(input) {
+  const { root, domain, write = false } = input || {};
+  const abs = auditAbs(root, domain);
+  const rel = auditRel(domain);
+  const out = {
+    ok: true,
+    domain,
+    path: rel,
+    present: false,
+    write: !!write,
+    dry_run: !write,
+    total: 0,
+    updated: [],
+    unchanged: [],
+    refused: [],
+    skipped: [],
+    written: false,
+  };
+  if (!fs.existsSync(abs)) {
+    out.reason = "absent";
+    return out;
+  }
+  let doc;
+  try {
+    doc = JSON.parse(readTextFile(abs));
+  } catch {
+    out.ok = false;
+    out.reason = "parse";
+    return out;
+  }
+  const units = Array.isArray(doc?.units) ? doc.units : Array.isArray(doc) ? doc : null;
+  if (!units) {
+    out.ok = false;
+    out.reason = "shape";
+    return out;
+  }
+  out.present = true;
+  out.total = units.length;
+  for (const row of units) {
+    const id = row && row.unit_id != null ? String(row.unit_id) : "";
+    const truthRel = normRel(row?.truth_path);
+    const evidenceRel = normRel(row?.evidence_path);
+    if (!id || !truthRel || !evidenceRel) {
+      out.skipped.push({ unit_id: id, reason: "shape" });
+      continue;
+    }
+    const truthAbs = path.join(root, truthRel);
+    const evidenceAbs = path.join(root, evidenceRel);
+    if (!fs.existsSync(truthAbs) || !fs.existsSync(evidenceAbs)) {
+      out.skipped.push({ unit_id: id, reason: "path", truth_path: truthRel, evidence_path: evidenceRel });
+      continue;
+    }
+    let truthHashes;
+    let evidenceHashes;
+    try {
+      truthHashes = sha256Candidates(truthAbs);
+      evidenceHashes = sha256Candidates(evidenceAbs);
+    } catch {
+      out.skipped.push({ unit_id: id, reason: "read" });
+      continue;
+    }
+    if (!evidenceHashes.has(String(row.evidence_sha256 || ""))) {
+      out.refused.push({
+        unit_id: id,
+        reason: "evidence-changed",
+        evidence_path: evidenceRel,
+      });
+      continue;
+    }
+    if (truthHashes.has(String(row.truth_sha256 || ""))) {
+      out.unchanged.push({ unit_id: id, truth_path: truthRel });
+      continue;
+    }
+    const before = row.truth_sha256 || "";
+    row.truth_sha256 = sha256File(truthAbs);
+    const reason = String(row.reason || "").trim();
+    if (!reason.includes(REHASH_REASON)) {
+      row.reason = reason ? `${reason}；${REHASH_REASON}` : REHASH_REASON;
+    }
+    out.updated.push({
+      unit_id: id,
+      truth_path: truthRel,
+      before,
+      after: row.truth_sha256,
+    });
+  }
+  if (write && out.updated.length) {
+    const next = Array.isArray(doc) ? units : { ...doc, units };
+    fs.writeFileSync(abs, JSON.stringify(next, null, 2) + "\n", "utf8");
+    out.written = true;
+  }
+  return out;
+}
+
 function normalizeExpectedEvidence(raw) {
   if (!raw) return null;
   if (Array.isArray(raw)) {

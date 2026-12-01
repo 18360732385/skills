@@ -41,6 +41,7 @@
 | 审计 / 细阶 | [modes/audit-report.md](modes/audit-report.md) · [modes/ladder.md](modes/ladder.md) |
 | 会话自证（**1.2** 人工闸 + playbook） | [modes/session-live.md](modes/session-live.md) · `scripts/session-live.mjs --help` |
 | audit 内容扫描 | `scripts/content-shell-scan.mjs --root <TARGET>` |
+| audit 哈希批量重算（仅 truth 变、evidence 未变） | `scripts/coverage-audit.mjs --root <TARGET> --rehash [--domain all] [--write]`（默认 dry-run） |
 
 ### 填充
 

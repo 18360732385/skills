@@ -56,7 +56,7 @@ inventory（脚本；jobs=`fill-inventory.mjs --domain jobs`）
 - [ ] 4 收盘：只认磁盘 fragment；usage limit/超时 → 批次 blocked；启发式只标 `quality: heuristic` 留在 `.fill-work`
 - [ ] 5 acceptance-check.mjs；`fill-merge.mjs --domain <id> --check` → `--write`；api 需 enrich-dto 时加在统一 CLI；fill-dto-batch
 - [ ] 6 各契约域过闸后并入 SSOT
-- [ ] 7 对本批每个 `unit_id` 重读 `docs/harness-eng/coverage-audit/<域>.json`，只替换自己的条目（`verdict` / 理由 / 两份文件 SHA-256）
+- [ ] 7 对本批每个 `unit_id` 重读 `docs/harness-eng/coverage-audit/<域>.json`，只替换自己的条目（`verdict` / 理由 / 两份文件 SHA-256）。`unit_id` 未变、仅 truth 文档改动 → 可先跑 `node scripts/coverage-audit.mjs --root <TARGET> --rehash --domain <域|all>`（默认 dry-run；`--write` 落盘），它只在 evidence 哈希仍匹配时重算 truth 哈希；evidence 也变了必须人工重审
 - [ ] 8 fill-score + fill-report-html；过闸则 fill-plan --close
 ```
 

@@ -80,6 +80,16 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.18 → 0.8.19 迁移要点
+
+1. **meta**：`skill_version` → `0.8.19`
+2. **API 身份**：合并登记的「同源补登」节不再只认第一个 `接口地址`；每个 `**接口地址：**` 都会按其后最近的 `**请求方式：**` 计入身份。补 `acceptance-check --gold` 可消掉后续端点的 `coverage-identity-missing`
+3. **API 覆盖计数**：标「已下线 / retired / legacy / 历史对照」的编号节，若其路径已不在 inventory，不再计入 `docs 已登记接口数`；未编号文件回退按去重 `METHOD path` 计数。存量仓若曾为压 `covered_gt_code` 把历史节改成非编号标题，可保留
+4. **audit rehash**：truth 文档改了、evidence 未变导致的 stale，可用 `node scripts/coverage-audit.mjs --root <TARGET> --rehash [--domain all]` 先 dry-run；确认后 `--write`。evidence 变化仍须人工重审（CLI 会拒绝）
+5. **升级回退**：CI 可加 `harness --mode upgrade ... --fail-on-ready-regress`，把 `upgrade-diff.ready_regressed` 映射为 exit 2；默认仍 exit 0，但 stderr 首行会标 `[WARN] upgrade 门禁回退 ready YES→NO`
+6. **诊断与文案**：db entity-only 告警带 `code: entity_only`；`githooks_path` 失败给修复命令；T3 的 `claims.behavior_pass_claim_note` 明示改看 `mcp_gate_path_a` + `githooks_ok`；`--check-freshness` 健康态静默（`HARNESS_VERBOSE=1` 显示厚模板提醒）；`check-skill-seeds` 纯文本列 `target_only` 名称
+7. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.19`）后再 sync
+
 ## 0.8.17 → 0.8.18 迁移要点
 
 1. **meta**：`skill_version` → `0.8.18`

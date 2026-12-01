@@ -97,7 +97,7 @@ node scripts/session-live.mjs --root <TARGET> --merge-matrix
 
 同 1.1（单选；不确定用推荐；禁止跨通道误证）。
 
-- **T3 Code / ACP**：`--host t3`（别名 `acp` / `t3code` / `t3-code`）。MCP 工具由宿主注入；无仓内 hooks 面 → `hooks_trigger` 记 `skipped_no_live_surface`；无面板闸 → `human_gates_ok=true`。`--recommend-host` 在 T3 进程内（`T3_ACP_MCP_NODE` / `T3_ACP_MCP_CALL`）优先返回 `t3`。
+- **T3 Code / ACP**：`--host t3`（别名 `acp` / `t3code` / `t3-code`）。MCP 工具由宿主注入；无仓内 hooks 面 → `hooks_trigger` 记 `skipped_no_live_surface`；无面板闸 → `human_gates_ok=true`。此时 `behavior_pass_claim` 结构性为 false，**不是失败**；报告 `claims.behavior_pass_claim_note` 会写明改看 `mcp_gate_path_a` 与 `githooks_ok`。`--recommend-host` 在 T3 进程内（`T3_ACP_MCP_NODE` / `T3_ACP_MCP_CALL`）优先返回 `t3`。
 
 ## 落盘
 
