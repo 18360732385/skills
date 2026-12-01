@@ -127,7 +127,7 @@ meta: ladder=… domains=… agents_variant=… glob_profile=… skill_version=�
 | 路径 | 含义 |
 |---|---|
 | `.trae/rules/` | rules 镜像（含 FM） |
-| `.trae/hooks.json` | Claude 族 hooks（matcher 含 `RunCommand`） |
+| `.trae/hooks.json` / `.trae/cli/hooks.json` | Claude 族 hooks；IDE 用旧路径，TRAE CLI 0.216+ 用 `.trae/cli/hooks.json`（matcher `Bash\|RunCommand`，CLI 侧须 `/hooks` 信任） |
 | `.trae/mcp.json` | MCP；启用靠 IDE Settings 开关 |
 
 缺口用语区分：

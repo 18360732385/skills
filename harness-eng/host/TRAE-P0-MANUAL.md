@@ -2,13 +2,13 @@
 
 给**本机已装 Trae IDE** 的同学。对照日文档为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。做完在本页打勾或把结果贴回 PR。0.6.1 矩阵已是 **高**；hooks PASS **单独不授权**升号（须 MCP 面板）。
 
-仓库至少有：`.trae/rules/`（含 frontmatter）、`.trae/hooks.json`、`.trae/mcp.json`（或 `.example` 拷成真文件）。
+仓库至少有：`.trae/rules/`（含 frontmatter）、hooks 配置（Trae IDE `.trae/hooks.json` / TRAE CLI 0.216+ `.trae/cli/hooks.json`）、`.trae/mcp.json`（或 `.example` 拷成真文件）。
 
 2026-09-12 Trae CN 回传见实证页「实机回传」。权威仓 **c-be-sms-ai**：**Round A** 刷新后 T-P0-1 **磁盘 + 行为 PASS**（刷新前磁盘 FAIL，根因仍是实例化 `sync.mjs` 仍旧）。**Round C** T-P0-3 **本机行为 FAIL**（事后判 **matcher 误诊**：当时 `Bash` 对不上 `RunCommand`）。**2026-09-14 Hooks 复测 PASS**（T-P0-3 / T-P1-2）。**2026-09-14 MCP 面板 PASS**（T-P0-2）。先做第 0 节再验规则；hooks 配方见第 3 节。
 
-**通道纪律（强制）**：Trae hooks 探测 **只认 `.trae/hooks.json`**。**永远不要**把 `.cursor/hooks.json` 的 `beforeShellExecution` 当作 Trae 证据（Round B 打到 Cursor 通道 = 无效）。
+**通道纪律（强制）**：Trae IDE hooks 探测只认 **`.trae/hooks.json`**；TRAE CLI 0.216+ 只认 **`.trae/cli/hooks.json`**（旧 `.trae/hooks.json` 是 legacy，只触发迁移告警）。**永远不要**把 `.cursor/hooks.json` 的 `beforeShellExecution` 当作 Trae 证据（Round B 打到 Cursor 通道 = 无效）。
 
-**可机证优先**：MCP 列表/只读调用、hooks dry-run、rules 作用域双探、githooks → 在 Trae 会话跑 [session-live 1.2](../modes/session-live.md)（先核 `human_gates`：`mcp_settings_on` / `hooks_settings_on`）。多宿主 → `--emit-playbook` / `--merge-matrix`。**Settings → MCP / Hooks 面板开关仍须人开**（本手册第 2–3 节）；未开记 `unproven` + reason_code，勿写成缺文件。
+**可机证优先**：MCP 列表/只读调用、hooks dry-run、rules 作用域双探、githooks → 在 Trae 会话跑 [session-live 1.2](../modes/session-live.md)（先核 `human_gates`：`mcp_settings_on` / `hooks_settings_on`）。多宿主 → `--emit-playbook` / `--merge-matrix`。**Trae IDE：Settings → MCP / Hooks 面板开关仍须人开；TRAE CLI：MCP 见 `/mcp`，hooks 默认 `[features].hooks=true`，改配置后须在 `/hooks` 重新信任**（本手册第 2–3 节）；未开记 `unproven` + reason_code，勿写成缺文件。
 
 ## 0. 消费仓刷新（升级后必做 · freshness gate）
 
@@ -55,26 +55,36 @@ node scripts/harness.mjs --check-freshness --root <TARGET>
 
 2026-09-12 Trae CN：磁盘 ✓；IDE **已消费**文件（`mcp_gitlab` / `mcp_chrome-devtools` / `mcp_Apifox_Dao_Ru`）。**2026-09-14 MCP 面板 PASS**：Settings 显示 **12** 台；**ON** gitlab / Apifox 导入 / chrome-devtools；其余 **OFF via toggle**（在场，不是缺文件）。早先「缺 7 台」是误读。T-P0-2 **PASS**。
 
-## 3. Hooks：只认 `.trae/hooks.json`（**PASS** · 2026-09-14）
+## 3. Hooks：IDE `.trae/hooks.json` / TRAE CLI `.trae/cli/hooks.json`（IDE PASS · 2026-09-14）
 
 - [x] **Hooks 探测 PASS**（c-be-sms-ai / Trae CN）：Settings → Hooks 已启用项目 hooks；matcher **`Bash|RunCommand`** → `shell-gate git-commit-soft-gate.js`；`git commit --dry-run` 注入 `additionalContext`；软门禁 **allow**（不阻断）。详见实证页「Hooks 复测 PASS」。hooks PASS **单独不授权**升 **高**。
 
-T-P1-2 后生成物门禁 matcher 是 **`Bash|RunCommand`**（官方终端 `tool_name` = **`RunCommand`**）。Round C 当时 matcher 仍是 Claude 族 **`Bash`**，对不上 `RunCommand`，**是误诊**成「宿主从未调用」。配方留下面，给别的消费仓复跑。
+T-P1-2 后生成物门禁 matcher 是 **`Bash|RunCommand`**（Trae IDE 终端 `tool_name` = **`RunCommand`**；TRAE CLI Shell = **`Bash`**，一条正则兼容两者）。Round C 当时 matcher 仍是 Claude 族 **`Bash`**，对不上 IDE 的 `RunCommand`，**是误诊**成「宿主从未调用」。配方留下面，给别的消费仓复跑。
+
+### 3b. TRAE CLI 0.216+（0.8.21+）
+
+- 官方项目 hooks 路径：**`.trae/cli/hooks.json`**（用户级 `~/.trae/cli/hooks.json`；也可在 `.trae/traecli.toml` 的 `[hooks]` 内联）。
+- 旧 `.trae/hooks.json` 会被 CLI 标为 **legacy**（`traecli migrate hooks --project` 迁移；不要继续把新配置写到旧路径）。
+- 生成：L5 `sync.mjs` **默认保持 IDE 旧路径**（不打断存量仓）；TRAE CLI 用 **`HARNESS_TRAE_HOOKS=cli`** 显式切换，或仓内已有 `.trae/cli/` / `.trae/traecli.toml` 标记时自动切换。`both` 仅作迁移过渡（CLI 可能重复加载，确认 `/hooks` 只列新路径后删旧文件）。
+- 信任：TRAE CLI 对项目 Hook 需要 **`/hooks` 审查 + 信任**；`hooks.json` 内容变化会重新标记 modified，未重新信任则跳过执行。
+- 探测：`git commit --dry-run` 期望 `additionalContext` / `systemMessage`；无注入时先看 `/hooks` 是否已信任、是否仍加载 legacy 路径。
+- 回传：T-P0-3 写 `通道=.trae/cli/hooks.json / traecli 版本=… / human_gates.hooks_settings_on=… / injection=…`。
 
 **通道（强制）**：
 
-- Trae 探测 = **`.trae/hooks.json` only**（`PreToolUse` / `PostToolUse` / `Stop` + `claude-adapter.js`）
+- Trae IDE 探测 = **`.trae/hooks.json` only**（`PreToolUse` / `PostToolUse` / `Stop` + `claude-adapter.js`）
+- TRAE CLI 探测 = **`.trae/cli/hooks.json` only**；旧 `.trae/hooks.json` 是 legacy，不作为 CLI 证据
 - **永远不要**用 `.cursor/hooks.json` `beforeShellExecution` 当 Trae 证据（那是 Cursor 通道；Round B 因此作废）
-- **Settings → Hooks** 必须**启用项目 hooks**（磁盘有 `.trae/hooks.json` ≠ 面板已开）
+- **Trae IDE Settings → Hooks** 必须启用项目 hooks（磁盘有 `.trae/hooks.json` ≠ 面板已开）；**TRAE CLI** 默认 `[features].hooks=true`，但项目 Hook 须在 `/hooks` 信任
 - `.githooks` 仍是兜底（`pre-commit` + gate `--git`），不替代 Trae 原生 hook 复测
 
 **探测配方**（T-P1-2 后；权威仓已 PASS，仍可用）：
 
-1. 升级 skill → land/render L5 **刷新** `sync.mjs` → `node scripts/agent-config/sync.mjs`（让 `.trae/hooks.json` 带上 `RunCommand`）
-2. Trae **Settings → Hooks** 启用**项目** hooks
+1. 升级 skill → land/render L5 **刷新** `sync.mjs` → `node scripts/agent-config/sync.mjs`（IDE 写 `.trae/hooks.json`；TRAE CLI 加 `HARNESS_TRAE_HOOKS=cli`，或先 `traecli migrate hooks --project` 让 auto 检测走 `.trae/cli/hooks.json`）
+2. Trae IDE：**Settings → Hooks** 启用**项目** hooks；TRAE CLI：在 `/hooks` 审查并信任项目 hooks（配置变化后需重新信任）
 3. **新开** Trae Agent 会话（中途改 `hooks.json` **可能不热加载**）。2026-09-14 权威仓当次会话已加载 `hooks.json`，新会话非硬性。
 4. stage 一份会被门禁盯到的生成物（例：`.claude/hooks/claude-adapter.js`，不要只 stage SSOT `docs/agent-config/`）
-5. 让 Agent 经 **Trae 终端工具**（`RunCommand`）跑 `git commit --dry-run`
+5. 让 Agent 经 **Trae 终端工具**（IDE `RunCommand` / TRAE CLI Shell `Bash`）跑 `git commit --dry-run`
 6. 期望 hook 注入 `systemMessage` 和/或 `hookSpecificOutput.additionalContext`（软提醒，不阻断）
 7. `Stop` 检查清单是否在会话结束时跑一次
 
@@ -107,7 +117,7 @@ T-P1-2 后生成物门禁 matcher 是 **`Bash|RunCommand`**（官方终端 `tool
 ```text
 T-P0-1 rules：消费仓 sync.mjs 已刷新=是|否 / 磁盘 FM=有|无 / alwaysApply=… / globs 注入=… / 嵌套=…
 T-P0-2 MCP：路径= .trae/mcp.json / human_gates.mcp_settings_on=… / session-live reason_code=… / 挂上=… / 缺服=… / 面板报错=…
-T-P0-3 hooks：通道=.trae/hooks.json / human_gates.hooks_settings_on=… / matcher=RunCommand / injection=… / .githooks兜底=…
+T-P0-3 hooks：通道=.trae/hooks.json（IDE）| .trae/cli/hooks.json（TRAE CLI）/ traecli 版本=… / human_gates.hooks_settings_on=… / /hooks trust=… / matcher=Bash|RunCommand / injection=… / .githooks兜底=…
 T-P0-4 skills：可见=… / 按需=… / disable-model-invocation=…
 Trae 版本 / 日期：
 ```

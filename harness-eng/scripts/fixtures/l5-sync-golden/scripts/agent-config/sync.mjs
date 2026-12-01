@@ -2,8 +2,8 @@
 /**
  * AI 工具配置生成器（SSOT：docs/agent-config/ → 各工具目录）。
  *
- * HARNESS_SYNC_TMPL_ID: 0.8.20
- * HARNESS_ENG_VERSION: 0.8.20
+ * HARNESS_SYNC_TMPL_ID: 0.8.21
+ * HARNESS_ENG_VERSION: 0.8.21
  * HARNESS_ENG_REV: 0
  *
  * 用法：
@@ -24,7 +24,8 @@
  * - 各工具目录中未被本脚本管理的内容（如 docs/harness-eng/harness-meta.yaml、
  *   遗留 .cursor/harness-meta.yaml、mcp.local.json 等运行时数据）不受影响。
  * - 协议族：cursor → hooks.json（Cursor 事件）；claude/qoder/workbuddy → settings.json hooks
- *   （Claude 系）；trae → .trae/hooks.json。均经 claude-adapter 翻译统一脚本。
+ *   （Claude 系）；trae → .trae/hooks.json（IDE）或 .trae/cli/hooks.json（TRAE CLI 官方路径；
+ *   HARNESS_TRAE_HOOKS=ide|cli|both，或检测 .trae/cli 标记）。均经 claude-adapter 翻译统一脚本。
  *   Codex 族：.codex/hooks.json + codex-adapter.js。
  * - 托管 rules / hooks 目录（.cursor/.trae/.qoder/.claude/.codebuddy/…）里不在本脚本 plan
  *   的文件会被当 stale 清理。这是故意的：L3+/L5 全量镜像宿主不再写 1x-contract-sync.md；
@@ -45,8 +46,8 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SSOT = path.join(ROOT, "docs", "agent-config");
 const CHECK_ONLY = process.argv.includes("--check");
-const HARNESS_SYNC_TMPL_ID = "0.8.20";
-const HARNESS_ENG_VERSION = "0.8.20";
+const HARNESS_SYNC_TMPL_ID = "0.8.21";
+const HARNESS_ENG_VERSION = "0.8.21";
 const HARNESS_ENG_REV = 0;
 
 /** 本仓启用的 AI 工具（land/upgrade 时按 Q_AI_TOOL 渲染；手改请改这里再跑 sync） */
@@ -216,6 +217,29 @@ function buildClaudeStyleEvents(cfg, tool) {
   return { events, ids, dir };
 }
 
+/**
+ * Trae hooks 配置落点（0.8.21）：
+ * - Trae IDE：.trae/hooks.json（官方 IDE 参考）
+ * - TRAE CLI 0.216+：.trae/cli/hooks.json（官方 CLI 标准；旧 .trae/hooks.json 会触发 legacy 迁移告警）
+ * 优先级：HARNESS_TRAE_HOOKS=ide|cli|both > 磁盘 CLI 标记 > 已有 .trae/hooks.json 保持 ide > 默认 ide。
+ * both 仅作迁移过渡：TRAE CLI 可能同时加载两份，确认 /hooks 只留新路径后删旧文件。
+ */
+function resolveTraeHooksMode() {
+  const raw = String(process.env.HARNESS_TRAE_HOOKS || "")
+    .trim()
+    .toLowerCase();
+  if (raw === "ide" || raw === "cli" || raw === "both") return raw;
+  const cliMarkers = [".trae/cli/hooks.json", ".trae/cli", ".trae/traecli.toml"];
+  if (cliMarkers.some((rel) => fs.existsSync(path.join(ROOT, rel)))) return "cli";
+  return "ide";
+}
+
+/** Trae hooks 配置 rel（按 mode 展开；脚本始终共用 .trae/hooks/）。 */
+function traeHooksConfigRels(mode) {
+  if (mode === "both") return [".trae/hooks.json", ".trae/cli/hooks.json"];
+  return [mode === "cli" ? ".trae/cli/hooks.json" : ".trae/hooks.json"];
+}
+
 function planHooks() {
   const scriptsDir = path.join(SSOT, "hooks");
   const allScripts = fs.existsSync(scriptsDir)
@@ -297,13 +321,32 @@ function planHooks() {
     copy(dir, ids, needAdapter);
   }
 
-  // trae：项目级 .trae/hooks.json（Claude 系嵌套格式）
+  // trae：Claude 系嵌套格式；IDE → .trae/hooks.json，TRAE CLI → .trae/cli/hooks.json
   if (has("trae")) {
     const { events, ids } = buildClaudeStyleEvents(cfg, "trae");
     if (ids.length) {
       const needAdapter = ids.some((id) => id !== "commit-gate");
-      putJson(".trae/hooks.json", { _generated: HEADER_JSON, version: 1, hooks: events });
+      const mode = resolveTraeHooksMode();
+      for (const rel of traeHooksConfigRels(mode)) {
+        putJson(rel, { _generated: HEADER_JSON, version: 1, hooks: events });
+      }
+      // 脚本仍放 .trae/hooks/（两份 config 的 command 都指向这里），避免双形态各拷一份
       copy(".trae", ids, needAdapter);
+      const legacyAbs = path.join(ROOT, ".trae/hooks.json");
+      const cliAbs = path.join(ROOT, ".trae/cli/hooks.json");
+      if (mode === "both") {
+        console.error(
+          "[agent-config] trae：同时写 .trae/hooks.json 与 .trae/cli/hooks.json（迁移过渡）；TRAE CLI 可能重复加载，确认 /hooks 只列新路径后删旧文件。"
+        );
+      } else if (mode === "cli" && fs.existsSync(legacyAbs)) {
+        console.error(
+          "[agent-config] trae：已写 .trae/cli/hooks.json；旧 .trae/hooks.json 仍在（TRAE CLI 判 legacy）。确认 /hooks 只加载新路径后删除或改名备份。"
+        );
+      } else if (mode === "ide" && fs.existsSync(cliAbs)) {
+        console.error(
+          "[agent-config] trae：HARNESS_TRAE_HOOKS=ide 但磁盘已有 .trae/cli/hooks.json；TRAE CLI 可能只读新路径，建议改用 cli。"
+        );
+      }
     }
   }
 }

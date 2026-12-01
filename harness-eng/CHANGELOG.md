@@ -1,13 +1,14 @@
 # harness-eng CHANGELOG
 
 版本策略（自 **0.1.2** 起）：对外 `manifest.version` / `harness-meta.skill_version` 使用本组号。  
-**列车**：当前 **0.8.20**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
+**列车**：当前 **0.8.21**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
 版本明细与历史档案为**仓库级档案**：随全仓 git 可见，`npx skills add` 安装**不含**；布局见仓库根 `README.md`「仓库级档案与发版」节。本表为索引。  
 **版本身份**：行为变更优先升 `version`；同一 `version` 内追加修复必须升 `_meta/manifest.yaml` 的 `rev`（新 version 从 0 起）。0.8.1 的三条历史补丁行未升 manifest，仅作记录，不是现行范例。  
-当前包：**0.8.20**（0.8.19 实战报告缺陷收口：共享方法行配对 · acceptance `--json` · WARN 位置文案 · 陈旧 hooks 候选标注）。
+当前包：**0.8.21**（TRAE CLI hooks 路径收口：`.trae/cli/hooks.json` 生成/自证/文档三处对齐）。
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| 0.8.21 | 2026-12-01 | TRAE CLI hooks 路径收口：TRAE CLI 0.216+ 官方项目 hooks 为 `.trae/cli/hooks.json`（旧 `.trae/hooks.json` 仅 legacy 迁移告警）。L5 `sync.mjs` 新增 `resolveTraeHooksMode`：`HARNESS_TRAE_HOOKS=ide|cli|both` 或 `.trae/cli` / `.trae/traecli.toml` 标记自动切 CLI，默认保持 IDE 不打断存量仓；`cli` 模式仍共用 `.trae/hooks/` 脚本并告警遗留旧配置。session-live `trae` 同时列两条 hooks 路径，`hooks_trigger` 输出 `config_paths`；`S_HOOKS`、ladder、conflict-policy、audit/dashboard、适配卡与 TRAE MANUAL/PARITY 补 CLI 迁移与 `/hooks` 信任；`harness.mjs` 生成物清单加 `.trae/cli/hooks.json`。自查增 sync 双路径断言 |
 | 0.8.20 | 2026-12-01 | 0.8.19 实战报告缺陷收口：`apiUnitsFromText` 的每个地址改为「从本地址向后找最近 `请求方式`」，连续多个地址共享一个方法行时不再把前置地址回落成 GET（0.8.19 引入的回归）· `acceptance-check` 接受 `--json`（stdout JSON、抑制人类摘要；`--json-out` 仍可另写文件）· 修正 `--fail-on-ready-regress` 文案：`[WARN]` 位于升级收尾差分摘要首行，不是整个 stderr 首行（help / upgrade.md / CHANGELOG 同步）· upgrade 候选轮扫描 `docs/harness-eng/hooks-candidates/*.js`，本轮未刷新的旧候选写入 `hooks-fix-skip.json.hooks_candidates_stale` 并告警，**不自动删除** |
 | 0.8.19 | 2026-12-01 | 0.8.18 实战报告缺陷收口：`apiUnitsFromText` 按节 `matchAll` 全部「接口地址」，同源补登的合并节不再只认首个端点（身份 blocker 不再误判）· `countDocEndpoints` 排除标「已下线 / legacy / 历史对照」且路径不在 inventory 的编号节，未编号回退按去重 `METHOD path` 计数，历史文档不再触发 `covered_gt_code` · 新增 `scripts/coverage-audit.mjs --rehash`（默认 dry-run）：只重算 evidence 哈希仍匹配的 truth 哈希，保留 verdict 并在 reason 追加说明；evidence 变化拒绝自动重算 · `harness --fail-on-ready-regress`：upgrade 后 ready YES→NO 时 exit 2（默认仍 0，升级收尾差分摘要首行标 `[WARN]`）· db entity-only inventory 告警补 `code: entity_only` · `githooks_path` 失败 note 附 `git config core.hooksPath .githooks` · T3/ACP 无 hooks 面时 `claims.behavior_pass_claim_note` 明示改看 `mcp_gate_path_a` + `githooks_ok` · `--check-freshness` 健康态不再打印厚模板提醒（`HARNESS_VERBOSE=1` 才显示）· `check-skill-seeds` 纯文本列出 target_only 名称 · `write-plan.md` 补 PowerShell `*>` 可能写 UTF-16/BOM 的告警 |
 | 0.8.18 | 2026-12-01 | sms-ai AGENTS/README/rules SSOT 指针化实践回流：rule 18 索引级变更记录只在 `archive/ARCHIVE.md` 维护，`README.md` 不再维护（更早历史交 `git log -- docs/superpowers/`）· superpowers README 模板删除索引级变更记录表与重复收口约定（保留状态枚举、进行中表、`## 约定` 与 `db/migration` 指针）· spring 分册删除「错误码速查」号段表，改「错误码（指针）」（编号表归 `docs/api/api.md`，AGENTS 只引用常量名）· spring / frontend / module / solo 技术栈仅写栈，依赖版本以 `pom.xml` / `package.json` 为准 · 分册模板删除独立变更记录表（历史交 git log / 契约索引）· rule 00 高频避坑新增「SSOT 指针」：AGENTS / README 不复制可演化数据（依赖版本、计数、枚举清单、错误码数字、环境水位） |

@@ -1,10 +1,21 @@
-# harness-eng 验收记录（0.8.20）
+# harness-eng 验收记录（0.8.21）
 
 > **维护者验收**（非上手教程）。静态对照 + 运行时 fixture。真实 land/resume/fill 仍须在目标仓由 Agent 执行并遵守确认闸门。上手见 [QUICKSTART.md](QUICKSTART.md) / [guide/使用手册.md](guide/使用手册.md)。
 
 ## 版本
 
-当前 **0.8.20**（0.8.19 实战报告缺陷收口：共享方法行配对 · acceptance `--json` · WARN 位置文案 · 陈旧 hooks 候选标注；其上 0.8.18 实战报告缺陷收口：API 身份单节多端点 · 覆盖不计已下线历史节 · audit 批量重算 CLI · 升级回退退出码 · 低优先级告警/文案；其上 sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+当前 **0.8.21**（TRAE CLI hooks 路径收口：`.trae/cli/hooks.json` 生成/自证/文档对齐；其上 0.8.20 实战报告缺陷收口：共享方法行配对 · acceptance `--json` · WARN 位置文案 · 陈旧 hooks 候选标注；其上 0.8.19 实战报告缺陷收口：API 身份单节多端点 · 覆盖不计已下线历史节 · audit 批量重算 CLI · 升级回退退出码 · 低优先级告警/文案；其上 sms-ai SSOT 指针化回流 · 0.8.16 实战缺陷收口 · 其上 0.8.15 实战 10 项缺陷收口 · 0.8.14 audit 路径绑定与官方对账 · 安装告警跟 mode · dry-run 未计分标明 · type_export 片段可单独合并 · 取消预授权文案对齐；其下 0.8.13 audit 抗行尾 · 原型 id 全局唯一 · 预授权可单独取消 · 安装态 selfcheck 全量 · refresh 告警与 last_mode；再下 0.8.12 报告三件套可入库 + 诊断台指标 · 0.8.11 确认令牌 + rev 新鲜度 + 预授权落盘 + UTF-16 JSON · 0.8.10 闸门与一致性 · 0.8.9 实战解析 · 0.8.8 gold 四道 · 0.8.7 实战待完善 · 0.8.6 实战总析仍存项 · 0.8.5 实战缺陷全修 · 0.8.4 实战收口 · 0.8.3 D8–D16 · 0.8.2 报告页人话化 · 0.8.1 三域满配 · 0.8.0 仓型三分 + 前端五域 + rules 101 族）。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**）。Trae 对齐见 [host/TRAE-PARITY.md](host/TRAE-PARITY.md)；Qoder 见 [host/QODER-PARITY.md](host/QODER-PARITY.md)；P0 实证全文为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。
+
+## 0.8.21 增量验收（TRAE CLI hooks 路径收口）
+
+| 项 | 期望 |
+|---|---|
+| manifest `0.8.21` / `rev` 0；templates `version` 0.8.21 / `rev` 0 | 有 |
+| L5 `sync.mjs` 支持 `HARNESS_TRAE_HOOKS=ide\|cli\|both`；无显式值时 `.trae/cli` 标记自动 CLI，否则默认 IDE | 有 |
+| `cli` 模式写 `.trae/cli/hooks.json`，与 IDE 共用 `.trae/hooks/` 脚本；旧 `.trae/hooks.json` 存在时告警 | 有 |
+| session-live `trae` hooks 同时列 `.trae/cli/hooks.json` / `.trae/hooks.json`；`hooks_trigger` 输出 `config_paths` | 有 |
+| TRAE MANUAL 3b / PARITY / 适配卡 / `S_HOOKS` / ladder / conflict-policy / 使用手册 补 CLI 迁移与 `/hooks` 信任 | 有 |
+| upgrade `## 0.8.20 → 0.8.21`；CHANGELOG 0.8.21 | 有 |
 
 ## 0.8.20 增量验收（0.8.19 实战报告缺陷收口）
 

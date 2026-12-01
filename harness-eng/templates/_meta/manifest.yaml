@@ -1,6 +1,6 @@
 # 落地模板权威（files / placeholders / when）。
 # 技能包权威 = 根 `_meta/manifest.yaml`；两边 version / rev 必须一致。
-version: "0.8.20"
+version: "0.8.21"
 # 同步自 `_meta/manifest.yaml`；同一 version 内追加修复时 rev 递增。
 rev: 0
 source_repo: ""
@@ -364,7 +364,7 @@ files:
     placeholders: [HOOKS_TRAE_GROUPS]
     when_ai_tools: trae
     when_agent_config: false
-    note: Trae 项目级 hooks.json（Claude 系嵌套格式）
+    note: Trae IDE 项目级 hooks.json（Claude 系嵌套格式）；TRAE CLI 0.216+ 用 .trae/cli/hooks.json（L5 sync 设 HARNESS_TRAE_HOOKS=cli，L3 直渲仍 IDE）
   - id: hooks-trae-gate
     ladder: L3
     template: hooks/superpowers-commit-gate.js.tmpl

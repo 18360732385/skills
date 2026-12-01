@@ -52,7 +52,7 @@
 - [ ] `.githooks/pre-commit` + gate 存在（L3 兜底）；**且可执行**（`stat` 含 `x`；若 git 忽略 hook：`git update-index --chmod=+x .githooks/pre-commit`）；建议 `git config core.hooksPath .githooks`
 - [ ] Cursor 若选用：`.cursor/hooks.json` 的 `failClosed` 不为强拦（允许 false）
 - [ ] Qoder 若选用：`.qoder/settings.json` 含 Claude 系 `hooks`（`PreToolUse` 等），**不是** Cursor 式 `.qoder/hooks.json`
-- [ ] Trae 若选用：`.trae/hooks.json` 含 Claude 系嵌套 hooks
+- [ ] Trae 若选用：`.trae/hooks.json`（IDE）或 `.trae/cli/hooks.json`（TRAE CLI）含 Claude 系嵌套 hooks；CLI 侧须在 `/hooks` 信任
 - [ ] CodeBuddy 若选用：`.codebuddy/settings.json` 含 hooks 家族（非仅基础 gate）
 - [ ] Claude 若选用：`.claude/settings.json` hooks +（L3+）`.claude/rules` 镜像
 - [ ] 装后烟测：软提醒不拦截提交

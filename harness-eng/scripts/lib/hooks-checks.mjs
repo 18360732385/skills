@@ -15,8 +15,9 @@
  * 协议族（0.5.1+ / 0.5.2+ workbuddy）：
  * - cursor：hooks.json + beforeShellExecution / afterFileEdit / …
  * - claude / qoder / trae / workbuddy：Claude 系 + claude-adapter.js
- *   qoder/workbuddy → settings.json；trae → .trae/hooks.json；claude → .claude/settings.json
- *   trae 事件映射走 TRAE_STYLE（终端 matcher RunCommand），其余走 CLAUDE_STYLE（Bash）
+ *   qoder/workbuddy → settings.json；claude → .claude/settings.json；
+ *   trae → .trae/hooks.json（IDE）/ .trae/cli/hooks.json（TRAE CLI，sync 按 HARNESS_TRAE_HOOKS）
+ *   trae 事件映射走 TRAE_STYLE（matcher Bash|RunCommand 兼容 CLI 的 Bash 与 IDE 的 RunCommand），其余走 CLAUDE_STYLE
  */
 import path from "path";
 import { fileURLToPath } from "url";

@@ -737,7 +737,14 @@ export function runChecks06({ skillRoot, docPath, readDoc, assert, runNode }) {
 
   // T-P1-4: thin Trae L5 sync path nails (no huge golden tree)
   assert(/\.trae\/rules\/\$\{md\}/.test(syncTmpl061), "sync.mjs.tmpl distributes Trae L5 rules");
-  assert(/\.trae\/hooks\.json/.test(syncTmpl061), "sync.mjs.tmpl L5 Trae hooks path");
+  assert(
+    /\.trae\/hooks\.json/.test(syncTmpl061) && /\.trae\/cli\/hooks\.json/.test(syncTmpl061),
+    "sync.mjs.tmpl L5 Trae hooks paths (IDE + CLI)"
+  );
+  assert(
+    /HARNESS_TRAE_HOOKS/.test(syncTmpl061) && /resolveTraeHooksMode/.test(syncTmpl061),
+    "sync.mjs.tmpl Trae CLI hooks resolver"
+  );
   assert(/\.trae\/mcp\.json/.test(syncTmpl061), "sync.mjs.tmpl L5 Trae MCP path");
   const renderSelfcheck061 = fs.readFileSync(path.join(skillRoot, "scripts/selfcheck-render.mjs"), "utf8");
   assert(/l5-trae-ssot-00-harness/.test(renderSelfcheck061), "selfcheck-render nails L5 Trae SSOT 00");

@@ -100,7 +100,7 @@ Q_AI_TOOL — 本仓要用哪些 AI 编程工具？（可多选）
 | `cursor` | `.cursor/hooks.json` + `.cursor/hooks/*.js` |
 | `claude` | `.claude/settings.json` + hooks + adapter |
 | `qoder` | `.qoder/settings.json` + hooks + adapter |
-| `trae` | `.trae/hooks.json` + hooks + adapter |
+| `trae` | `.trae/hooks.json`（IDE）/ `.trae/cli/hooks.json`（TRAE CLI）+ hooks + adapter |
 | `workbuddy` | `.codebuddy/settings.json` + hooks + adapter（全家桶） |
 | `codex` | `.codex/hooks.json` + adapter + Stop + gate |
 | L3 总是 | `.githooks/pre-commit` + gate `--git` |
