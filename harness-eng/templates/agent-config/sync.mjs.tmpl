@@ -2,8 +2,8 @@
 /**
  * AI 工具配置生成器（SSOT：docs/agent-config/ → 各工具目录）。
  *
- * HARNESS_SYNC_TMPL_ID: 0.8.17
- * HARNESS_ENG_VERSION: 0.8.17
+ * HARNESS_SYNC_TMPL_ID: 0.8.18
+ * HARNESS_ENG_VERSION: 0.8.18
  * HARNESS_ENG_REV: 0
  *
  * 用法：
@@ -13,9 +13,10 @@
  * 约定：
  * - 手改只发生在 docs/agent-config/；已启用工具的 rules/hooks/mcp/settings
  *   与 CLAUDE.md 均为生成物（含 GENERATED 标记），手改会被本脚本覆盖。
- * - rules 的 .mdc frontmatter 为 Cursor 原生格式；qoder/claude 生成时 strip 元数据，
- *   path-scoped 语义以正文自然语言保留。trae / workbuddy(codebuddy) 保留 alwaysApply /
- *   globs / description（官方项目规则 frontmatter；CodeBuddy CLI 亦认 paths）。
+ * - rules 的 .mdc frontmatter 为 Cursor 原生格式。claude / qoder 生成时改写为官方 path-scoped
+ *   frontmatter（`paths:` 列表）；这两个宿主「无 frontmatter = 永远生效」，故绝不输出 `alwaysApply: false`。
+ *   trae / workbuddy(codebuddy) 保留 alwaysApply / globs / description（官方项目规则 frontmatter）。
+ *   镜像内指向仓内文件的相对链接按宿主目录深度重定基（rebaseRuleLinks）。
  * - Codex：不做 .mdc 镜像。命令策略走 docs/agent-config/codex/rules/*.rules → .codex/rules/；
  *   MCP → .codex/config.toml.example（enabled/approval 来自 mcp/policy.json）；hooks → .codex/hooks.json +
  *   codex-adapter；skills → **仅** `.agents/skills/`（不全量 prune 用户自建 skill 目录）。
@@ -44,13 +45,16 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SSOT = path.join(ROOT, "docs", "agent-config");
 const CHECK_ONLY = process.argv.includes("--check");
-const HARNESS_SYNC_TMPL_ID = "0.8.17";
-const HARNESS_ENG_VERSION = "0.8.17";
+const HARNESS_SYNC_TMPL_ID = "0.8.18";
+const HARNESS_ENG_VERSION = "0.8.18";
 const HARNESS_ENG_REV = 0;
 
 /** 本仓启用的 AI 工具（land/upgrade 时按 Q_AI_TOOL 渲染；手改请改这里再跑 sync） */
 const AI_TOOLS = {{AI_TOOLS_JSON}};
-const has = (t) => AI_TOOLS.includes(t);
+/** workbuddy 与 codebuddy 互为别名（都落 `.codebuddy/`）：AI_TOOLS 与 hooks.config targets 两种键都认。 */
+const HOST_ALIAS = { workbuddy: "codebuddy", codebuddy: "workbuddy" };
+const has = (t) => AI_TOOLS.includes(t) || AI_TOOLS.includes(HOST_ALIAS[t]);
+const targetOf = (h, t) => h.targets?.[t] ?? h.targets?.[HOST_ALIAS[t]];
 
 const HEADER_MD =
   "> ⚠️ 本文件由 `node scripts/agent-config/sync.mjs` 生成，请勿手改；SSOT：`docs/agent-config/`。\n\n";
@@ -121,36 +125,69 @@ function loadRules() {
     .map((f) => ({ name: f, raw: fs.readFileSync(path.join(dir, f), "utf8"), ...parseRule(fs.readFileSync(path.join(dir, f), "utf8")) }));
 }
 
-/** Cursor .mdc → 宿主 .md。trae/workbuddy 保留 FM；qoder/claude strip 并降级为正文提示。 */
+/**
+ * Cursor .mdc → 宿主 .md。
+ * - trae / workbuddy：保留原 FM。
+ * - claude / qoder：改写为官方 path-scoped FM（`paths:` 列表；逐项加引号，`*` 开头的裸标量是 YAML alias）。
+ *   这两个宿主无 frontmatter 即永远生效，输出 `alwaysApply: false` 等于永不注入——绝不输出。
+ * - alwaysApply:true：不输出 FM（缺省即始终生效）。
+ */
+const PATHS_FM_HOSTS = new Set(["claude", "qoder"]);
+
 function toHostMd(rule, host) {
-  if (host === "trae" || host === "workbuddy") {
+  if (!PATHS_FM_HOSTS.has(host)) {
     return rule.raw.replace(FM_RE, (m) => m + "\n" + HEADER_MD);
   }
-  const bits = [];
-  if (rule.fm.alwaysApply === "true") bits.push("> 适用范围：始终应用\n");
-  if (rule.fm.globs) bits.push(`> 适用路径：\`${rule.fm.globs}\`\n`);
-  const head = bits.length ? bits.join("\n") + "\n" : "";
-  return HEADER_MD + head + rule.body;
+  const body = HEADER_MD + rule.body;
+  const globs = String(rule.fm.globs || "")
+    .split(",")
+    .map((g) => g.trim())
+    .filter(Boolean);
+  if (rule.fm.alwaysApply === "true" || !globs.length) return body;
+  return `---\npaths:\n${globs.map((g) => `  - ${JSON.stringify(g)}`).join("\n")}\n---\n` + body;
+}
+
+const HOST_RULE_DIRS = {
+  cursor: ".cursor/rules",
+  qoder: ".qoder/rules",
+  trae: ".trae/rules",
+  claude: ".claude/rules",
+  workbuddy: ".codebuddy/rules",
+};
+
+/**
+ * SSOT 规则里的相对链接（`](../…)`）在宿主镜像目录下深度不同会断链：
+ * 以 docs/agent-config/rules/ 为基准解析，目标存在则改写为相对宿主目录的路径；其余（绝对 / 锚点 / 目标不存在）不动。
+ */
+function rebaseRuleLinks(text, host) {
+  const from = path.join(ROOT, HOST_RULE_DIRS[host]);
+  return text.replace(/\]\(([^)\s]+)\)/g, (m, href) => {
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return m;
+    const hashAt = href.indexOf("#");
+    const file = hashAt < 0 ? href : href.slice(0, hashAt);
+    if (!file) return m;
+    const target = path.resolve(SSOT, "rules", file);
+    if (!fs.existsSync(target)) return m;
+    const rel = path.relative(from, target).split(path.sep).join("/");
+    return `](${rel}${hashAt < 0 ? "" : href.slice(hashAt)})`;
+  });
 }
 
 function planRules() {
   for (const rule of loadRules()) {
-    const withHeader = rule.raw.replace(FM_RE, (m) => m + "\n" + HEADER_MD);
+    const md = rule.name.replace(/\.mdc$/, ".md");
     // cursor：原生 .mdc（frontmatter 保留）
-    if (has("cursor")) put(`.cursor/rules/${rule.name}`, withHeader);
-    // qoder / claude：纯 .md（path 作用域降级为正文提示）
-    if (has("qoder")) {
-      put(`.qoder/rules/${rule.name.replace(/\.mdc$/, ".md")}`, toHostMd(rule, "qoder"));
+    if (has("cursor")) {
+      const withHeader = rule.raw.replace(FM_RE, (m) => m + "\n" + HEADER_MD);
+      put(`.cursor/rules/${rule.name}`, rebaseRuleLinks(withHeader, "cursor"));
     }
-    if (has("trae")) {
-      put(`.trae/rules/${rule.name.replace(/\.mdc$/, ".md")}`, toHostMd(rule, "trae"));
-    }
-    if (has("claude")) {
-      put(`.claude/rules/${rule.name.replace(/\.mdc$/, ".md")}`, toHostMd(rule, "claude"));
-    }
+    // claude / qoder：.md + 官方 `paths:` frontmatter
+    if (has("qoder")) put(`.qoder/rules/${md}`, rebaseRuleLinks(toHostMd(rule, "qoder"), "qoder"));
+    if (has("trae")) put(`.trae/rules/${md}`, rebaseRuleLinks(toHostMd(rule, "trae"), "trae"));
+    if (has("claude")) put(`.claude/rules/${md}`, rebaseRuleLinks(toHostMd(rule, "claude"), "claude"));
     // codebuddy：扁平 .md（保留 FM；对齐官方 CLI rules/*.md）
     if (has("workbuddy")) {
-      put(`.codebuddy/rules/${rule.name.replace(/\.mdc$/, ".md")}`, toHostMd(rule, "workbuddy"));
+      put(`.codebuddy/rules/${md}`, rebaseRuleLinks(toHostMd(rule, "workbuddy"), "workbuddy"));
     }
   }
 }
@@ -162,16 +199,18 @@ function buildClaudeStyleEvents(cfg, tool) {
   const ids = [];
   const dir = `.${tool === "workbuddy" ? "codebuddy" : tool}`;
   for (const h of cfg.hooks) {
-    const t = h.targets?.[tool];
+    const t = targetOf(h, tool);
     if (!t) continue;
     ids.push(h.id);
+    const timeout = t.timeout || 8;
+    // 适配器第 3 参数 = 宿主超时（秒），子脚本超时随之伸缩；否则写死的 10s 会先杀掉门禁再静默放行
     const command =
       h.id === "commit-gate"
         ? `node ${dir}/hooks/${h.script} --claude`
-        : `node ${dir}/hooks/claude-adapter.js ${t.adapter} ${h.script}`;
+        : `node ${dir}/hooks/claude-adapter.js ${t.adapter} ${h.script} ${timeout}`;
     (events[t.event] ||= []).push({
       ...(t.matcher ? { matcher: t.matcher } : {}),
-      hooks: [{ type: "command", command, timeout: t.timeout || 8 }],
+      hooks: [{ type: "command", command, timeout }],
     });
   }
   return { events, ids, dir };
@@ -215,7 +254,7 @@ function planHooks() {
     const events = {};
     const ids = [];
     for (const h of cfg.hooks) {
-      const t = h.targets?.cursor;
+      const t = targetOf(h, "cursor");
       if (!t) continue;
       ids.push(h.id);
       (events[t.event] ||= []).push({
@@ -335,11 +374,12 @@ function planCodexHooks(allScripts, scriptsDir) {
       allScripts.includes("mcp-mysql-guard.js") || ssotExists("hooks", "mcp-mysql-guard.js");
     // Unix: bash $(git …). Windows: commandWindows + codex-hook.cmd（避免 PowerShell 嵌套引号）
     const adapterUnix =
+      // 末位参数 = 宿主超时（秒），见 claude / codex adapter 的 childTimeoutMs
       'node "$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js" commit-gate ' +
-      gateScript;
+      `${gateScript} 12`;
     const adapterWin =
       "for /f %i in ('git rev-parse --show-toplevel') do @call \"%i\\.codex\\hooks\\codex-hook.cmd\" commit-gate " +
-      gateScript;
+      `${gateScript} 12`;
     const stopUnix =
       'node "$(git rev-parse --show-toplevel)/.codex/hooks/codex-stop-checklist.js"';
     const stopWin =
@@ -361,9 +401,9 @@ function planCodexHooks(allScripts, scriptsDir) {
     // 0.7.27: only wire mysql matcher when SSOT has the guard script
     if (hasMysqlGuard) {
       const mysqlUnix =
-        'node "$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js" mcp-guard mcp-mysql-guard.js';
+        'node "$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js" mcp-guard mcp-mysql-guard.js 8';
       const mysqlWin =
-        "for /f %i in ('git rev-parse --show-toplevel') do @call \"%i\\.codex\\hooks\\codex-hook.cmd\" mcp-guard mcp-mysql-guard.js";
+        "for /f %i in ('git rev-parse --show-toplevel') do @call \"%i\\.codex\\hooks\\codex-hook.cmd\" mcp-guard mcp-mysql-guard.js 8";
       preToolUse.push({
         matcher: "mcp__mysql",
         hooks: [

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * stop 事件交付收口清单（harness-eng hooks 家族 · stop-checklist）。
- * 观察向、fail-open：只写 stderr，绝不返回 followup_message / decision:block。
+ * 观察向、fail-open：只写 stderr 与 .git 下的去重指纹文件，绝不返回 followup_message / decision:block。
  * （Cursor 的 followup_message 与 Claude 族的 block 都会强制续聊，曾导致 Trae/WorkBuddy 接管会话并自行提交。）
  *
  * 渲染占位：DB_MIGRATION_DIR、MIGRATION_ENVS（空串=关闭）、CODE_PREFIXES、HOOK_PROFILE。

@@ -44,6 +44,7 @@ alwaysApply: true
 | （通用） | 冲突以磁盘最新为准，勿沿用会话早期摘要 |
 | （通用） | 规划语料 / 过期 plan 不是契约 SSOT；勿按 archive checkbox 改生产（rule `18`） |
 | （收口） | 宣称交付后漏收口禁止：徽章 + `git mv` archive + README→`archive/ARCHIVE.md`（[`delivery-checklist`](docs/agent-kb/delivery-checklist.md)） |
+| （SSOT 指针） | AGENTS / README 不复制可演化数据（依赖版本、计数、枚举清单、错误码数字、环境水位）；只写指针：版本以构建文件、清单以契约真相、错误码用常量名 |
 | （迁移） | 下一迁移号以 `db/migration/` 目录为准，勿把「当前最高 Vn」写死进 AGENTS / db.md |
 | （契约） | 改代码侧契约相关路径：先真相子目录（`modules`/`table`/`keys`/`tasks`），索引不算同步 |
 | （Jobs） | 改 Cron 须四件套：任务码 / Scheduler / yml / Registry + `docs/jobs` |

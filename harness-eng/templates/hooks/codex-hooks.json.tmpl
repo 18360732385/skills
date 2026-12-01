@@ -7,8 +7,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js\" commit-gate superpowers-commit-gate.js",
-            "commandWindows": "for /f %i in ('git rev-parse --show-toplevel') do @call \"%i\\.codex\\hooks\\codex-hook.cmd\" commit-gate superpowers-commit-gate.js",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js\" commit-gate superpowers-commit-gate.js 12",
+            "commandWindows": "for /f %i in ('git rev-parse --show-toplevel') do @call \"%i\\.codex\\hooks\\codex-hook.cmd\" commit-gate superpowers-commit-gate.js 12",
             "timeout": 12,
             "statusMessage": "Checking Bash commit gate"
           }

@@ -401,13 +401,15 @@ function claudeStyleGroupsJson(selection, toolKey, hooksDir) {
     const def = HOOK_DEFS[key];
     const ev = def.events[toolKey];
     if (!ev) continue;
+    const timeout = ev.timeout || 8;
+    // 末位参数 = 宿主超时（秒），adapter 子脚本随之伸缩（勿让写死超时先杀掉门禁）
     const command =
       key === "commit-gate"
         ? `node ${hooksDir}/${def.script} --claude`
-        : `node ${hooksDir}/claude-adapter.js ${ev.adapter} ${def.script}`;
+        : `node ${hooksDir}/claude-adapter.js ${ev.adapter} ${def.script} ${timeout}`;
     const group = {
       ...(ev.matcher ? { matcher: ev.matcher } : {}),
-      hooks: [{ type: "command", command, timeout: 8 }],
+      hooks: [{ type: "command", command, timeout }],
     };
     if (!byEvent.has(ev.event)) byEvent.set(ev.event, []);
     byEvent.get(ev.event).push(group);
@@ -620,8 +622,8 @@ export function buildHookPlaceholders({ params, agentConfig, existing, root, dry
         "hooks": [
           {
             "type": "command",
-            "command": "node \\"$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js\\" mcp-guard mcp-mysql-guard.js",
-            "commandWindows": "for /f %i in ('git rev-parse --show-toplevel') do @call \\"%i\\\\.codex\\\\hooks\\\\codex-hook.cmd\\" mcp-guard mcp-mysql-guard.js",
+            "command": "node \\"$(git rev-parse --show-toplevel)/.codex/hooks/codex-adapter.js\\" mcp-guard mcp-mysql-guard.js 8",
+            "commandWindows": "for /f %i in ('git rev-parse --show-toplevel') do @call \\"%i\\\\.codex\\\\hooks\\\\codex-hook.cmd\\" mcp-guard mcp-mysql-guard.js 8",
             "timeout": 8,
             "statusMessage": "Checking MySQL MCP"
           }

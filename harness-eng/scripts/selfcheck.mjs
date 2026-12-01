@@ -170,7 +170,7 @@ import { reconcileAudit } from "./lib/reconcile-audit.mjs";
 import { domainsToRun } from "./reconcile-audit.mjs";
 import { resolveResidualDomains, activeDiskDomains } from "./lib/residual-domains.mjs";
 import { compareSkillSeeds, formatSkillSeedDrift, skillSeedDiffHint } from "./lib/skill-seeds.mjs";
-import { scanNeverDoPn } from "./lib/content-shell-scan.mjs";
+import { scanNeverDoPn, scanHarnessIndex } from "./lib/content-shell-scan.mjs";
 import {
   loadSessionLiveChecks,
   getHostSpec,
@@ -10419,12 +10419,320 @@ console.log("theme-gate-smoke-ok");
     fs.rmSync(auth817, { recursive: true, force: true });
   }
 
+  // --- 0.8.17 rev 1: 宿主 paths FM · 链接重定基 · adapter 超时随宿主 · git exec bit · 索引补检 ---
+  const revTmpl = fs.readFileSync(path.join(skillRoot, "templates/agent-config/sync.mjs.tmpl"), "utf8");
+  assert(!/> 适用路径：/.test(revTmpl), "0.8.17 rev1 sync no longer demotes globs to prose hint");
+  assert(
+    /PATHS_FM_HOSTS\.has\(host\)/.test(revTmpl) && /paths:\\n/.test(revTmpl) && /rebaseRuleLinks/.test(revTmpl),
+    "0.8.17 rev1 sync emits paths frontmatter and rebases rule links"
+  );
+  {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-rev1-l5-"));
+    try {
+      fs.cpSync(path.join(skillRoot, "scripts/fixtures/l5-sync-golden"), root, { recursive: true });
+      // 仅用别名键 codebuddy：.codebuddy/ 仍应被托管
+      const syncJs = path.join(root, "scripts/agent-config/sync.mjs");
+      fs.writeFileSync(
+        syncJs,
+        revTmpl.replaceAll("{{AI_TOOLS_JSON}}", JSON.stringify(["claude", "qoder", "codebuddy"])),
+        "utf8"
+      );
+      const w = (rel, text) => {
+        const abs = path.join(root, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, text, "utf8");
+      };
+      w("docs/agent-kb/pitfalls.md", "# pitfalls\n");
+      w(
+        "docs/agent-config/rules/11-sample.mdc",
+        "---\ndescription: sample\nglobs: sms-ai/**/*.java,**/*.ts\n---\n\n" +
+          "[pitfalls](../../agent-kb/pitfalls.md) [gone](../../nope.md) [web](https://x.y/a) [anchor](#a)\n"
+      );
+      w(
+        "docs/agent-config/hooks/hooks.config.json",
+        JSON.stringify({
+          hooks: [
+            {
+              id: "commit-gate-extended",
+              script: "git-commit-soft-gate.js",
+              targets: {
+                claude: { event: "PreToolUse", matcher: "Bash", adapter: "shell-gate", timeout: 30 },
+                codebuddy: { event: "PreToolUse", matcher: "Bash", adapter: "shell-gate" },
+              },
+            },
+          ],
+        })
+      );
+      w("docs/agent-config/hooks/git-commit-soft-gate.js", 'console.log(JSON.stringify({permission:"allow"}));\n');
+      w(
+        "docs/agent-config/hooks/claude-adapter.js",
+        fs.readFileSync(path.join(skillRoot, "templates/hooks/claude-adapter.js"), "utf8")
+      );
+      const s1 = runNode([syncJs]);
+      assert(s1.status === 0, "0.8.17 rev1 L5 sync exits 0");
+      const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8");
+      const claudeRule = read(".claude/rules/11-sample.md");
+      assert(
+        claudeRule.startsWith(
+          '---\npaths:\n  - "sms-ai/**/*.java"\n  - "**/*.ts"\n---\n> ⚠️ 本文件由'
+        ),
+        "0.8.17 rev1 claude mirror carries official paths frontmatter (quoted)"
+      );
+      assert(
+        /\]\(\.\.\/\.\.\/docs\/agent-kb\/pitfalls\.md\)/.test(claudeRule) &&
+          /\]\(\.\.\/\.\.\/nope\.md\)/.test(claudeRule) &&
+          /\]\(https:\/\/x\.y\/a\)/.test(claudeRule) &&
+          /\]\(#a\)/.test(claudeRule),
+        "0.8.17 rev1 claude mirror rebases only resolvable relative links"
+      );
+      const qoderRule = read(".qoder/rules/11-sample.md");
+      assert(qoderRule.startsWith('---\npaths:\n  - "sms-ai/**/*.java"\n'), "0.8.17 rev1 qoder mirror carries paths frontmatter");
+      const buddyRule = read(".codebuddy/rules/11-sample.md");
+      assert(
+        /^---\ndescription: sample\nglobs: /.test(buddyRule) && /\]\(\.\.\/\.\.\/docs\/agent-kb\/pitfalls\.md\)/.test(buddyRule),
+        "0.8.17 rev1 codebuddy alias keeps FM and rebases links"
+      );
+      assert(!read(".claude/rules/00-overview.md").startsWith("---"), "0.8.17 rev1 alwaysApply rule emits no frontmatter");
+      const claudeHook = JSON.parse(read(".claude/settings.json")).hooks.PreToolUse[0].hooks[0];
+      assert(
+        claudeHook.timeout === 30 && /claude-adapter\.js shell-gate git-commit-soft-gate\.js 30$/.test(claudeHook.command),
+        "0.8.17 rev1 sync adapter command carries host timeout"
+      );
+      const buddyHook = JSON.parse(read(".codebuddy/settings.json")).hooks.PreToolUse[0].hooks[0];
+      assert(
+        buddyHook.timeout === 8 && /\.js 8$/.test(buddyHook.command),
+        "0.8.17 rev1 sync adapter defaults to 8s"
+      );
+      const c1 = runNode([syncJs, "--check"]);
+      assert(c1.status === 0, "0.8.17 rev1 L5 sync --check stays green");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+  {
+    // adapter：子脚本超时随第 3 参数伸缩；超时被杀时 stderr 可见并 fail-open
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-rev1-adapter-"));
+    try {
+      fs.copyFileSync(path.join(skillRoot, "templates/hooks/claude-adapter.js"), path.join(root, "claude-adapter.js"));
+      fs.writeFileSync(
+        path.join(root, "slow-gate.js"),
+        'setTimeout(() => console.log(JSON.stringify({permission:"deny", user_message:"blocked"})), 1500);\n',
+        "utf8"
+      );
+      const run = (args) =>
+        spawnSync(process.execPath, [path.join(root, "claude-adapter.js"), ...args], {
+          input: "{}",
+          encoding: "utf8",
+        });
+      const okRun = run(["shell-gate", "slow-gate.js", "3"]);
+      assert(
+        okRun.status === 0 && /"permissionDecision":"deny"/.test(okRun.stdout),
+        "0.8.17 rev1 adapter honors a longer host timeout"
+      );
+      const killed = run(["shell-gate", "slow-gate.js", "1"]);
+      assert(
+        killed.status === 0 &&
+          killed.stdout.trim() === "{}" &&
+          /timed out after 1000ms/.test(killed.stderr),
+        "0.8.17 rev1 adapter fails open with a visible timeout on stderr"
+      );
+      const dflt = run(["shell-gate", "slow-gate.js"]);
+      assert(/"permissionDecision":"deny"/.test(dflt.stdout), "0.8.17 rev1 adapter default timeout unchanged");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+  {
+    // render 直渲：.claude/rules 镜像带 paths FM；已跟踪 hook 在 Windows 上也落 100755
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-rev1-l4-"));
+    const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+    try {
+      const paramsPath = path.join(root, "params.json");
+      fs.writeFileSync(
+        paramsPath,
+        JSON.stringify({
+          mode: "land",
+          ladder: "L4",
+          domains: ["api"],
+          ai_tools: ["claude"],
+          hooks_family: ["commit-gate-extended"],
+          on_exists: "skip",
+          expandFromManifest: true,
+          placeholders: {
+            REPO_NAME: "r817",
+            REPO_DESC: "r817",
+            DATE: "2026-11-30",
+            LADDER_TARGET: "L4",
+            AGENTS_VARIANT: "solo",
+            GLOB_PROFILE: "wide",
+            LAST_MODE: "land",
+            CODE_PREFIXES: "src/",
+          },
+        }),
+        "utf8"
+      );
+      const renderArgs = [
+        path.join(skillRoot, "scripts/render.mjs"),
+        "--confirm",
+        "确认写入",
+        "--root",
+        root,
+        "--params",
+        paramsPath,
+      ];
+      assert(git(["init"]).status === 0, "0.8.17 rev1 temp git repo init");
+      const r1 = runNode(renderArgs);
+      assert(r1.status === 0, "0.8.17 rev1 L4 claude render exits 0");
+      const hookRels = fs.readdirSync(path.join(root, ".githooks")).map((f) => `.githooks/${f}`);
+      git(["add", "-A"]);
+      const modesBefore = spawnSync("git", ["ls-files", "--stage"], { cwd: root, encoding: "utf8" }).stdout;
+      for (const rel of hookRels) fs.rmSync(path.join(root, rel));
+      const r2 = runNode(renderArgs);
+      const modesAfter = spawnSync("git", ["ls-files", "--stage"], { cwd: root, encoding: "utf8" }).stdout;
+      const modeOf = (text, rel) => (text.split("\n").find((l) => l.endsWith("\t" + rel)) || "").split(" ")[0];
+      assert(
+        r2.status === 0 &&
+          hookRels.length > 0 &&
+          hookRels.every((rel) => modeOf(modesAfter, rel) === "100755") &&
+          modesAfter !== modesBefore,
+        `0.8.17 rev1 render sets git index exec bit on tracked hooks (${hookRels.length})`
+      );
+      const claudeSettings = JSON.parse(fs.readFileSync(path.join(root, ".claude/settings.json"), "utf8"));
+      assert(
+        JSON.stringify(claudeSettings.hooks).includes(".js 8\""),
+        "0.8.17 rev1 direct-render adapter command carries host timeout"
+      );
+      const mirrored = fs
+        .readdirSync(path.join(root, ".claude/rules"))
+        .map((f) => fs.readFileSync(path.join(root, ".claude/rules", f), "utf8"));
+      assert(
+        mirrored.length > 0 &&
+          mirrored.every((t) => !/^---\ndescription:/m.test(t) && !/> 适用路径：/.test(t)),
+        "0.8.17 rev1 direct-render claude mirrors use paths frontmatter, never Cursor FM"
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+  {
+    // content-shell-scan 索引补检：四类不一致各出一条 warn；干净仓 0 warn
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0817-rev1-scan-"));
+    try {
+      const w = (rel, text) => {
+        const abs = path.join(root, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, text, "utf8");
+      };
+      w("AGENTS.md", "# AGENTS\n\n| `11-a` |\n");
+      w("docs/agent-config/rules/11-a.mdc", "---\nalwaysApply: true\n---\n[ok](../../../AGENTS.md)\n");
+      w("docs/agent-config/rules/12-b.mdc", "---\nalwaysApply: true\n---\n[bad](../../missing.md)\n");
+      w("docs/jobs/jobs.md", "| 任务规模 | **3** |\n");
+      w("docs/jobs/tasks/01-a.md", "# a\n");
+      w("docs/jobs/tasks/02-b.md", "# b\n");
+      w("docs/harness-eng/harness-meta.yaml", 'mysql_guard_servers: "mysql-(test)"\n');
+      w("docs/agent-config/hooks/mcp-mysql-guard.js", 'const GUARDED_SERVERS = new RegExp("^mysql-(dev)$");\n');
+      const codes = scanHarnessIndex(root).findings.map((f) => f.code);
+      assert(
+        ["rule_not_indexed", "rule_broken_link", "jobs_scale_mismatch", "mysql_guard_mismatch"].every((c) =>
+          codes.includes(c)
+        ),
+        `0.8.17 rev1 content-shell-scan flags index drift (${codes.join(",")})`
+      );
+      w("AGENTS.md", "# AGENTS\n\n| `11-a` | `12-b` |\n");
+      w("docs/agent-config/rules/12-b.mdc", "---\nalwaysApply: true\n---\n[ok](../../../AGENTS.md)\n");
+      w("docs/jobs/tasks/03-c.md", "# c\n");
+      w("docs/agent-config/hooks/mcp-mysql-guard.js", 'const GUARDED_SERVERS = new RegExp("^mysql-(test)$");\n');
+      assert(scanHarnessIndex(root).findings.length === 0, "0.8.17 rev1 content-shell-scan clean after fixes");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+  assert(
+    /\.claude\/settings\.local\.json/.test(
+      fs.readFileSync(path.join(skillRoot, "templates/gitignore/harness.gitignore.snippet"), "utf8")
+    ),
+    "0.8.17 rev1 gitignore snippet ignores host local overrides"
+  );
+  assert(
+    !/\.qoder\/mcp\.json/.test(fs.readFileSync(path.join(skillRoot, "templates/agent-config/mcp/README.md"), "utf8")),
+    "0.8.17 rev1 mcp README drops non-generated .qoder/mcp.json"
+  );
+
   assert(/\| 0\.8\.17 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.17 CHANGELOG");
   assert(/0\.8\.17 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.17 VERIFY.md");
   assert(/0\.8\.16 → 0\.8\.17/.test(upgradeCorpus()), "0.8.17 upgrade.md");
   assert(logExists("0.8.17"), "0.8.17 _log note exists");
 }
 
+// --- 0.8.18: sms-ai AGENTS/README SSOT 指针化实践回流（P0/P1） ---
+{
+  const rule18 = fs.readFileSync(
+    path.join(skillRoot, "templates/rules/18-superpowers-corpus.mdc.tmpl"),
+    "utf8"
+  );
+  assert(
+    /只在 `archive\/ARCHIVE\.md` 维护/.test(rule18),
+    "0.8.18 rule18 change log only in ARCHIVE"
+  );
+  assert(
+    /README\.md` 不维护变更记录/.test(rule18),
+    "0.8.18 rule18 README drops change log"
+  );
+  const spReadme = fs.readFileSync(
+    path.join(skillRoot, "templates/docs/superpowers/README.md.tmpl"),
+    "utf8"
+  );
+  assert(
+    !/## 变更记录（索引级）/.test(spReadme),
+    "0.8.18 superpowers README drops index change log"
+  );
+  assert(
+    /## 约定/.test(spReadme) && /db\/migration/.test(spReadme) && /rule `18`/.test(spReadme),
+    "0.8.18 superpowers README keeps 约定 + rule18 pointer"
+  );
+  const spring = fs.readFileSync(
+    path.join(skillRoot, "templates/agents/AGENTS.module.spring.md.tmpl"),
+    "utf8"
+  );
+  assert(
+    /## 错误码（指针）/.test(spring) && !/错误码速查/.test(spring),
+    "0.8.18 spring error-code pointer"
+  );
+  assert(
+    /pom\.xml/.test(spring) && !/## 变更记录/.test(spring),
+    "0.8.18 spring tech-stack version pointer + no changelog"
+  );
+  const frontend = fs.readFileSync(
+    path.join(skillRoot, "templates/agents/AGENTS.module.frontend.md.tmpl"),
+    "utf8"
+  );
+  assert(
+    /package\.json/.test(frontend) && !/## 变更记录/.test(frontend),
+    "0.8.18 frontend version pointer + no changelog"
+  );
+  for (const name of ["AGENTS.module.md.tmpl", "AGENTS.root.solo.md.tmpl"]) {
+    const body = fs.readFileSync(path.join(skillRoot, "templates/agents", name), "utf8");
+    assert(
+      /只写栈；依赖版本以构建文件/.test(body),
+      `0.8.18 ${name} tech-stack version pointer`
+    );
+  }
+  const rule00 = fs.readFileSync(
+    path.join(skillRoot, "templates/rules/00-project-docs-overview.mdc.tmpl"),
+    "utf8"
+  );
+  assert(/（SSOT 指针）/.test(rule00), "0.8.18 rule00 SSOT pointer row");
+  assert(
+    /\| 0\.8\.18 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
+    "0.8.18 CHANGELOG"
+  );
+  assert(
+    /0\.8\.18 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
+    "0.8.18 VERIFY.md"
+  );
+  assert(/0\.8\.17 → 0\.8\.18/.test(upgradeCorpus()), "0.8.18 upgrade.md");
+  assert(logExists("0.8.18"), "0.8.18 _log note exists");
+}
 
 console.log(`ok: ${ok.length}`);
 for (const m of ok) console.log(`  ✓ ${m}`);

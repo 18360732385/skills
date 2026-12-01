@@ -1,9 +1,10 @@
 /**
- * audit 内容扫描：分册 AGENTS 空壳 + Never do↔Pn（不写盘改契约）。
+ * audit 内容扫描：分册 AGENTS 空壳 + Never do↔Pn（不写盘改契约）+ 索引/契约一致性补检（scanHarnessIndex）。
  * Never do 逻辑对齐 templates/scripts/lint-pitfalls.mjs.tmpl 的 warnNeverDoPnBacklinks。
  */
 import fs from "fs";
 import path from "path";
+import { readMysqlGuardServers } from "./inventory-meta.mjs";
 
 const TODO_RE = /TODO\(harness-eng\)/g;
 const PATH_LOOKUP_RE = /改动路径速查/;
@@ -150,6 +151,81 @@ export function scanNeverDoPn(root) {
 }
 
 /**
+ * 索引 / 契约一致性补检（全部 warn，不写盘）：
+ * - 根 AGENTS 未索引的 rule（docs/agent-config/rules/NN-*.mdc）
+ * - docs/jobs/jobs.md「任务规模 **N**」与 docs/jobs/tasks/NN-*.md 文件数不符
+ * - harness-meta mysql_guard_servers 与 mcp-mysql-guard.js 的 GUARDED_SERVERS 字面量不符
+ * - docs/agent-config/rules/*.mdc 内解析不到的相对链接
+ */
+export function scanHarnessIndex(root) {
+  const findings = [];
+  const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null);
+  const numbered = (dir, ext) => {
+    try {
+      return fs
+        .readdirSync(dir)
+        .filter((f) => new RegExp(`^\\d{2,3}-.*\\.${ext}$`).test(f))
+        .sort();
+    } catch {
+      return [];
+    }
+  };
+  const warn = (code, message, extra = {}) => findings.push({ level: "warn", code, message, ...extra });
+
+  const rulesDir = path.join(root, "docs", "agent-config", "rules");
+  const ruleFiles = numbered(rulesDir, "mdc");
+  const agents = read(path.join(root, "AGENTS.md"));
+  if (agents && ruleFiles.length) {
+    const missing = ruleFiles.filter((f) => {
+      const nn = f.slice(0, f.indexOf("-"));
+      return !agents.includes("`" + nn + "-") && !new RegExp("rule\\s+`" + nn + "`").test(agents);
+    });
+    if (missing.length) {
+      warn("rule_not_indexed", `根 AGENTS 未索引 rule：${missing.map((f) => f.replace(/\.mdc$/, "")).join(", ")}`, {
+        rules: missing,
+      });
+    }
+  }
+  const broken = [];
+  for (const f of ruleFiles) {
+    const text = read(path.join(rulesDir, f)) || "";
+    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const href = m[1];
+      if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) continue;
+      const file = href.split("#")[0];
+      if (file && !fs.existsSync(path.resolve(rulesDir, file))) broken.push(`${f} → ${href}`);
+    }
+  }
+  if (broken.length) warn("rule_broken_link", `rules 相对链接目标不存在 ${broken.length} 处：${broken.slice(0, 10).join("；")}`, { links: broken });
+
+  const jobs = read(path.join(root, "docs", "jobs", "jobs.md"));
+  if (jobs) {
+    const scale = jobs.match(/任务规模[^\n]*?\*\*(\d+)\*\*/);
+    const taskFiles = numbered(path.join(root, "docs", "jobs", "tasks"), "md");
+    if (scale && taskFiles.length) {
+      const declared = Number(scale[1]);
+      if (declared !== taskFiles.length) {
+        warn("jobs_scale_mismatch", `jobs.md 任务规模 ${declared} ≠ tasks/ 工单文件 ${taskFiles.length}`, {
+          declared,
+          actual: taskFiles.length,
+        });
+      }
+    }
+  }
+
+  const guard = read(path.join(root, "docs", "agent-config", "hooks", "mcp-mysql-guard.js"));
+  const gm = guard && guard.match(/GUARDED_SERVERS\s*=\s*new RegExp\(\s*["']\^([^"']*)\$["']/);
+  const meta = readMysqlGuardServers(root);
+  if (gm && meta && !gm[1].includes("{{") && gm[1] !== meta) {
+    warn("mysql_guard_mismatch", `meta mysql_guard_servers=${meta} ≠ guard 脚本 GUARDED_SERVERS=${gm[1]}`, {
+      meta,
+      guard: gm[1],
+    });
+  }
+  return { findings };
+}
+
+/**
  * @param {string} root
  * @returns {{ schema: string, root: string, modules: object[], never_do: object, summary: object }}
  */
@@ -158,29 +234,32 @@ export function scanContentShell(root) {
   const modules = walkAgentsMd(absRoot).map((abs) => analyzeModuleAgents(abs, absRoot));
   const shells = modules.filter((m) => m.shell);
   const never_do = scanNeverDoPn(absRoot);
+  const harness = scanHarnessIndex(absRoot);
   return {
     schema: "content-shell-scan/v1",
     root: absRoot,
     modules,
     never_do,
+    harness,
     summary: {
       module_agents: modules.length,
       module_shells: shells.length,
       never_do_warns: (never_do.findings || []).filter((f) => f.level === "warn").length,
+      harness_warns: (harness.findings || []).filter((f) => f.level === "warn").length,
     },
   };
 }
 
 export function formatContentShellSummary(report) {
   const lines = [
-    `content-shell-scan: modules=${report.summary.module_agents} shells=${report.summary.module_shells} never_do_warns=${report.summary.never_do_warns}`,
+    `content-shell-scan: modules=${report.summary.module_agents} shells=${report.summary.module_shells} never_do_warns=${report.summary.never_do_warns} harness_warns=${report.summary.harness_warns}`,
   ];
   for (const m of report.modules.filter((x) => x.shell)) {
     lines.push(
       `  SHELL ${m.rel} todo=${m.todo_count} ratio=${m.todo_ratio} lookup_table=${m.has_path_lookup_table}`
     );
   }
-  for (const f of report.never_do.findings || []) {
+  for (const f of [...(report.never_do.findings || []), ...(report.harness?.findings || [])]) {
     lines.push(`  ${f.level.toUpperCase()} ${f.code}: ${f.message}`);
   }
   return lines.join("\n") + "\n";

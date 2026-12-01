@@ -5,7 +5,7 @@
 - **目录**: `.cursor/`
 - **Rules**: `.cursor/rules/*.mdc`（保留 YAML frontmatter：`alwaysApply` / `globs` / `description`）
 - **Hooks**: `.cursor/hooks.json` + `.cursor/hooks/*.js`
-  - 事件：`beforeShellExecution` · `beforeMCPExecution` · `afterFileEdit` · `stop`
+  - 事件：`beforeShellExecution` · `beforeMCPExecution` · `afterFileEdit` · `stop`（依官方文档；实证状态以 `session-live` 探针为准，勿默认 PASS）
   - 脚本：Cursor 协议 stdin/stdout（无需 adapter）
   - **stop / stop-checklist**：观察向；**不**返回 `followup_message`（避免自动续一轮）
 - **MCP**: `.cursor/mcp.json`（example: `.cursor/mcp.json.example`）

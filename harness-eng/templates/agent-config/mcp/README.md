@@ -1,7 +1,7 @@
 # MCP 使用说明（多工具 SSOT）
 
 面向本仓本地开发：在 AI 编程工具中直连 `{engine}-{profile}` MCP server。  
-**SSOT 为本目录 `servers.json`**（若团队约定 `mcp_tracking=vendored_shared`：与配置源同密、入库）；各宿主 `mcp.json`（`.cursor/mcp.json` / 根 `.mcp.json` / `.trae/mcp.json` / `.qoder/mcp.json`）均为 `node scripts/agent-config/sync.mjs` 生成物；`servers.example.json` 为脱敏镜像（example_only 仓真密走本机 `mcp.local.json` / gitignore 真密路径，勿提交）。
+**SSOT 为本目录 `servers.json`**（若团队约定 `mcp_tracking=vendored_shared`：与配置源同密、入库）；各宿主 `mcp.json`（`.cursor/mcp.json` / 根 `.mcp.json` / `.trae/mcp.json`均为 `node scripts/agent-config/sync.mjs` 生成物；`servers.example.json` 为无密示例（非 `servers.json` 的脱敏镜像），只生成各宿主 `*.example`（example_only 仓真密走本机 `mcp.local.json` / gitignore 真密路径，勿提交）。
 
 ## 前置条件
 

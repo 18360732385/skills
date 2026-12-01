@@ -6,7 +6,7 @@
 - **目录**: `.codebuddy/` + 根 `CODEBUDDY.md`
 - **Rules**: `.codebuddy/rules/<stem>.md`（**扁平**；保留 Cursor 风格 `alwaysApply` / `globs` / `description` frontmatter，策略同 Trae）。旧 `<name>/RULE.mdc` 布局由 sync 托管前缀 prune
 - **Hooks**: `.codebuddy/settings.json` 的 `hooks` 段（0.5.2+ 全家桶）
-  - 事件：Claude 系；matcher 终端工具为 **Bash**（保持 CLAUDE_STYLE）
+  - 事件：Claude 系；matcher 终端工具为 **Bash**（保持 CLAUDE_STYLE）。实证状态以 `session-live` 探针与 CODEBUDDY-PARITY 为准，勿默认 PASS
   - 脚本：`.codebuddy/hooks/*.js` + `claude-adapter.js`；命令可用 `$CODEBUDDY_PROJECT_DIR`
   - **Stop / stop-checklist**：观察向；`stop-check` 恒 `{}`，**禁止**强制续聊
   - **热加载**：改 `settings.json` 后须在 IDE **`/hooks` 面板**确认/应用（仅保存文件 ≠ 会话已生效）

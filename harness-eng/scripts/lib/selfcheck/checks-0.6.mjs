@@ -646,8 +646,8 @@ export function runChecks06({ skillRoot, docPath, readDoc, assert, runNode }) {
   assert(/preserveFrontmatter/.test(render061), "render.mjs Trae preserveFrontmatter branch");
   const syncTmpl061 = fs.readFileSync(path.join(skillRoot, "templates/agent-config/sync.mjs.tmpl"), "utf8");
   assert(/function toHostMd\s*\(\s*rule\s*,\s*host\s*\)/.test(syncTmpl061), "toHostMd takes (rule, host)");
-  assert(/host === "trae"/.test(syncTmpl061), "sync.mjs.tmpl toHostMd branches by trae");
-  assert(/host === "trae"[\s\S]{0,200}rule\.raw/.test(syncTmpl061), "trae toHostMd preserve uses rule.raw");
+  assert(/!PATHS_FM_HOSTS\.has\(host\)/.test(syncTmpl061), "sync.mjs.tmpl toHostMd branches by trae");
+  assert(/PATHS_FM_HOSTS\.has\(host\)[\s\S]{0,200}rule\.raw/.test(syncTmpl061), "trae toHostMd preserve uses rule.raw");
 
   assert(!hasLog || /实机回传 2026-09-12 Trae CN/.test(evidence), "EVIDENCE has 2026-09-12 Trae CN session section");
   assert(!hasLog || /实例化/.test(evidence) && /sync\.mjs/.test(evidence), "EVIDENCE records T-P0-1 consumer sync.mjs drift");
@@ -736,7 +736,7 @@ export function runChecks06({ skillRoot, docPath, readDoc, assert, runNode }) {
   assert(/Trae[\s\S]{0,40}\*\*高\*\*/.test(handbookMd), "手册 Trae 高");
 
   // T-P1-4: thin Trae L5 sync path nails (no huge golden tree)
-  assert(/\.trae\/rules\/\$\{rule\.name/.test(syncTmpl061), "sync.mjs.tmpl distributes Trae L5 rules");
+  assert(/\.trae\/rules\/\$\{md\}/.test(syncTmpl061), "sync.mjs.tmpl distributes Trae L5 rules");
   assert(/\.trae\/hooks\.json/.test(syncTmpl061), "sync.mjs.tmpl L5 Trae hooks path");
   assert(/\.trae\/mcp\.json/.test(syncTmpl061), "sync.mjs.tmpl L5 Trae MCP path");
   const renderSelfcheck061 = fs.readFileSync(path.join(skillRoot, "scripts/selfcheck-render.mjs"), "utf8");
@@ -1020,9 +1020,9 @@ export function runChecks06({ skillRoot, docPath, readDoc, assert, runNode }) {
 // --- 0.6.4: CodeBuddy/WorkBuddy official alignment ---
 {
   const syncTmpl064 = fs.readFileSync(path.join(skillRoot, "templates/agent-config/sync.mjs.tmpl"), "utf8");
-  assert(/host === "trae" \|\| host === "workbuddy"/.test(syncTmpl064), "sync toHostMd preserves FM for workbuddy");
+  assert(/PATHS_FM_HOSTS = new Set\(\["claude", "qoder"\]\)/.test(syncTmpl064), "sync toHostMd preserves FM for workbuddy");
   assert(
-    syncTmpl064.includes('.codebuddy/rules/${rule.name.replace(/\\.mdc$/, ".md")}') ||
+    syncTmpl064.includes(".codebuddy/rules/${md}") ||
       syncTmpl064.includes(".codebuddy/rules/${rule.name.replace(/\\.mdc$/, \".md\")}"),
     "sync emits flat .codebuddy/rules/<stem>.md"
   );

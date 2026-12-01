@@ -2,7 +2,9 @@
 /**
  * Codex hook adapter (harness-eng).
  *
- * Usage: node codex-adapter.js <mode> <script>
+ * Usage: node codex-adapter.js <mode> <script> [timeoutSec]
+ *   timeoutSec (optional) = host hook timeout in seconds (hooks.json timeout); child gets
+ *   timeoutSec - 0.5s. Default 10s. A fixed short timeout kills the gate then fails open.
  * Modes:
  *   commit-gate  — PreToolUse Bash → spawn sibling with --codex
  *   mcp-guard    — PreToolUse mcp__* → Cursor-shaped payload; soft (stderr only)
@@ -79,19 +81,27 @@ function extractMcp(payload) {
   };
 }
 
-function runScript(script, payload, extraArgs) {
+/** Child timeout: host timeout minus 500ms; 10s when unset. */
+function childTimeoutMs(sec) {
+  const n = Number(sec);
+  return n > 0 ? Math.max(1000, n * 1000 - 500) : 10000;
+}
+
+function runScript(script, payload, extraArgs, timeoutMs) {
   const scriptPath = path.join(__dirname, script);
   const args = [scriptPath, ...(extraArgs || [])];
   const r = spawnSync(process.execPath, args, {
     input: JSON.stringify(payload),
     encoding: "utf8",
-    timeout: 10000,
+    timeout: timeoutMs,
     windowsHide: true,
     env: { ...process.env, HARNESS_HOOK_MODE: "codex" },
   });
   if (r.error) {
     try {
-      process.stderr.write(`[codex-adapter] spawn failed: ${r.error.message}\n`);
+      process.stderr.write(
+        `[codex-adapter] ${r.error.code === "ETIMEDOUT" ? `${script} timed out after ${timeoutMs}ms` : `spawn failed: ${r.error.message}\n`
+      );
     } catch {
       /* ignore */
     }
@@ -140,7 +150,7 @@ function softMcpHint(parsed) {
 
 (async () => {
   try {
-    const [mode, script] = process.argv.slice(2);
+    const [mode, script, timeoutSec] = process.argv.slice(2);
     if (!mode || !script) out({});
     const raw = await readStdin();
     let payload = {};
@@ -149,6 +159,7 @@ function softMcpHint(parsed) {
     } catch {
       out({});
     }
+    const timeoutMs = childTimeoutMs(timeoutSec);
 
     if (mode === "commit-gate") {
       const command = extractCommand(payload);
@@ -157,7 +168,7 @@ function softMcpHint(parsed) {
         command,
         cwd: payload.cwd || payload.workspace_root || process.cwd(),
       };
-      const r = runScript(script, cursorish, ["--codex"]);
+      const r = runScript(script, cursorish, ["--codex"], timeoutMs);
       // 0.7.35 NEW-15: merge child stdout agent_message into adapter response
       const merged = {};
       if (r && r.parsed && typeof r.parsed === "object" && r.parsed.agent_message) {
@@ -169,7 +180,7 @@ function softMcpHint(parsed) {
 
     if (mode === "mcp-guard") {
       const cursorish = extractMcp(payload);
-      const r = runScript(script, cursorish, []);
+      const r = runScript(script, cursorish, [], timeoutMs);
       softMcpHint(r && r.parsed);
       // Codex fail-open: never deny via adapter stdout
       out({});
@@ -177,7 +188,7 @@ function softMcpHint(parsed) {
     }
 
     if (mode === "stop-check") {
-      runScript(script, payload, []);
+      runScript(script, payload, [], timeoutMs);
       out({});
       return;
     }
