@@ -80,13 +80,22 @@
 5. **rule 104/105/106**：正文「0.8.0 索引壳」字样已升「0.8.1 起计分」；upgrade 后**replace** 刷新（规则正文非 AGENTS，无用户正文风险）
 6. **L5**：`check-freshness` → 刷新域包规则与 `sync.mjs`（tmpl id `0.8.1`）后再 sync
 
+## 0.8.19 → 0.8.20 迁移要点
+
+1. **meta**：`skill_version` → `0.8.20`
+2. **API 身份配对**：连续多个 `**接口地址：**` 后只写一个 `**请求方式：**` 时，每个地址都取该共享方法（不再把前置地址回落成 GET）。此前为绕行而给每个地址补方法行的文档可保留，不做回改
+3. **acceptance CLI**：`acceptance-check.mjs --json` 可直接用（stdout JSON，抑制人类摘要）；`--json-out <path>` 仍可另写文件
+4. **WARN 位置文案**：`--fail-on-ready-regress` 的 `[WARN]` 在「升级收尾差分摘要首行」，不是整个 stderr 首行；CI 请按内容 grep，不要只取首行
+5. **陈旧候选**：upgrade 候选轮会把 `docs/harness-eng/hooks-candidates/` 里本轮未刷新的旧 `.js` 列进 `hooks-fix-skip.json.hooks_candidates_stale` 并告警；**不自动删除**，人工确认后清理
+6. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.20`）后再 sync
+
 ## 0.8.18 → 0.8.19 迁移要点
 
 1. **meta**：`skill_version` → `0.8.19`
 2. **API 身份**：合并登记的「同源补登」节不再只认第一个 `接口地址`；每个 `**接口地址：**` 都会按其后最近的 `**请求方式：**` 计入身份。补 `acceptance-check --gold` 可消掉后续端点的 `coverage-identity-missing`
 3. **API 覆盖计数**：标「已下线 / retired / legacy / 历史对照」的编号节，若其路径已不在 inventory，不再计入 `docs 已登记接口数`；未编号文件回退按去重 `METHOD path` 计数。存量仓若曾为压 `covered_gt_code` 把历史节改成非编号标题，可保留
 4. **audit rehash**：truth 文档改了、evidence 未变导致的 stale，可用 `node scripts/coverage-audit.mjs --root <TARGET> --rehash [--domain all]` 先 dry-run；确认后 `--write`。evidence 变化仍须人工重审（CLI 会拒绝）
-5. **升级回退**：CI 可加 `harness --mode upgrade ... --fail-on-ready-regress`，把 `upgrade-diff.ready_regressed` 映射为 exit 2；默认仍 exit 0，但 stderr 首行会标 `[WARN] upgrade 门禁回退 ready YES→NO`
+5. **升级回退**：CI 可加 `harness --mode upgrade ... --fail-on-ready-regress`，把 `upgrade-diff.ready_regressed` 映射为 exit 2；默认仍 exit 0，但升级收尾差分摘要首行会标 `[WARN] upgrade 门禁回退 ready YES→NO`
 6. **诊断与文案**：db entity-only 告警带 `code: entity_only`；`githooks_path` 失败给修复命令；T3 的 `claims.behavior_pass_claim_note` 明示改看 `mcp_gate_path_a` + `githooks_ok`；`--check-freshness` 健康态静默（`HARNESS_VERBOSE=1` 显示厚模板提醒）；`check-skill-seeds` 纯文本列 `target_only` 名称
 7. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.19`）后再 sync
 
@@ -116,7 +125,7 @@
 1. **meta**：`skill_version` → `0.8.16`
 2. **sync 0 清单**：管理清单为 0 时打印 `AI_TOOLS` / SSOT rules 诊断；`sync --check` 此时 exit 1。先核对 `harness-meta.ai_tools` 是否为空/未渲染进 `sync.mjs`，再重跑 land/upgrade；与 rule 17/101 并存无关
 3. **legacy skills**：宿主 `*/skills/` 旧副本逐条标注「与 SSOT 同内容，可 git rm / 不同先 diff / 宿主自有保留」；`sync` 仍不自动删除
-4. **hook 中间选项**：结构定制 fix-hook 可用 `upgrade_fix_hooks=candidate`：原文件不动，候选写到 `docs/harness-eng/hooks-candidates/<flat>`，人工合并后再 replace/sync。技能不保留安装时基线，故**不做自动三方合并**
+4. **hook 中间选项**：结构定制 fix-hook 可用 `upgrade_fix_hooks=candidate`：原文件不动，候选写到 `docs/harness-eng/hooks-candidates/<flat>`，人工合并后再 replace/sync。技能不保留安装时基线，故**不做自动三方合并**。候选目录里本轮未刷新的旧 `.js` 会列在 `hooks-fix-skip.json.hooks_candidates_stale` 并告警，**不自动删除**
 5. **技能种子漂移**：新增只读 `node scripts/check-skill-seeds.mjs --root <TARGET> [--json] [--fail-on-drift]`；upgrade 收尾自动告警 stale/missing（不覆盖目标副本）
 6. **fill-gate**：文档明示无独立 CLI，入口仍是 `fill-score --focus gate`
 7. **L5**：`check-freshness` → 刷新 `sync.mjs`（tmpl id `0.8.16`）后再 sync
