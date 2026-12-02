@@ -1,8 +1,8 @@
 # domain-extend（加契约域 checklist）
 
-L1 文件靠 **packs** 数据展开；域名单 / 路径 / 默认 CLI 读 `domains.yaml`（**0.3.7+**）。  
+L1 文件靠 **packs** 数据展开；域名单 / 路径 / 默认 CLI 读 `domains.yaml`。  
 形态必填章读 `morph-required.yaml`（**0.3.8+**）；`buildChecks` / 新 named 钩子仍要码。  
-行为包（`kind: behavior`，如 rule 21）**不是**契约域：不加 weight / morph / acceptance，只挂 `rule_hint` + `detect`（0.3.10+）。
+行为包（`kind: behavior`，如 rule 21）**不是**契约域：不加 weight / morph / acceptance，只挂 `rule_hint` + `detect`。
 
 ## Done
 

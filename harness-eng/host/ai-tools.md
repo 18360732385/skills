@@ -4,7 +4,7 @@
 
 宿主路径细节见适配卡：[templates/ai-tools/adapters/](../templates/ai-tools/adapters/) · 生成引擎见 [sync-hosts.md](sync-hosts.md)。
 
-**0.7.0**：Codex 升 **高**（原生全家桶）；推荐纪律 **B**（探测或显式勾选）。**仍不做** Cursor `.mdc` 全量镜像。跟踪 [CODEX-PARITY.md](CODEX-PARITY.md) · [CODEX-MANUAL.md](CODEX-MANUAL.md)。
+Codex 为 **高**（原生全家桶）；推荐纪律 **B**（探测或显式勾选）。**仍不做** Cursor `.mdc` 全量镜像。跟踪 [CODEX-PARITY.md](CODEX-PARITY.md) · [CODEX-MANUAL.md](CODEX-MANUAL.md)。
 
 ## 内置工具
 
@@ -68,12 +68,12 @@ Q_AI_TOOL — 本仓要用哪些 AI 编程工具？（可多选）
 - 多选时**都**生成对应适配；未选的不删已有用户文件（resume 时 skip）
 - 适配正文只含：指向根 AGENTS、docs 优先级；**勿**在适配/规则文件粘贴明文密文
 - `ai_tools` 写入 `docs/harness-eng/harness-meta.yaml`（YAML 列表；读侧可回退 `.cursor/`）
-- **契约 sync 指针（0.5.7 收窄）**：只给**拿不到全量 `*-sync*` 镜像**的宿主（`when_full_rules_mirror: false`）；指针含契约域 packs / globs，不复制 Never do / Pn
+- **契约 sync 指针**：只给**拿不到全量 `*-sync*` 镜像**的宿主（`when_full_rules_mirror: false`）；指针含契约域 packs / globs，不复制 Never do / Pn
   - **仍写 `1x`**：自定义入口-only、以及 L0–L2 尚未全量镜像的 claude/qoder/trae/workbuddy、**L0–L2 的 `codex`**
   - **跳过 / 不另写 `1x`**：L3+ 全量镜像或 L5 `sync.mjs` 分发规则的 claude / qoder / trae / workbuddy；**L3+/L5 的 `codex`**（Starlark+hooks+config 管线）
   - **Cursor**：不另写 `1x`（已有真实 `11\|12\|13\|16`）
   - L5（`agent_config: true`）下，全量镜像宿主与 Codex **omit** 冗余 1x/contract-sync
-- **全量 rules 镜像（0.5.1+ / 0.5.2+ claude；**0.6.4** workbuddy 扁平）**：L3+ 镜像到 qoder/trae/claude/workbuddy（`.md`；trae/workbuddy **保留 FM**）；L5 由 `sync.mjs` 分发
+- **全量 rules 镜像**：L3+ 镜像到 qoder/trae/claude/workbuddy（`.md`；trae/workbuddy **保留 FM**）；L5 由 `sync.mjs` 分发
 - audit / detect：入口仍要在；`1x` 缺失不再作为 L3+/L5 全量镜像宿主的缺口（改看本宿主 `*-sync*`）；Codex 仍要 `contract-sync.md`
 
 ## 契约 sync 镜像路径
@@ -85,7 +85,7 @@ Q_AI_TOOL — 本仓要用哪些 AI 编程工具？（可多选）
 | 自定义入口-only | 始终（与入口同目录） | `<entry-dir>/1x-contract-sync.md` |
 | `cursor` | 不写 | 已有 `.cursor/rules/11\|12\|13\|16-*-sync*.mdc`（Cursor 示例，非全宿主唯一权威） |
 
-## 协议族（0.5.1+ / 0.5.2 workbuddy）
+## 协议族
 
 | 族 | 成员 | hooks 形态 | MCP 主路径 |
 |---|---|---|---|
@@ -105,7 +105,7 @@ Q_AI_TOOL — 本仓要用哪些 AI 编程工具？（可多选）
 | `codex` | `.codex/hooks.json` + adapter + Stop + gate |
 | L3 总是 | `.githooks/pre-commit` + gate `--git` |
 
-### MCP example / 真密（L4+ · fill-mcp 0.5.2+）
+### MCP example / 真密（L4+ · fill-mcp）
 
 | `ai_tools` | example | 真密 |
 |---|---|---|

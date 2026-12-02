@@ -280,6 +280,22 @@ export function main(argv = process.argv) {
   };
   stampInventoryGitHead(report, root);
   if (!report.stats.services) pushWarning(report, "no services found");
+  // Same-named classes in different packages are distinct audit units (`Class@<dir>`).
+  const byClass = new Map();
+  for (const m of moduleReports) {
+    for (const s of m.services) {
+      if (!byClass.has(s.class)) byClass.set(s.class, []);
+      byClass.get(s.class).push(s.evidence);
+    }
+  }
+  for (const [cls, evs] of byClass) {
+    if (evs.length < 2) continue;
+    pushWarning(report, {
+      code: "class_name_collision",
+      message: `服务类 ${cls} 有 ${evs.length} 个同名类，unit_id 按 evidence 目录消歧`,
+      path: evs.join("; "),
+    });
+  }
 
   // Per-module files when multi; single combined when one module or --out set
   const written = [];

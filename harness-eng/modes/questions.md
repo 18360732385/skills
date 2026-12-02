@@ -4,7 +4,7 @@
 提问前 Read [glossary.md](../glossary.md) 相关行，并用中文简述阶梯/模式。  
 detect 后先展示 [RecommendedProfile](recommended-profile.md)；引导「不确定请回复：**全部推荐**」。
 
-## 机器可读 SSOT（0.2.5+）
+## 机器可读 SSOT
 
 - 完整题库：[questions.yaml](../questions.yaml)
 - 下一批驱动：

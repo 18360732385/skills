@@ -1,4 +1,4 @@
-# Codex → 官方对齐清单（0.7.17 · 高）
+# Codex → 官方对齐清单（高）
 
 harness-eng 将 Codex 标为矩阵 **高**：分轨 SSOT（共享 mcp/hooks/skills + Starlark `codex/rules`），推荐纪律 **B**（探测或显式勾选）。  
 **仍不做** Cursor `.mdc` 全量镜像。
@@ -48,9 +48,6 @@ harness-eng 将 Codex 标为矩阵 **高**：分轨 SSOT（共享 mcp/hooks/skil
 - **不**在无探测时默认把 Codex 塞进「全部推荐」
 - **不**改 Trae / CodeBuddy 矩阵
 - **不**默认 vendoring / 强制依赖 rulehook（可选增强，见上表 L4）
-- ~~可选 L4 适配器（探测/勾选）~~ → **0.7.9**
-- ~~mcp-policy 精细开关~~ → **0.7.7**（`mcp/policy.json`）
-- ~~calibrate 读 toml~~ → **0.7.8**（`fill-calibrate-live` / `mcp-paths`）
 
 ## 人验
 

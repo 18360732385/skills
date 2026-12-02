@@ -35,7 +35,7 @@
 | **Human gates** | **gate** | 用户确认面板/trust 已开 → `ok: true`；未开/未知 → `unproven` + reason_code（**不用 fail**） |
 | MCP | **强** | 工具列表见到应有 server **且** 主环境只读调用成功 |
 | Hooks | **强** | `git commit --dry-run` 见注入；面板未开 → unproven。L3 软提醒不拦截由此覆盖 |
-| Rules | **弱** / 作用域 **中** | 磁盘 + 复述；作用域双探须同时给 `matched_injected`/`unmatched_weak` 两个布尔 + `matched_path`/`unmatched_path` 两条真实路径（缺布尔或缺路径均 unproven）；不单独授权行为 PASS |
+| Rules | **弱** / 作用域 **中** | 磁盘 + 复述；作用域双探须同时给 `matched_injected`/`unmatched_weak` 两个如实填写的布尔 + `matched_path`/`unmatched_path` 两条真实路径 + `matched_evidence`（在命中路径实际读到的规则原文片段）（缺布尔、缺路径或缺原文片段均 unproven）；不单独授权行为 PASS |
 | Githooks | **中** | hooksPath（effective 或 `--local`）+ pre-commit（脚本可自探）；宿主注入时 pass + `host_override` |
 | Codex skills / Starlark | **中** | skills 可见；Starlark **仅观测** |
 
@@ -77,6 +77,7 @@
       "unmatched_weak": true,
       "matched_path": "src/main/java/com/x/web/DemoController.java",
       "unmatched_path": "src/main/java/com/x/legacy/Old.java",
+      "matched_evidence": "Never do：生产保持 … → P7",
       "note": "作用域双探"
     }
   },
@@ -112,7 +113,7 @@ node scripts/session-live.mjs --root <TARGET> --merge-matrix
 | `docs/harness-eng/session-live-latest.yaml` | 当前宿主完整证据 |
 | `docs/harness-eng/session-live-stubs/report-<host>.yaml` | 按宿主副本（供 merge） |
 | `docs/harness-eng/session-live-playbook.md` | 多宿主粘贴剧本 |
-| `docs/harness-eng/session-live-matrix.yaml` | 多宿主合并矩阵；0.8.22 起每宿主带 `skill_version` / `age_days` / `stale`，矩阵有 `stale_hosts` 与 `totals_active`（旧报告可见但不计入当前合计） |
+| `docs/harness-eng/session-live-matrix.yaml` | 多宿主合并矩阵；每宿主带 `skill_version` / `age_days` / `stale`，矩阵有 `stale_hosts` 与 `totals_active`（旧报告可见但不计入当前合计） |
 | `harness-meta.yaml` → `session_live` | 瘦摘要含 `human_gates_ok` |
 
 ## 宣称与闸门

@@ -36,7 +36,7 @@
 3. 已有同名章节 → **不改正文**。
 4. rule frontmatter：仅补全缺失的 `description` / `alwaysApply`；**不改**已有 `globs`，除非用户在 `Q_GLOBS` 确认覆盖。
 
-### JSON hooks merge（0.2.6+）
+### JSON hooks merge
 
 用于 `.claude/settings.json`、`.qoder/settings.json`、`.codebuddy/settings.json`、`.codex/hooks.json`、`.trae/hooks.json`、`.trae/cli/hooks.json`（TRAE CLI）：
 

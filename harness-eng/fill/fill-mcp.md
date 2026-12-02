@@ -8,7 +8,7 @@
 
 把 `mcp.json.example` 变成团队可用的多环境 MCP 配置。
 
-## 真密 / example 路径（0.5.2+ · 按 ai_tools）
+## 真密 / example 路径（按 ai_tools）
 
 | `ai_tools` | example | 真密（gitignore） |
 |---|---|---|
@@ -63,7 +63,7 @@
 
 1. 提示 **Reload Window / 新开 Agent**（【推荐】）
 2. 改走 [`fill-calibrate-live.mjs`](../scripts/fill-calibrate-live.mjs)（见 `--help`）  
-   **0.7.24+**：默认只对比 DDL（不写盘）；确认后再 `--write-ddl`（仅替换「建表语句」代码块，保留业务说明/字段说明/变更记录）。勿在无备份时裸跑旧版「默认整文件覆盖」。
+   默认只对比 DDL（不写盘）；确认后再 `--write-ddl`（仅替换「建表语句」代码块，保留业务说明/字段说明/变更记录）。勿在无备份时裸跑旧版「默认整文件覆盖」。
 3. 可选跑 [`session-live`](../modes/session-live.md) 落盘证据（MCP 项将为 `fail`/`unproven`）
 4. 两路径皆失败 → 闸门未过，停填充
 
@@ -97,19 +97,19 @@ redis-dev / redis-test / …
 
 环境名 = detect 自动发现的 profile，不以技能内固定枚举覆盖仓库。
 
-## 主环境 `fill_mcp_profile`（0.2.26+）
+## 主环境 `fill_mcp_profile`
 
 | 项 | 规则 |
 |---|---|
 | 默认 | **`test`**（提问 `Q_FILL_MCP_PROFILE`；【推荐】test） |
 | 落盘 | `docs/harness-eng/harness-meta.yaml` → `fill_mcp_profile`（读侧可回退 `.cursor/`） |
-| 回写（0.7.26 FC-10） | Agent 选定/切换主环境后**必须**更新 meta；`fill-calibrate-live --profile <p>` 成功路径也会回写 |
-| 用途 | 烟测扫库、fill-calibrate-live、agents 实据优先用 `{engine}-{profile}`（如 `mysql-test` / `redis-test`；同名去重见 detect CD-3 → `mysql-local`） |
+| 回写 | Agent 选定/切换主环境后**必须**更新 meta；`fill-calibrate-live --profile <p>` 成功路径也会回写 |
+| 用途 | 烟测扫库、fill-calibrate-live、agents 实据优先用 `{engine}-{profile}`（如 `mysql-test` / `redis-test`；同名去重见 detect「去重」→ `mysql-local`） |
 | 与矩阵 | 矩阵仍按 detect 装配多环境；**主环境 ≠ 只装一个 server** |
 
 WritePlan 须写明：「本轮扫库/SCAN 使用 mysql-{profile} + redis-{profile}」。
 
-## calibrate-live 驱动（0.7.26 DU-5）
+## calibrate-live 驱动
 
 本机一次性安装（脚本会在这些路径自动探测）：
 
@@ -128,7 +128,7 @@ Set-Location "$env:TEMP\harness-mcp-calibrate"; npm init -y; npm i mysql2 ioredi
 ## 密文策略
 
 - **local 真密路径可填**：经确认后，从本仓已有配置抽取的连接参数/密码可写入上表 gitignore 真密文件；用户也可本地自行填写
-- **vendored_shared 档（0.7.49+）**：`meta.mcp_tracking=vendored_shared` 时，经确认后真密改写 `docs/agent-config/mcp/servers.json`（入 git；L5 sync 分发到各宿主）；「勿提交进 git」话术**不适用**该档，但含密文件仍不随技能分发
+- **vendored_shared 档**：`meta.mcp_tracking=vendored_shared` 时，经确认后真密改写 `docs/agent-config/mcp/servers.json`（入 git；L5 sync 分发到各宿主）；「勿提交进 git」话术**不适用**该档，但含密文件仍不随技能分发
 - **对用户话术**：不主动说「不要填密码」；**仅**本轮在编辑/引导上述 local 真密文件时，提醒「可本地填 · 勿提交进 git」（优先 env / `${VAR}`）
 - **分发与入库**：他仓密钥不进入本仓；技能模板 / `*.example` / 可提交产物只含占位符；含密文件不随技能分发
 - land 默认只提供 example；真密须走本模式并确认（或用户本地复制 example 后自填）

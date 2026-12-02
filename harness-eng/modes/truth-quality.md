@@ -1,4 +1,4 @@
-# 真相质量：深 · 真 · 全（0.2.18+）
+# 真相质量：深 · 真 · 全
 
 填充与 promote 的验收规格。对照优秀仓契约写法；可 AI coding **仅**绑 `ai_coding_ready`。P0 范围仍是契约域闭环（api+func+相关表+相关 key；有 Scheduler 时含 jobs）。`gold` 档的开干在原有条件上还要求：启用域覆盖率逐个 100%、全仓与分域金标指数 ≥ 98%、正式真相与 inventory 身份一致、覆盖真实性记录全部未过期 `pass`。
 
@@ -71,8 +71,8 @@ inventory → docs/<domain>/.fill-work/   # draft（agents | heuristic）
 
 `pass` 表示标识与代码是同一个单位，文档不是空壳或套话，读完能改对这段代码。张冠李戴、只点了名字没有正文，记 `fail`。真相或证据内容变了，该条过期，gold 开干为 NO，直到 Agent 重写这条。
 
-SHA-256 口径（0.8.13+）：按规范化内容计算——去掉 UTF-8 BOM、`CRLF`/`CR` 归一为 `LF`；二进制文件仍按原字节。校验同时接受旧「原始字节」记录与等价行尾变体，因此 Windows `core.autocrlf` 的 checkout 行尾不会让 audit 过期；只有正文真的改了才需要重写。  
-批量重算（0.8.19+）：`node scripts/coverage-audit.mjs --root <TARGET> --rehash --domain <域|all>`（默认 dry-run）。只重算 evidence 哈希仍匹配的行，保留 `verdict`，`reason` 追加「rehash: …」；evidence 已变化则拒绝，需人工重审。
+SHA-256 口径：按规范化内容计算——去掉 UTF-8 BOM、`CRLF`/`CR` 归一为 `LF`；二进制文件仍按原字节。校验同时接受旧「原始字节」记录与等价行尾变体，因此 Windows `core.autocrlf` 的 checkout 行尾不会让 audit 过期；只有正文真的改了才需要重写。  
+批量重算：`node scripts/coverage-audit.mjs --root <TARGET> --rehash --domain <域|all>`（默认 dry-run）。只重算 evidence 哈希仍匹配的行，保留 `verdict`，`reason` 追加「rehash: …」；evidence 已变化则拒绝，需人工重审。
 
 ## 机器反例（acceptance-check）
 

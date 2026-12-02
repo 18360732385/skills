@@ -1,6 +1,6 @@
 # Trae P0 真人会话清单（短）
 
-给**本机已装 Trae IDE** 的同学。对照日文档为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。做完在本页打勾或把结果贴回 PR。0.6.1 矩阵已是 **高**；hooks PASS **单独不授权**升号（须 MCP 面板）。
+给**本机已装 Trae IDE** 的同学。对照日文档为仓库级档案 `TRAE-P0-EVIDENCE.md`（不随安装分发）。做完在本页打勾或把结果贴回 PR。矩阵已是 **高**；hooks PASS **单独不授权**升号（须 MCP 面板）。
 
 仓库至少有：`.trae/rules/`（含 frontmatter）、hooks 配置（Trae IDE `.trae/hooks.json` / TRAE CLI 0.216+ `.trae/cli/hooks.json`）、`.trae/mcp.json`（或 `.example` 拷成真文件）。
 
@@ -61,7 +61,7 @@ node scripts/harness.mjs --check-freshness --root <TARGET>
 
 T-P1-2 后生成物门禁 matcher 是 **`Bash|RunCommand`**（Trae IDE 终端 `tool_name` = **`RunCommand`**；TRAE CLI Shell = **`Bash`**，一条正则兼容两者）。Round C 当时 matcher 仍是 Claude 族 **`Bash`**，对不上 IDE 的 `RunCommand`，**是误诊**成「宿主从未调用」。配方留下面，给别的消费仓复跑。
 
-### 3b. TRAE CLI 0.216+（0.8.21+）
+### 3b. TRAE CLI 0.216+
 
 - 官方项目 hooks 路径：**`.trae/cli/hooks.json`**（用户级 `~/.trae/cli/hooks.json`；也可在 `.trae/traecli.toml` 的 `[hooks]` 内联）。
 - 旧 `.trae/hooks.json` 会被 CLI 标为 **legacy**（`traecli migrate hooks --project` 迁移；不要继续把新配置写到旧路径）。

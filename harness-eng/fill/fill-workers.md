@@ -50,7 +50,7 @@
 
 建议并发 **2～3**（大仓额度紧时串行）；DTO / 大 Service 降到 2。
 
-## 失败协议（0.2.18）
+## 失败协议
 
 1. worker 失败 / usage limit → 只重跑该 shard；批次可标 `blocked`。
 2. 父会话只编排重跑；启发式草稿文首 `quality: heuristic`，仅留在 `.fill-work/`。
@@ -89,7 +89,7 @@ node scripts/fill-dto-batch.mjs --root <TARGET>
 
 仅替换「请求参数」下仍为 TODO/空表的章节；**仅注入本接口 bodyType/返回类型**；不编造字段。
 
-## Worker 答案卡（api · 0.2.26+）
+## Worker 答案卡（api）
 
 ```text
 你是 fill-truths-agents worker（harness-eng）。
@@ -126,7 +126,7 @@ fill-auto-api 骨架带 quality: heuristic，须本 worker 精填后再 acceptan
 你是 fill-truths-agents worker（db）。
 只处理本批表：docs/db/.fill-work/<shard-id>.json
 只写入：docs/db/.fill-work/<shard-id>.md
-对照 docs/db/templates/db-table-template.md：DDL（列 COMMENT 优先）、可选字段表与表级业务说明；0.3.1 起仅 DDL COMMENT 亦可过 morph/dens 字段闸；变更提示 _change.sql。
+对照 docs/db/templates/db-table-template.md：DDL（列 COMMENT 优先）、可选字段表与表级业务说明；仅 DDL COMMENT 亦可过 morph/dens 字段闸；变更提示 _change.sql。
 优先用 inventory / calibrate 证据；无证据标未知；只写本 shard fragment。
 回报：written_path, table_count, todo_count。
 ```

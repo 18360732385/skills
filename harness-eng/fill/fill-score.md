@@ -39,7 +39,7 @@
 node scripts/fill-score.mjs --root <TARGET> --summary-only [--write-progress]
 node scripts/fill-report-html.mjs --root <TARGET> --score docs/harness-eng/score-latest.json
 # 可选：--run run.json · --no-history-append · --history-limit 20
-# 0.2.29：无 --compare 时报告仍用 history 补「相对上次」；无 --run 时默认加载/写入 docs/harness-eng/run-latest.json（round）
+# 无 --compare 时报告仍用 history 补「相对上次」；无 --run 时默认加载/写入 docs/harness-eng/run-latest.json（round）
 ```
 
 默认写出：`docs/harness-eng/report-latest.html`、`docs/harness-eng/score-latest.json`。  
@@ -63,22 +63,22 @@ audit 只读默认不写。对用户优先中文（**可 AI coding** / **金标�
 | 轴 | 含义 | 高分条件 |
 |---|---|---|
 | **quality** | 文档形态（0–100，再加权 overall） | **0.7**：探针≈75 + 深度≈25；见下「分项」 |
-| **coverage** | 相对代码覆盖（有 inventory 时） | api：`docs 已登记接口数 / inventory 接口数`；0.8.19 起不计标「已下线 / legacy / 历史对照」且路径不在 inventory 的编号节，历史文档不再虚高 |
+| **coverage** | 相对代码覆盖（有 inventory 时） | api：`docs 已登记接口数 / inventory 接口数`；不计标「已下线 / legacy / 历史对照」且路径不在 inventory 的编号节，历史文档不再虚高 |
 | **template_completeness** | 模板必填章 + 列密度（0–100，独立指标） | 见「模板完整度」；**不进** ready 公式 |
 | **gold_ratio** | acceptance 达标占比（0–1） | 见 [truth-quality.md](../modes/truth-quality.md)；**不进** `ai_coding_ready` 公式 |
 
-**excluded_legacy（0.8.22）**：文件头标「已下线 / 不再作为契约 SSOT」且不引用任何 inventory 路径的 API 文档，不计质量分与模板完整度；JSON 顶层 `excluded_legacy[]`、分域 `skipped_legacy` 可见。仍引用 live 路径的文档不排除。
+**excluded_legacy**：文件头标「已下线 / 不再作为契约 SSOT」且不引用任何 inventory 路径的 API 文档，不计质量分与模板完整度；JSON 顶层 `excluded_legacy[]`、分域 `skipped_legacy` 可见。仍引用 live 路径的文档不排除。
 
-**ready.ok（0.7.0 起对外废弃）**：JSON 仍输出且标 `deprecated: true`；摘要/HTML/仪表盘不展示。内部仍可算 quality/coverage 兼容式，**开干不看此项**。
+**ready.ok（对外废弃）**：JSON 仍输出且标 `deprecated: true`；摘要/HTML/仪表盘不展示。内部仍可算 quality/coverage 兼容式，**开干不看此项**。
 
 **ai_coding_ready（开干闸）**：`skeleton_ready && coverage_ready && semantic_ready && fill_plan.all_closed`；若 `gate_profile=strict|gold` 再并入 `gate.*`。  
 - **strict**（有 score-policy 未写 profile 亦视为 strict）：缺省 `morph_floor=75` / `todo_scan=truths` / `acceptance_blockers_max=0`；另检 **entry_ready**（根/分册 AGENTS `## Commands`/`Critical` 不得仍含 `TODO(harness-eng)`，否则 blocker `entry_todo`）；前端无契约域时 `frontend_coverage: not_measured`（不阻断）；语义 `generic≤3 && unbound≤2 && tc≥70`。  
 - **gold**：判定时覆盖模式强制 `all_domains`、每个启用且 `code>0` 的域目标 1.0；全仓与分域金标指数都必须是数字且 ≥ 0.98；`morph_floor=95`；`template_completeness_min=95`；`todo_scan=harness_docs`；`acceptance_blockers_max=0` 与 `gold_ratio_min=0.98` 同时生效；`acceptance_warnings_max=0`；语义 `generic≤0 && unbound≤0 && tc≥95`；**live drift 阻断开干**；覆盖真实性记录须全部未过期 `pass`。验收带 `--gold --ssot-only`。  
-- **mature_compat**（0.7.48）：`morph_floor=75` + acceptance blockers/warnings=0（同 gold 验收条）；覆盖**不**强制 1.0；**live drift 只报告、不阻断** `ai_coding_ready`。厚成熟仓【推荐】，避免盲目降 `legacy`。  
+- **mature_compat**：`morph_floor=75` + acceptance blockers/warnings=0（同 gold 验收条）；覆盖**不**强制 1.0；**live drift 只报告、不阻断** `ai_coding_ready`。厚成熟仓【推荐】，避免盲目降 `legacy`。  
 - **legacy**：语义保持 `generic≤5 && unbound≤3 && tc≥50`；drift 不阻断。  
 显式 `gate_profile: legacy` 可回退宽松语义。缺 fill-plan → `ai_coding_ready=false`。新仓【推荐】仍 strict。
 
-**inventory 模式**（0.7.48）：`--inventory-mode file|live|hybrid`（默认 `live`）。`file` 只用磁盘 `.fill-work`；`hybrid` 在 live 失败时回退 file。
+**inventory 模式**：`--inventory-mode file|live|hybrid`（默认 `live`）。`file` 只用磁盘 `.fill-work`；`hybrid` 在 live 失败时回退 file。
 
 **形态上限**：`domain_caps`（各域 **100**）/ `formula_ceiling≈100`；抬 caps 不会使 `ai_coding_ready` 变 true。存量仓 `morph_floor: 60|90` 由 resume/upgrade 或 `fill-score --migrate-policy` 字段级迁到 75/95。  
 注意：`--migrate-policy` 只改 `score-policy.yaml` 字段，**≠** `harness --migrate-docs`（真相文档结构化迁移；见 [upgrade.md](../modes/upgrade.md) 旗标消歧）。`harness --migrate-coverage` 默认 **off**，与 `migrate-docs` 正交，只在显式 `append` 时补覆盖缺页/缺节。
@@ -119,7 +119,7 @@ JSON 含 `coverage_ready.gaps` 与 `score_policy`。`gold_ratio` 为大仓金标
 
 缺章 → `miss_histogram` 记 `missing-req-section` 及具体 `req-*`。决策台：贴 `formula_ceiling` 且 `template_completeness` 低 → **fill-truths-agents**。
 
-## 分项（quality 0–100 · 0.7.0）
+## 分项（quality 0–100）
 
 | 域 | 探针档（≈75） | 深度档（≈+25，复用 acceptance 启发式） | 满分 |
 |---|---|---|---|

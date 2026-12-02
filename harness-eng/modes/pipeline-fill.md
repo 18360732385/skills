@@ -33,8 +33,8 @@
 ```
 
 `Q_FILL_ENGINE=agents`（默认）：直接 agents 精填。  
-`hybrid`：薄草稿环节已随 `auto` 归档移除（0.7.50）；SSOT 只经 agents → acceptance → merge。
-`auto`：已归档移除（0.7.50 脚本下线）；勿再选用。
+`hybrid`：薄草稿环节已随 `auto` 归档移除；SSOT 只经 agents → acceptance → merge。
+`auto`：已归档移除（脚本下线）；勿再选用。
 
 用户说「继续」且已预授权：先确认填充 MCP 闸仍成立 → `fill-score` → 读 fill-plan 下一批 → agents → acceptance → merge → score → report。  
 usage-limit 后启发式只进 draft（`quality: heuristic`），见 [truth-quality.md](truth-quality.md)。

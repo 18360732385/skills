@@ -1,4 +1,4 @@
-# Qoder → 对齐清单（0.7.49）
+# Qoder → 对齐清单
 
 Qoder 属 **Claude 族**宿主（与 claude / trae / workbuddy 同协议族）：hooks 走 `settings.json`（Claude 系嵌套格式 + adapter），**不装** Cursor 协议 `hooks.json`；MCP 走仓库根 `.mcp.json`。本页汇总 harness-eng 对 Qoder 的磁盘生成物约定与真人验收步骤，避免与其他宿主混淆。
 
@@ -14,7 +14,7 @@ Qoder 属 **Claude 族**宿主（与 claude / trae / workbuddy 同协议族）�
 | hooks | `.qoder/settings.json`（hooks 段） | Claude 系嵌套：`PreToolUse` / `PostToolUse` / `Stop` + matcher |
 | hook 脚本 | `.qoder/hooks/*.js` | 统一 Cursor 协议脚本 + `claude-adapter.js` 双向翻译（与 `.claude/hooks/` 同族） |
 | MCP 真密 / example | 根 `.mcp.json` / `.mcp.json.example` | Claude 族共享根路径；vendored_shared 仓真密入 git（团队约定） |
-| skills | `.qoder/skills/` | 宿主可发现用户/项目 skills；**harness 契约种子不投影**（0.7.59+；契约纪律走 rules；Codex 才写 `.agents/skills/`） |
+| skills | `.qoder/skills/` | 宿主可发现用户/项目 skills；**harness 契约种子不投影**（契约纪律走 rules；Codex 才写 `.agents/skills/`） |
 
 ## 真人验收（磁盘有文件 ≠ 会话已生效）
 

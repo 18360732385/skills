@@ -9,8 +9,8 @@
 5. 再跑 fill-score → fill-report-html
 
 主 Agent 编排 + 多会话 worker 对照**目标仓 templates 完整档**写真相。  
-**0.2.17+ 默认填充路径**；`fill-truths-auto` 已归档（脚本已删除，对话不推荐）。  
-**0.2.18+**：须过 [truth-quality.md](../modes/truth-quality.md) / `acceptance-check` 才可 promote SSOT。  
+**默认填充路径**；`fill-truths-auto` 已归档（脚本已删除，对话不推荐）。  
+须过 [truth-quality.md](../modes/truth-quality.md) / `acceptance-check` 才可 promote SSOT。  
 须配合 [fill-plan.md](fill-plan.md) 批次关闭；执行契约见 [fill-workers.md](fill-workers.md)。
 
 ## 触发
@@ -27,7 +27,7 @@
 4. WritePlan 确认（或已预授权）
 5. 大仓：只处理 Plan 当前 `in_progress` 批次；结案范围以 Plan `sample_n` / `deferred` 为准
 
-## 引擎关系（0.2.18）
+## 引擎关系
 
 ```text
 inventory（脚本；jobs=`fill-inventory.mjs --domain jobs`）
@@ -44,8 +44,8 @@ inventory（脚本；jobs=`fill-inventory.mjs --domain jobs`）
 | `Q_FILL_ENGINE` | 行为 |
 |---|---|
 | `agents`【推荐】 | 直接 agents 精填 |
-| `hybrid` | 薄草稿已随 `auto` 归档移除（0.7.50）；agents 为主 |
-| `auto` | 已归档移除（0.7.50 脚本下线） |
+| `hybrid` | 薄草稿已随 `auto` 归档移除；agents 为主 |
+| `auto` | 已归档移除（脚本下线） |
 
 ## 主 Agent 流水线
 
@@ -60,7 +60,7 @@ inventory（脚本；jobs=`fill-inventory.mjs --domain jobs`）
 - [ ] 8 fill-score + fill-report-html；过闸则 fill-plan --close
 ```
 
-## 失败协议（0.2.18）
+## 失败协议
 
 | 情况 | 动作 |
 |---|---|

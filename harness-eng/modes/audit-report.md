@@ -24,7 +24,7 @@ meta: ladder=… domains=… agents_variant=… glob_profile=… skill_version=�
 - [ ] 00 alwaysApply
 - [ ] harness-meta.yaml（推荐）
 - [ ] （可选，行为包）rule 21（`S_SLF4J` 仓推荐；非契约域）
-- [ ] （可选，前端总触发）rule 101（`S_FRONTEND` 仓推荐；0.7.x 曾用 17 号）
+- [ ] （可选，前端总触发）rule 101（`S_FRONTEND` 仓推荐）
 
 ### L1（按 meta.domains ∪ 磁盘探测；注册表 `templates/_meta/domains.yaml`）
 - [ ] docs/func + rule 11（若域含 func）
@@ -32,9 +32,9 @@ meta: ladder=… domains=… agents_variant=… glob_profile=… skill_version=�
 - [ ] docs/db + rule 13（若域含 db）
 - [ ] docs/redis + rule 16（若域含 redis）
 - [ ] docs/jobs + rule 20（若域含 jobs / `S_JOBS`）
-- [ ] docs/design + rule 102（若域含 design；0.8.0）
-- [ ] docs/prototype + rule 103（若域含 prototype；0.8.0）
-- [ ] docs/components + rule 104 / docs/pages + rule 105 / docs/client-api + rule 106（0.8.1 满配计分）
+- [ ] docs/design + rule 102（若域含 design）
+- [ ] docs/prototype + rule 103（若域含 prototype）
+- [ ] docs/components + rule 104 / docs/pages + rule 105 / docs/client-api + rule 106（满配计分）
 
 ### L1 超集 / 过程包（脚注，不计入 L1 契约齐套）
 - [ ] docs/releases（过程域；skill `release-eng`）
@@ -91,7 +91,7 @@ meta: ladder=… domains=… agents_variant=… glob_profile=… skill_version=�
 | **把 Codex `.mdc` 镜像当成已支持**（Codex **高**但不做 `.mdc` 镜像；见 [adapters/codex.md](../templates/ai-tools/adapters/codex.md)） | |
 | **把旧 `ready.ok` / 形态分当真「可 AI coding」**（须看 `ai_coding_ready`） | |
 | **把形态覆盖 / inventory 覆盖当真「深真全」**（须看 `gold_ratio` + [truth-quality.md](truth-quality.md)） | |
-| **默认 auto / 启发式脚本写 SSOT**（0.2.17+ 禁止；0.2.18+ merge 须过 acceptance；仅 legacy `--work-only` / `--force-write` 移交） | |
+| **默认 auto / 启发式脚本写 SSOT**（禁止；merge 须过 acceptance；仅 legacy `--work-only` / `--force-write` 移交） | |
 
 ## 建议下一阶
 

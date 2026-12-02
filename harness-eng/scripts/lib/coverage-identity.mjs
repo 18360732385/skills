@@ -207,6 +207,35 @@ function normId(domain, id) {
   return s;
 }
 
+/**
+ * Same-named service classes (e.g. two WorkflowService in different packages) are
+ * separate audit units: their unit_id is `Class@<evidence dir>`. Unique names keep the
+ * bare class name, so existing audit rows only need a reconcile when a name collides.
+ */
+function funcDuplicateClassNames(inv) {
+  const counts = new Map();
+  for (const m of inv?.modules || []) {
+    for (const s of m?.services || []) {
+      const n = s && (s.class || s.name || s.className);
+      if (n) counts.set(String(n), (counts.get(String(n)) || 0) + 1);
+    }
+  }
+  return new Set([...counts].filter(([, c]) => c > 1).map(([n]) => n));
+}
+
+function funcServiceId(s, dups) {
+  const n = s && (s.class || s.name || s.className);
+  if (!n) return "";
+  const name = String(n);
+  if (!dups.has(name)) return name;
+  const head = String(s.evidence || "")
+    .split("#")[0]
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "");
+  const i = head.lastIndexOf("/");
+  return i > 0 ? `${name}@${head.slice(0, i)}` : name;
+}
+
 export function inventoryUnitRows(domain, inv) {
   if (!inv || typeof inv !== "object") return [];
   if (domain === "api" && Array.isArray(inv.endpoints)) {
@@ -223,11 +252,12 @@ export function inventoryUnitRows(domain, inv) {
   }
   if (domain === "func" && Array.isArray(inv.modules)) {
     const rows = [];
+    const dups = funcDuplicateClassNames(inv);
     for (const m of inv.modules) {
       for (const s of m.services || []) {
-        const n = s.class || s.name || s.className;
-        if (!n) continue;
-        rows.push({ id: String(n), moduleHint: m.name || "" });
+        const id = funcServiceId(s, dups);
+        if (!id) continue;
+        rows.push({ id, moduleHint: m.name || "" });
       }
     }
     return rows;
@@ -328,7 +358,7 @@ export function inventoryIdsByEvidencePath(domain, inv) {
 /**
  * Map unit_id → accepted inventory evidence file path(s).
  * Frontend: asset.path. Backend: evidence head before `#` (api/func/db/redis/jobs).
- * A shared simple id (e.g. two WorkflowService classes) keeps every candidate path.
+ * Same-named func classes get `Class@<evidence dir>` ids, so each maps to its own path.
  * @returns {Record<string, string[]>}
  */
 export function inventoryExpectedEvidence(domain, inv) {
@@ -351,10 +381,11 @@ export function inventoryExpectedEvidence(domain, inv) {
       addExpectedPaths(out, apiUnitId(e.http || e.method, e.path), evidenceFilePaths(e.evidence));
     }
   } else if (domain === "func" && Array.isArray(inv.modules)) {
+    const dups = funcDuplicateClassNames(inv);
     for (const m of inv.modules || []) {
       for (const s of m?.services || []) {
-        const id = s && (s.class || s.name || s.className);
-        if (id) addExpectedPaths(out, String(id), evidenceFilePaths(s.evidence));
+        const id = funcServiceId(s, dups);
+        if (id) addExpectedPaths(out, id, evidenceFilePaths(s.evidence));
       }
     }
   } else if (domain === "db" && Array.isArray(inv.tables)) {

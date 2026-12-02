@@ -77,7 +77,7 @@ node scripts/fill-merge.mjs --domain api --inventory inv.json --work-dir docs/ap
 
 ≥200 接口拆 partK。经确认可写 `docs/harness-eng/progress.yaml`。
 
-## 本版本（0.2.4）
+## 本版本
 
 - workers **工具无关**（默认串行；并行仅适配说明）  
 - redis inventory；ready 阈值；merge `--enrich-dto`

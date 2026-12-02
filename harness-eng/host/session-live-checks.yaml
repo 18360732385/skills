@@ -71,7 +71,7 @@ hosts:
           how: "Agent 复述根 AGENTS 一条 Never do（弱证据，易幻觉）"
         - id: rules_scope_probe
           strength: medium
-          how: "读带 globs 规则的匹配路径应注入；明显不匹配路径应弱/不注入（观测 matched_injected / unmatched_weak + 两条真实路径；缺路径证据只算 unproven）"
+          how: "读带 globs 规则的匹配路径应注入；明显不匹配路径应弱/不注入（观测 matched_injected / unmatched_weak 如实填写 + 两条真实路径 + matched_evidence 命中路径读到的规则原文片段；缺任一项只算 unproven，照抄模板不算 pass）"
 
   claude:
     family: claude

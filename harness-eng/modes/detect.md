@@ -90,12 +90,12 @@ git rev-parse --show-toplevel
 {engine}-{profile}     例：mysql-dev、mysql-test、oracle-uat、redis-dev
 ```
 
-**去重（0.7.26 CD-3）**：若 `profile` 与 `engine` 同名（如引擎=mysql 且唯一 profile 也叫 mysql），写 **`{engine}-local`**（`mysql-local`），禁止拼出 `mysql-mysql`。若 profile 已带 `{engine}-` 前缀则原样使用。脚本：`scripts/lib/mcp-server-name.mjs` → `mcpServerName(engine, profile)`。
+**去重**：若 `profile` 与 `engine` 同名（如引擎=mysql 且唯一 profile 也叫 mysql），写 **`{engine}-local`**（`mysql-local`），禁止拼出 `mysql-mysql`。若 profile 已带 `{engine}-` 前缀则原样使用。脚本：`scripts/lib/mcp-server-name.mjs` → `mcpServerName(engine, profile)`。
 
 抽不出连接信息的「profile × 引擎」→ 记入 `matrix_gap: no_creds`（不纳入应有集合；Fingerprint 备注列出）。  
 Fingerprint 摘要须打印：**应有 MCP 矩阵**（列表）+ **已有 mcp.json server 名**（若 `S_MCP`）+ 覆盖缺口。
 
-## 仓型三分（repo_kind · 0.8.0+）
+## 仓型三分（repo_kind）
 
 Fingerprint 之后按 **代码成分为主、README/AGENTS 文档补盲** 判定仓型（实现：`scripts/lib/detect-signals.mjs` → `inferRepoKind(root)`）：
 
@@ -162,7 +162,7 @@ detect 结束时输出「建议档位」；最终以 `Q_GLOB_PROFILE` 为准。f
 无信号时推荐包 `ai_tools: []`，须追问一次 `Q_AI_TOOL`；**不**默认 `[cursor]`，不因此只写 `.cursor/` 适配/hooks（L0 核心规则仍可落技能历史路径，≠ 把工具面默认成 Cursor）。自定义工具须用户给出入口路径。  
 **Codex（高 · 推荐纪律 B）**：未探测到 `.codex/` 时**不**进「全部推荐」。若探测/勾选 **`codex`**：Fingerprint / 推荐包 / WritePlan **必须**标 **高** — L5 `sync.mjs` 发出原生 rules/hooks/MCP/skills；**不做** `.mdc` 镜像。见 [adapters/codex.md](../templates/ai-tools/adapters/codex.md)。
 
-**宿主交叉校验（0.2.16+ / 0.5.7 收窄 / 0.6.9）**：若已有 meta.`ai_tools`，对照磁盘**入口**。契约 sync 指针对 L0–L2 / 自定义入口必查（Codex L0–L2 → `.codex/contract-sync.md`；L0–L2 的 claude/qoder/trae/workbuddy → 各宿主 `1x-contract-sync.md`）。L3+ / L5 全量镜像宿主与 Codex 改查本宿主资产，**缺 1x 不记缺口**。Cursor 查真实 `11|12|13|16`。缺失记入 RecommendedProfile 缺口 / audit 反模式。
+**宿主交叉校验**：若已有 meta.`ai_tools`，对照磁盘**入口**。契约 sync 指针对 L0–L2 / 自定义入口必查（Codex L0–L2 → `.codex/contract-sync.md`；L0–L2 的 claude/qoder/trae/workbuddy → 各宿主 `1x-contract-sync.md`）。L3+ / L5 全量镜像宿主与 Codex 改查本宿主资产，**缺 1x 不记缺口**。Cursor 查真实 `11|12|13|16`。缺失记入 RecommendedProfile 缺口 / audit 反模式。
 
 ## RecommendedProfile（强制输出）
 

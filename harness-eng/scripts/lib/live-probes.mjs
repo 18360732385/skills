@@ -529,11 +529,17 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
     const hasUnmatched = typeof scope.unmatched_weak === "boolean";
     const matchedPath = String(scope.matched_path || "").trim();
     const unmatchedPath = String(scope.unmatched_path || "").trim();
+    const matchedEvidence = String(scope.matched_evidence || "").trim();
     if (hasMatched && hasUnmatched) {
       if (scope.matched_injected === true && scope.unmatched_weak === true) {
-        // Both booleans alone are claims; require the two paths as evidence.
-        if (matchedPath && unmatchedPath) scopeStatus = STATUS.PASS;
-        else scopeNote = "缺 matched_path/unmatched_path 路径证据，布尔值不单独算 pass";
+        // Both booleans alone are claims; pass needs the two paths plus a quoted rule
+        // snippet read from the matched path. A copyable template must not be enough.
+        if (matchedPath && unmatchedPath && matchedEvidence) scopeStatus = STATUS.PASS;
+        else {
+          scopeNote = !matchedPath || !unmatchedPath
+            ? "缺 matched_path/unmatched_path 路径证据，布尔值不单独算 pass"
+            : "缺 matched_evidence（命中路径读到的规则原文片段），布尔值不单独算 pass";
+        }
       } else {
         scopeStatus = STATUS.FAIL;
       }
@@ -547,6 +553,7 @@ export function evaluateObservations(root, obs, checks = loadSessionLiveChecks()
       status: scopeStatus,
       matched_path: matchedPath || null,
       unmatched_path: unmatchedPath || null,
+      matched_evidence: matchedEvidence || null,
       note: scopeNote,
     });
   }
@@ -725,8 +732,8 @@ export function formatHostChecklist(hostId, checks = loadSessionLiveChecks()) {
     if (surface === "rules" && block.probes.some((p) => p.id === "rules_scope_probe")) {
       lines.push(
         "",
-        "obs 模板（rules.scope 需两个布尔 + 两条真实路径，缺一项 unproven）：",
-        '{"rules":{"scope":{"matched_injected":true,"unmatched_weak":true,"matched_path":"<命中路径>","unmatched_path":"<不命中路径>","note":"作用域双探"}}}'
+        "obs 模板（rules.scope 需两个布尔如实填写 + 两条真实路径 + matched_evidence 规则原文片段；缺任一项 unproven）：",
+        '{"rules":{"scope":{"matched_injected":null,"unmatched_weak":null,"matched_path":"<命中路径>","unmatched_path":"<不命中路径>","matched_evidence":"<命中路径读到的规则原文片段>","note":"作用域双探"}}}'
       );
     }
     lines.push("");

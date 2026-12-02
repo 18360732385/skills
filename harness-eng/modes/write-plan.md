@@ -67,7 +67,7 @@ Q_SEED: 是
 
 子集：`只执行 L0` / `只执行 L1` … · `去掉 14 后执行`
 
-### 预授权（0.2.8+ · 多轮 / pipeline）
+### 预授权（多轮 / pipeline）
 
 用户回复 **`确认预授权`** 或 **`预授权后续写盘`**：
 
@@ -130,10 +130,10 @@ node scripts/harness.mjs --root <TARGET> --params params-resume.json --mode resu
 - 显式：`--root` + `--params`（占位符 + `files[]`）
 - 展开：params 含 `ladder` / `domains` / `agents_variant` / `on_exists` 等，可 `--manifest` 或 `expandFromManifest: true`
 - `include_optional` 必须是可选文件 ID **数组**（如 `["rule-14"]`）；`Q_RULE14=true` → 该数组；缺省 `[]`
-- `module_agents_template: "auto"|"spring"|"frontend"` → 分册变体（`Q_MODULE_AGENTS`）；**按目录探测**优先于全局 spring（0.7.25+）
+- `module_agents_template: "auto"|"spring"|"frontend"` → 分册变体（`Q_MODULE_AGENTS`）；**按目录探测**优先于全局 spring
 - WritePlan 白话摘要须回显 `gate_profile`（`Q_GATE_PROFILE` / score-policy）
 - 动作语义：[conflict-policy.md](conflict-policy.md)；`.cursor/mcp.json`：非 fill-mcp **保留**已有文件
-- merge 的 Markdown/MDC 为 H2 章节级合并；WritePlan 文件表对 `action=merge` 的 md/mdc 须列「将追加章节」（取 `--dry-run` 日志 `mergePreview`，0.4.0+）
+- merge 的 Markdown/MDC 为 H2 章节级合并；WritePlan 文件表对 `action=merge` 的 md/mdc 须列「将追加章节」（取 `--dry-run` 日志 `mergePreview`）
 - 脚本失败 → 停止写盘，把 stderr 交给用户。不要改用手工 Write / StrReplace 把同一计划写入目标仓
 
 ## 占位符渲染

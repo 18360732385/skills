@@ -1,4 +1,4 @@
-# sync-hosts（宿主目录生成 · 0.5.2+）
+# sync-hosts（宿主目录生成）
 
 从 `docs/agent-config/`（或 L3 直渲等价物）生成各 AI 工具 `.` 目录。  
 **默认引擎仍是 `scripts/agent-config/sync.mjs`**；本规格描述可选的 Agent 生成路径与适配卡。
