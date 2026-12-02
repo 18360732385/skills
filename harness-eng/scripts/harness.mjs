@@ -5,7 +5,7 @@
  * Usage:
  *   node scripts/harness.mjs --root <TARGET> --params <params.json>
  *       [--mode land|resume|upgrade|pipeline-skeleton]
- *       [--dry-run] [--manifest <path>] [--backup] [--no-sync]
+ *       [--dry-run] [--manifest <path>] [--backup] [--no-sync] [--allow-pre-0.8]
  *   node scripts/harness.mjs --mode refresh --root <TARGET> [--dry-run] [--no-write]
  *   node scripts/harness.mjs --mode backfill --root <TARGET> --findings <path>
  *   node scripts/harness.mjs --check-freshness --root <TARGET>
@@ -37,7 +37,7 @@ import {
   warnManualReplaceGaps,
   ensureDbMdMaintenance,
   warnMcpExampleProfile,
-  warnRetiredRule17Coexistence,
+  assertUpgradeFloor,
 } from "./lib/sync-freshness.mjs";
 import {
   migrateScorePolicyFile,
@@ -47,10 +47,6 @@ import { writeSkillRoot } from "./lib/inventory-meta.mjs";
 import { runRefresh } from "./lib/refresh.mjs";
 import { buildBackfillPlan } from "./lib/backfill-plan.mjs";
 import { emitUpgradeStrictnessDiff } from "./lib/upgrade-diff.mjs";
-import {
-  warnObsoleteWrappers,
-  retireObsoleteWrappers,
-} from "./lib/obsolete-wrappers.mjs";
 import { runMetaStableCheck } from "./lib/meta-stable.mjs";
 import { warnSkillSeedDrift } from "./lib/skill-seeds.mjs";
 import { decodeJsonBuffer, parseJsonText, readJsonFile } from "./lib/json-read.mjs";
@@ -76,24 +72,6 @@ const MODES = [
   "refresh",
   "backfill",
 ];
-
-/** 0.7.39 / 0.7.45: warn (or retire) obsolete inventory wrappers. */
-function envRetireWrappers() {
-  const v = String(process.env.HARNESS_RETIRE_WRAPPERS || "")
-    .trim()
-    .toLowerCase();
-  return v === "1" || v === "true" || v === "yes" || v === "on";
-}
-
-function maybeHandleObsoleteWrappers(root, retire) {
-  try {
-    const doRetire = !!retire || envRetireWrappers();
-    if (doRetire) retireObsoleteWrappers(root);
-    else warnObsoleteWrappers(root);
-  } catch (e) {
-    console.error(`harness: obsolete-wrappers skipped: ${e.message}`);
-  }
-}
 
 /** 0.7.35 HK-5: stamp skill_root into harness-meta for refresh-score. */
 function maybeWriteSkillRoot(root, skillRoot, mode, dryRun) {
@@ -124,16 +102,20 @@ function maybeApplyGateProfile(root, params, mode, dryRun) {
 }
 
 function maybeMigrateScorePolicy(root, mode, dryRun) {
-  if (dryRun) return;
   if (mode !== "resume" && mode !== "upgrade" && mode !== "land") return;
-  const mig = migrateScorePolicyFile(root);
+  const mig = migrateScorePolicyFile(root, { dryRun });
+  if (dryRun) {
+    if (mig.migrations.length) {
+      console.error(
+        `harness: score-policy 将迁移 — ${mig.migrations.join("; ")}（dry-run，未写盘）`
+      );
+    }
+    return;
+  }
   if (mig.changed) {
     console.error(
       `harness: score-policy migrated — ${mig.migrations.join("; ")}`
     );
-  }
-  for (const w of mig.warnings || []) {
-    if (mig.changed || /不可比|旧/.test(w)) console.error(`harness: ${w}`);
   }
 }
 
@@ -177,7 +159,7 @@ function parseArgs(argv) {
     checkMetaStable: false,
     baseline: null,
     findings: null,
-    retireWrappers: false,
+    allowPre08: false,
     failOnReadyRegress: false,
     confirm: [],
     /**
@@ -203,7 +185,7 @@ function parseArgs(argv) {
     else if (a === "--check-freshness") out.checkFreshness = true;
     else if (a === "--check-meta-stable") out.checkMetaStable = true;
     else if (a === "--baseline") out.baseline = argv[++i];
-    else if (a === "--retire-wrappers") out.retireWrappers = true;
+    else if (a === "--allow-pre-0.8") out.allowPre08 = true;
     else if (a === "--fail-on-ready-regress") out.failOnReadyRegress = true;
     else if (a === "--confirm") {
       const v = argv[++i];
@@ -259,8 +241,8 @@ function printHelp() {
   node scripts/harness.mjs --root <TARGET> --params <params.json|->
       [--mode land|resume|upgrade|pipeline-skeleton|refresh|backfill]
       [--confirm <闸门词>] [--dry-run] [--manifest <path>] [--backup] [--no-sync]
-      [--fail-on-ready-regress]
-  node scripts/harness.mjs --mode refresh --root <TARGET> [--dry-run] [--no-write] [--exit-zero] [--retire-wrappers] [--confirm <闸门词>]
+      [--fail-on-ready-regress] [--allow-pre-0.8]
+  node scripts/harness.mjs --mode refresh --root <TARGET> [--dry-run] [--no-write] [--exit-zero] [--confirm <闸门词>]
   node scripts/harness.mjs --mode backfill --root <TARGET> --findings <file|dir>
   node scripts/harness.mjs --check-freshness --root <TARGET>
   node scripts/harness.mjs --check-meta-stable --root <TARGET> [--baseline <file>]
@@ -281,7 +263,7 @@ Canonical Agent write entry (0.6.0+).
     已落盘 preauth: true 时后续写盘可省略 --confirm；预授权默认 24h 过期（expires_at）。--dry-run / 只读模式不需要。
     确认预授权 / 取消预授权 只需 --root，不必带 --mode / --params。
     裸「确认」不接受。
-  backfill: 读探针 findings → stdout WritePlan（不写盘）；见 modes/backfill.md。
+  backfill: 读探针 findings → stdout WritePlan（不写盘）；见 modes/resume.md（backfill）。
   --check-freshness: 对照 skill tmpl 的 HARNESS_SYNC_TMPL_ID 与 HARNESS_ENG_REV
     和目标仓 scripts/agent-config/sync.mjs；无该文件则 skip（exit 0）；落后则打印刷新步骤并 exit 1。
     与 --params 同传时：非 L5 仅跑 freshness（短路、不渲染）；L5 仍 render+sync，再校验 freshness。
@@ -289,9 +271,8 @@ Canonical Agent write entry (0.6.0+).
     仅 last_mode 差 → exit 0；其它内容差 → exit 1。供 CI 跨 mode 稳态检查。
   --fail-on-ready-regress: upgrade 后 ready YES→NO（upgrade-diff.ready_regressed）
     时 exit 2；默认仍 exit 0（升级收尾差分摘要首行标 [WARN]）。
-  --retire-wrappers: upgrade/refresh 将 fill-score-ready / cold-bootstrap 移到
-    scripts/agent-kb/_obsolete/（默认只 warn；不删 refresh-score.mjs）。
-    环境变量 HARNESS_RETIRE_WRAPPERS=1 等价开启。
+  --allow-pre-0.8: upgrade/resume 的升级地板为 0.8.0。目标仓 harness-meta 的 skill_version
+    低于 0.8.0 时默认拒绝迁移（exit 1；请重新 land）；加本旗强制继续。
   --migrate-docs[=auto|dry-run|off]: upgrade 升严后结构化迁移真相文档（默认：厚仓 dry-run / 薄仓 auto）。
     对齐 path/field/task/schedule/key；coverage/covered_gt 默认只移交不删文档。
     --no-migrate-docs 等同 off（仅 doc_todos 移交）。
@@ -542,7 +523,7 @@ function announceMode(mode) {
   }
   if (mode === "backfill") {
     console.error(
-      "harness: mode=backfill（探针 findings → WritePlan；不写盘；见 modes/backfill.md）。"
+      "harness: mode=backfill（探针 findings → WritePlan；不写盘；见 modes/resume.md（backfill））。"
     );
     return;
   }
@@ -613,6 +594,15 @@ export function main(argv = process.argv) {
   }
 
   const modeEarly = String(args.mode || "land").toLowerCase();
+  // 升级地板：upgrade / resume 在任何迁移或写盘之前先验目标仓 skill_version（低于 0.8.0 → 拒绝）。
+  if (modeEarly === "upgrade" || modeEarly === "resume") {
+    const floor = assertUpgradeFloor(args.root, { allowPre08: !!args.allowPre08 });
+    if (floor) {
+      console.error(
+        `harness: 该仓停在 ${floor.skill_version}，低于升级地板 ${floor.floor}；已按 --allow-pre-0.8 强制迁移（更早的迁移路径已删除）`
+      );
+    }
+  }
   if (modeEarly === "refresh") {
     if (!args.root) {
       printHelp();
@@ -629,7 +619,6 @@ export function main(argv = process.argv) {
     if (report.hints?.length) {
       for (const h of report.hints) console.error(`harness refresh: ${h}`);
     }
-    if (!args.dryRun) maybeHandleObsoleteWrappers(args.root, args.retireWrappers);
     process.exit(args.exitZero && exitCode === 2 ? 0 : exitCode);
   }
   if (modeEarly === "backfill") {
@@ -716,9 +705,6 @@ export function main(argv = process.argv) {
         ensureDbMdMaintenance(args.root);
         warnManualReplaceGaps(args.root);
         warnMcpExampleProfile(args.root);
-        // 0.8.2 patch (D11): legacy rule 17 coexisting with rule 101 → warn only.
-        warnRetiredRule17Coexistence(args.root);
-        maybeHandleObsoleteWrappers(args.root, args.retireWrappers);
         const diff = emitUpgradeStrictnessDiff(args.root, {
           migrateDocs: args.migrateDocs,
           coverageMode: args.migrateCoverage,
@@ -779,9 +765,6 @@ export function main(argv = process.argv) {
       ensureDbMdMaintenance(args.root);
       warnManualReplaceGaps(args.root);
       warnMcpExampleProfile(args.root);
-      // 0.8.2 patch (D11): legacy rule 17 coexisting with rule 101 → warn only.
-      warnRetiredRule17Coexistence(args.root);
-      maybeHandleObsoleteWrappers(args.root, args.retireWrappers);
       const diff = emitUpgradeStrictnessDiff(args.root, {
         migrateDocs: args.migrateDocs,
         coverageMode: args.migrateCoverage,
@@ -805,7 +788,8 @@ if (isCliMain(import.meta.url)) {
       "land";
     // 0.7.31 ID-5: structured JSON on stdout (Agent 可 parse)；stderr 短消息
     console.log(JSON.stringify({ ok: false, error: msg, mode }, null, 2));
-    console.error(`harness: ${msg}`);
+    // already-prefixed library errors (e.g. the upgrade floor) are printed as-is
+    console.error(msg.startsWith("harness: ") ? msg : `harness: ${msg}`);
     process.exit(1);
   }
 }

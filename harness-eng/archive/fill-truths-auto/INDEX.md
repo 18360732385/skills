@@ -4,4 +4,4 @@
 
 历史规格与脚本全文为**仓库级档案**：随全仓 git 可见；`npx skills add` 安装**不含**、**不可运行**；布局见仓库根 `README.md`「仓库级档案与发版」节，或查 git 历史。
 
-**对话不推荐**；默认填充仍是 [fill-truths-agents](../../fill/fill-truths-agents.md)。
+**对话不推荐**；默认填充仍是 [fill-truths-agents](../../fill/fill-work.md#fill-truths-agents多-agent-按模板精填真相)。

@@ -696,18 +696,14 @@ export function run(ctx) {
       "freshness prints 模板漂移提醒"
     );
     assert(
-      /metaLastMode/.test(fs.readFileSync(path.join(skillRoot, "scripts/lib/session-dashboard.mjs"), "utf8")),
-      "session-dashboard has metaLastMode footnote"
-    );
-    assert(
       /acceptance 摘要|acceptance-check/.test(
         upgradeCorpus()
       ) && /fill-plan --residual/.test(upgradeCorpus()),
       "upgrade Done requires acceptance summary"
     );
     assert(
-      /UTF-16/.test(fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8")) &&
-        /write-plan\.md/.test(fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8")),
+      /UTF-16/.test(fs.readFileSync(path.join(skillRoot, "README.md"), "utf8")) &&
+        /write-plan\.md/.test(fs.readFileSync(path.join(skillRoot, "README.md"), "utf8")),
       "QUICKSTART Windows tip points write-plan"
     );
     assert(
@@ -809,8 +805,6 @@ export function run(ctx) {
     assert(/hasDbFieldEvidence/.test(scoreSrc), "db field evidence helper");
     assert(/##\s*Value(?:\s*结构)?|Value(?:\s*结构)?/.test(scoreSrc) || scoreSrc.includes("Value(?:\\s*结构)?"), "Value heading isomorphic");
     assert(/--focus/.test(scoreSrc), "fill-score --focus");
-    assert(fs.existsSync(docPath("fill-morph.md")), "fill-morph.md");
-    assert(fs.existsSync(docPath("fill-gate.md")), "fill-gate.md");
     const q = fs.readFileSync(path.join(skillRoot, "questions.yaml"), "utf8");
     assert(/value:\s*fill-morph/.test(q) && /value:\s*fill-gate/.test(q), "Q_MODE has morph/gate");
     const tmpl = fs.readFileSync(
@@ -847,7 +841,7 @@ export function run(ctx) {
     assert(failMorph.active && !failMorph.ok && failMorph.blockers.some((b) => String(b).startsWith("morph_floor:")), "strict morph_floor blocks");
     const skillTxt = fs.readFileSync(path.join(skillRoot, "SKILL.md"), "utf8");
     assert(/开干/.test(skillTxt) && /形态/.test(skillTxt) && /覆盖/.test(skillTxt), "SKILL description leading words");
-    assert(/bump-run-round/.test(readDoc("fill-truths-agents.md")), "agents Done bumps round");
+    assert(/bump-run-round/.test(readDoc("fill/fill-work.md")), "agents Done bumps round");
   }
 
   // --- gold profile ---
@@ -904,7 +898,7 @@ export function run(ctx) {
       "tmpl default still strict"
     );
     assert(/todo_scan:/.test(policyTmpl) && /acceptance_warnings_max:/.test(policyTmpl), "tmpl gold fields");
-    assert(/gold/.test(readDoc("fill-gate.md")), "fill-gate docs gold");
+    assert(/gold/.test(readDoc("fill-score.md")), "fill-gate docs gold");
     assert(new RegExp(`version:\\s*"${VER_RE}"`).test(fs.readFileSync(path.join(skillRoot, "templates/_meta/manifest.yaml"), "utf8")), `manifest ${EXPECTED}`);
   }
 }

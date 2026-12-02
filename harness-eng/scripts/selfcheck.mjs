@@ -128,48 +128,10 @@ function logExists(ver) {
   return !hasLogRoot || fs.existsSync(logFile(ver));
 }
 function upgradeCorpus() {
-  let text = fs.readFileSync(path.join(skillRoot, "modes/upgrade.md"), "utf8");
-  // 0.8.13: packaged history keeps install/pin selfcheck at full strength.
-  for (const rel of [
-    "archive/upgrade-history-through-0.7.51.md",
-    "archive/upgrade-history-through-0.7.62.md",
-  ]) {
-    const p = path.join(skillRoot, rel);
-    if (fs.existsSync(p)) text += "\n" + fs.readFileSync(p, "utf8");
-  }
-  if (hasLogRoot) {
-    const hist = path.resolve(skillRoot, "../_log/harness-eng/docs/upgrade-history-through-0.7.51.md");
-    if (fs.existsSync(hist)) text += "\n" + fs.readFileSync(hist, "utf8");
-  }
-  return text;
+  return fs.readFileSync(path.join(skillRoot, "modes/upgrade.md"), "utf8");
 }
 function verifyCorpus() {
-  let text = fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8");
-  const packaged = path.join(skillRoot, "archive/VERIFY-history-through-0.7.51.md");
-  if (fs.existsSync(packaged)) text += "\n" + fs.readFileSync(packaged, "utf8");
-  if (hasLogRoot) {
-    const hist = path.resolve(skillRoot, "../_log/harness-eng/docs/VERIFY-history-through-0.7.51.md");
-    if (fs.existsSync(hist)) text += "\n" + fs.readFileSync(hist, "utf8");
-  }
-  return text;
-}
-function readLog(ver) {
-  const p = logFile(ver);
-  return fs.existsSync(p) ? fs.readFileSync(p, "utf8") : "";
-}
-function listVersionLogFiles(root) {
-  if (!fs.existsSync(root)) return [];
-  const out = [];
-  for (const ent of fs.readdirSync(root, { withFileTypes: true })) {
-    if (ent.isDirectory() && /^\d+\.\d+$/.test(ent.name)) {
-      for (const f of fs.readdirSync(path.join(root, ent.name))) {
-        if (/^\d+\.\d+\.\d/.test(f) && f.endsWith(".md")) out.push(path.join(root, ent.name, f));
-      }
-    } else if (ent.isFile() && /^\d+\.\d+\.\d/.test(ent.name) && ent.name.endsWith(".md")) {
-      out.push(path.join(root, ent.name));
-    }
-  }
-  return out;
+  return fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8");
 }
 
 // Shared entry state for the topic suites (scripts/selfcheck/suites/*.mjs);
@@ -188,8 +150,6 @@ const ctx = {
   logExists,
   upgradeCorpus,
   verifyCorpus,
-  readLog,
-  listVersionLogFiles,
 };
 runSuites(ctx);
 

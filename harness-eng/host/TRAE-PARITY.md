@@ -39,7 +39,7 @@ P0 spike 已落地的工程项：
 - 镜像 **保留** Trae frontmatter（不再只剩正文提示）
 - 官方事实页 + 人验清单已写
 - L5 **00-harness-ssot 经 SSOT**：render 保证 `docs/agent-config/rules/00-harness-ssot.mdc`；宿主 rules 目录仍由 sync 托管。2026-09-12 消费仓 sync 清 `1x` ✅、清宿主 00 孤儿 ✅；从 git 恢复宿主副本 ❌（见仓库级档案 TRAE-P0-EVIDENCE）
-- selfcheck 钉 Trae L5 sync 路径（`.trae/rules` / `.trae/hooks.json` / `.trae/cli/hooks.json` / `.trae/mcp.json`）+ `selfcheck-render` `l5-trae-ssot-00-harness`
+- selfcheck 钉 Trae L5 sync 路径（`.trae/rules` / `.trae/hooks.json` / `.trae/cli/hooks.json` / `.trae/mcp.json`）
 
 已实证：
 
@@ -84,7 +84,7 @@ P0 过关后再动生成器 / fixture / 矩阵。
 | **T-P2-1** 安装路径示例 ✅ | 手册 / QUICKSTART 里 Trae 用户 skills 目录不再只写「按该宿主文档」 | 已给 `~/.trae/skills/` / `.trae/skills/` 示例，并声明「示例 ≠ 唯一安装目标」 |
 | **T-P2-2** 提问脚注 ✅ | `Q_AI_TOOL` / 推荐包对 Trae 可见，但不吓退 | Trae 标签标明 **高**；与 Codex「不默认」区分；未探测也可进「全部推荐」 |
 | **T-P2-3** 热路径交叉链 ✅ | Agent 点名 Trae 同级时能落到本清单 | AGENT-INDEX · host/README · 适配卡 · write-plan 均有指针 |
-| **T-P2-4** 审计 / 仪表盘可见性 ✅ | audit / session-dashboard / WritePlan 对 Trae 路径与 Cursor 同级可读 | audit-report + session-dashboard 列出路径并区分未生成/未实证 |
+| **T-P2-4** 审计 / 仪表盘可见性 ✅ | audit / WritePlan 对 Trae 路径与 Cursor 同级可读 | audit-report 列出路径并区分未生成/未实证 |
 
 ## 非目标
 

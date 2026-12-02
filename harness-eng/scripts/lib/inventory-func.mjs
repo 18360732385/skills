@@ -316,7 +316,7 @@ export function main(argv = process.argv) {
         };
         written.push(writeInventory(root, m.name, one, null));
       }
-      // Also write merged inventory.json for fill-truths-auto discovery
+      // Also write merged inventory.json for discovery by the fill steps
       written.push(writeInventory(root, null, report, null));
     }
   }

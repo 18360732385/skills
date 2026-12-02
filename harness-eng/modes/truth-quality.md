@@ -2,7 +2,7 @@
 
 填充与 promote 的验收规格。对照优秀仓契约写法；可 AI coding **仅**绑 `ai_coding_ready`。P0 范围仍是契约域闭环（api+func+相关表+相关 key；有 Scheduler 时含 jobs）。`gold` 档的开干在原有条件上还要求：启用域覆盖率逐个 100%、全仓与分域金标指数 ≥ 98%、正式真相与 inventory 身份一致、覆盖真实性记录全部未过期 `pass`。
 
-详见执行：[fill-truths-agents.md](../fill/fill-truths-agents.md) · [fill-workers.md](../fill/fill-workers.md) · [scripts/acceptance-check.mjs](../scripts/acceptance-check.mjs)。
+详见执行：[fill-truths-agents.md](../fill/fill-work.md#fill-truths-agents多-agent-按模板精填真相) · [fill-workers.md](../fill/fill-work.md#fill-workers并行--串行填充手册--工具无关) · [scripts/acceptance-check.mjs](../scripts/acceptance-check.mjs)。
 
 ## 深 Depth
 
@@ -99,4 +99,4 @@ SHA-256 口径：按规范化内容计算——去掉 UTF-8 BOM、`CRLF`/`CR` �
 **api 逻辑**：编号步骤，含分支/约束/落库/错误码之一。  
 **出入参**：展开业务字段；表须含 **示例值** 列（无证据写 `未知`/`—`，**禁止空单元格**）。新建/大改推荐 `| 参数名 | 类型 | 必填 | 说明 | 枚举 | 备注 | 示例值 |`：说明须有中文含义（禁空、禁仅重复参数名、禁「同请求/对象」、禁说明列写 `未知`/`—`）；有枚举/备注列时单元格不可空。旧 5 列仍兼容。  
 **出参**：展开业务字段或标明 stream/void。  
-完整卡见 [fill-workers.md](../fill/fill-workers.md)。
+完整卡见 [fill-workers.md](../fill/fill-work.md#fill-workers并行--串行填充手册--工具无关)。

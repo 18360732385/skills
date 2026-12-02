@@ -31,19 +31,17 @@
 | **升阶** | `upgrade` | 当前完整阶再 +1（书面可到指定阶）；规格 [upgrade.md](modes/upgrade.md) |
 | **migrate-docs** | `harness --migrate-docs` | upgrade 升严后**结构化迁移真相文档**（薄仓默认 auto；**厚仓默认 dry-run**，0.7.48；`--no-migrate-docs` 仅移交）。**≠** `--migrate-policy`；**≠** `--migrate-coverage` |
 | **migrate-coverage** | `harness --migrate-coverage` | 覆盖类 blocker 的缺页/缺节 append。**默认 off**；`append` 不删文档；`covered_gt` 仍移交。与 `migrate-docs` 正交 |
-| **migrate-policy** | `fill-score --migrate-policy` | 仅字段级迁移 `score-policy.yaml`（如 `morph_floor`）。**≠** `--migrate-docs`；**≠** `--migrate-coverage` |
+| **migrate-policy** | `fill-score --migrate-policy` | 仅字段级迁移 `score-policy.yaml`（退役档 `gate_profile: legacy → mature_compat`）。**≠** `--migrate-docs`；**≠** `--migrate-coverage` |
 | **last_mode** | meta 字段 | resume↔upgrade 会改行；**accepted residual**——CI 用 `harness --check-meta-stable`（默认忽略该键），勿当内容漂移 H |
 | **补空壳真相** | `seed-truths` | 索引表加导航行 + `01-*.md` 空壳（**无**字段级契约） |
 | **填充计划** | `fill-plan` | 目标/批次/Done；进度 SSOT（`docs/harness-eng/fill-plan.yaml`） |
 | **多 Agent 精填** | `fill-truths-agents` | 按 Plan 批次 + 模板完整档写深度真相【推荐】 |
-| **自动填充** | `fill-truths-auto` | **已归档**：脚本已于 0.7.50 删除、对话不推荐；见 [archive/fill-truths-auto/](archive/fill-truths-auto/INDEX.md) |
-| **填充引擎** | `Q_FILL_ENGINE` | `agents`【推荐】/ `hybrid`（可选）/ `auto`（已归档移除） |
 | **inventory 默认路径** | — | `docs/<domain>/.fill-work/inventory*.json`（fill-score 可自动发现） |
 | **续跑工程化** | `resume` | 已有一半 harness：读 meta/指纹，**只补缺口**（幂等）。**≠** 主题环续跑主题（`docs/runs/active`） |
 | **完整度打分** | `fill-score` | 双轴：形态 + 仓库开干；见 [fill-score.md](fill/fill-score.md) |
 | **形态诊断** | `fill-morph` | 只看形态轴；引擎同 fill-score `--focus morph` |
 | **仓库开干闸** | `fill-gate` | 只看开干清单 / gate（仓库级 `ai_coding_ready`）；引擎同 fill-score `--focus gate`。**≠** 主题环「计划 Go 闸」（如环 5 `gates.go`） |
-| **填充** | `fill-*` | 骨架后：MCP → inventory → fill-plan → agents，见 [fill.md](fill/fill.md) |
+| **填充** | `fill-*` | 骨架后：MCP → inventory → fill-plan → agents，见 [fill.md](fill/README.md#fill契约mcp-填充--总则) |
 | **收益递减早停** | pipeline | **以 Plan 批次关闭 + semantic_ready / ai_coding_ready 为准** |
 
 ## 分层 ready · 金标
@@ -57,14 +55,14 @@
 | **开干**（仓库开干） | 仅 `ai_coding_ready` | 建议可以 AI 改业务的唯一闸（仓库级；≠ feature 计划 Go） |
 
 技术字段（骨架/语义/Plan/gate/gold；`ready.ok` 已废弃）见 [fill-score.md](fill/fill-score.md)。  
-`gate_profile`：有 score-policy 未写则 **strict**；无文件则 **legacy**；显式 `legacy` 可回退；显式 **`gold`** 为高门槛档（判定时覆盖逐域 100% / 全仓与分域金标指数≥**98%** / 形态≥**95** / 完成度≥95 / TODO 扫面 B / 阻断与警告都为 0 / 覆盖真实性全部 pass）；显式 **`mature_compat`**（0.7.48）= strict 形态地板 + gold 级 acceptance，**live drift 不阻断开干**、覆盖不强制 1.0、不要求 98% 与真实性（厚成熟仓【推荐】替代盲目降 legacy）。新仓【推荐】仍 **strict**（`Q_GATE_PROFILE`）。**0.7.0**：形态满分 100（探针+深度）；`morph_scale: "0.7"`；strict 形态地板 **75**。
+`gate_profile`：有 score-policy 未写则 **strict**；无文件也按 **strict** 缺省（`gate_profile_source: default`）；`legacy` 档已退役，运行时按 **`mature_compat`**；显式 **`gold`** 为高门槛档（判定时覆盖逐域 100% / 全仓与分域金标指数≥**98%** / 形态≥**95** / 完成度≥95 / TODO 扫面 B / 阻断与警告都为 0 / 覆盖真实性全部 pass）；显式 **`mature_compat`**（0.7.48）= strict 形态地板 + gold 级 acceptance，**live drift 不阻断开干**、覆盖不强制 1.0、不要求 98% 与真实性（厚成熟仓【推荐】替代盲目收紧）。新仓【推荐】仍 **strict**（`Q_GATE_PROFILE`）。**0.7.0**：形态满分 100（探针+深度）；`morph_scale: "0.7"`；strict 形态地板 **75**。
 
 ### 覆盖裁决（score-policy vs meta）
 
 **`coverage_ready` 以 `docs/harness-eng/score-policy.yaml` 为准**（有则）：按 `coverage_mode` + `coverage_targets`。  
 `gold` 判定时改用临时的 `all_domains` 与每域 1.0，不改写该文件。  
 域目标缺省 → 回退 `meta.ready_coverage` / CLI（默认 0.8）。无文件 → `overall` + `ready_coverage`。  
-大仓【推荐】`all_domains` + `strict`；贴顶后升 `gold`（[recommended-profile.md](modes/recommended-profile.md)）。详 [fill-score.md](fill/fill-score.md) / [fill-gate.md](fill/fill-gate.md)。
+大仓【推荐】`all_domains` + `strict`；贴顶后升 `gold`（[recommended-profile.md](modes/recommended-profile.md)）。详 [fill-score.md](fill/fill-score.md) / [fill-gate.md](fill/fill-score.md#开干闸)。
 
 | 速查 | 含义 |
 |---|---|
@@ -116,7 +114,6 @@
 | **会话自证** | 当前宿主自证 MCP（强）/ hooks（强）/ rules（弱·中）/ githooks（中）/ **human_gates**（gate→unproven+reason_code）/ Codex skills·Starlark；`behavior_pass_claim` 仅 MCP+hooks；playbook+matrix 多宿主；`content-shell-scan` 管分册空壳 |
 | **施工现场** | `docs/harness-eng/`：meta / MCP 说明 / 评分 / 报告 / 进度（契约与 agent-kb 之外） |
 | **harness-report** | `docs/harness-eng/report-latest.html`（决策/诊断/任务/趋势/落地检查台，旧称宿主台）；旧路径仅兼容 |
-| **会话仪表盘** | 本轮里程碑时附四句块（阶段/现状/工作/下一步建议）；SHOW/HIDE SSOT：[session-dashboard.md](modes/session-dashboard.md)；脚本 `session-dash.mjs`；宿主面细节进 HTML 落地检查台（旧称宿主台），不进会话脚注 |
 | **score-latest** | `docs/harness-eng/score-latest.json`：最近一次 fill-score 快照 |
 | **score-history** | `docs/harness-eng/score-history.jsonl`：历次 overall/coverage/ready 追加日志 |
 | **progress.yaml** | `docs/harness-eng/progress.yaml`：填充进度状态（`--write-progress`） |

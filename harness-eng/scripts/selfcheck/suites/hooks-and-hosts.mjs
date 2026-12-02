@@ -231,10 +231,6 @@ export function run(ctx) {
       /value:\s*jobs/.test(fs.readFileSync(path.join(skillRoot, "questions.yaml"), "utf8")),
       "Q_CONTRACT jobs"
     );
-    assert(
-      /0\.3\./.test(fs.readFileSync(path.join(skillRoot, "archive/selfcheck/legacy/INDEX.md"), "utf8")),
-      "legacy INDEX still lists 0.3.x history"
-    );
     const reg = parseDomainsYaml(domYaml);
     assert(reg.jobs && reg.jobs.truths_dir === "tasks", "jobs truths_dir tasks");
     const resolved = resolveScoreDomains({
@@ -272,7 +268,7 @@ export function run(ctx) {
     );
     assert(/jobs-heuristic-unmarked/.test(accSrc), "acceptance jobs-heuristic-unmarked");
     assert(/jobs-heuristic-in-ssot/.test(accSrc), "acceptance jobs-heuristic-in-ssot");
-    const workers = readDoc("fill-workers.md");
+    const workers = readDoc("fill/fill-work.md");
     assert(/契约域 fragment/.test(workers), "fill-workers 契约域 fragment");
     assert(!/###\s*四域 fragment/.test(workers), "fill-workers no 四域 fragment heading");
     assert(/scheduler_link/.test(workers), "fill-workers documents scheduler_link");
@@ -321,14 +317,14 @@ export function run(ctx) {
 
   // --- P0 hotpath + P1 morph-required ---
   {
-    const pipelineFill = readDoc("pipeline-fill.md");
+    const pipelineFill = readDoc("pipeline.md");
     assert(/fill-merge\.mjs --domain/.test(pipelineFill), "pipeline-fill fill-merge --domain");
     assert(!/fill-merge-\{api/.test(pipelineFill), "pipeline-fill no brace enum merge");
-    const workers = readDoc("fill-workers.md");
+    const workers = readDoc("fill/fill-work.md");
     assert(/fill-merge\.mjs --domain/.test(workers), "fill-workers fill-merge --domain");
-    const agents = readDoc("fill-truths-agents.md");
+    const agents = readDoc("fill/fill-work.md");
     assert(/fill-merge\.mjs --domain/.test(agents), "fill-truths-agents fill-merge --domain");
-    const qs = fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8");
+    const qs = fs.readFileSync(path.join(skillRoot, "README.md"), "utf8");
     assert(/fill-inventory\.mjs --domain jobs/.test(qs), "QUICKSTART jobs uses fill-inventory --domain");
     assert(!/fill-inventory-jobs/.test(qs), "QUICKSTART no fill-inventory-jobs shim");
     assert(/fill-merge\.mjs --domain jobs/.test(qs), "QUICKSTART jobs uses fill-merge --domain");
@@ -354,7 +350,6 @@ export function run(ctx) {
     const skill = fs.readFileSync(path.join(skillRoot, "SKILL.md"), "utf8");
     const modeSection = (skill.split("## 模式分流")[1] || "").split("## land")[0] || "";
     assert(!/\|\s*\*\*自动填充\*\*/.test(modeSection), "SKILL mode table no 自动填充 row");
-    assert(/fill-truths-auto/.test(skill), "SKILL still points fill-truths-auto");
     assert(
       /报告字段速查/.test(readDoc("fill-score.md")),
       "fill-score 报告字段速查"
@@ -618,8 +613,6 @@ export function run(ctx) {
     }
   }
 
-  assert(fs.existsSync(path.join(skillRoot, "scripts/lib/selfcheck/checks-0.5.mjs")), "lib/selfcheck/checks-0.5.mjs exists");
-
   // --- report_schema 0.4.x ---
   {
     assert(CURRENT_REPORT_SCHEMA === "0.4.3", "score-history CURRENT_REPORT_SCHEMA 0.4.3");
@@ -720,17 +713,6 @@ export function run(ctx) {
       fs.rmSync(tmpGh, { recursive: true, force: true });
     }
 
-    const sessionDashSrc = fs.readFileSync(
-      path.join(skillRoot, "scripts/lib/session-dashboard.mjs"),
-      "utf8"
-    );
-    assert(/formatHostSurfaceLine|hostLine/.test(sessionDashSrc), "session-dash host line");
-    assert(/五台读法/.test(sessionDashSrc), "session-dash handbook 五台读法");
-    const sessionDashMd0714 = readDoc("session-dashboard.md");
-    assert(
-      /宿主面/.test(sessionDashMd0714) && /五台读法/.test(sessionDashMd0714),
-      "session-dashboard.md 0.4.0"
-    );
     const handbookMd0714 = fs.readFileSync(path.join(skillRoot, "guide/使用手册.md"), "utf8");
     assert(/仪表盘五台|宿主台/.test(handbookMd0714), "handbook §6 five panels");
     assert(
@@ -757,7 +739,7 @@ export function run(ctx) {
     const skillMd021 = fs.readFileSync(path.join(skillRoot, "SKILL.md"), "utf8");
     assert(/可选接力（主题流程）/.test(skillMd021), "SKILL has optional handoff section");
     assert(!/与 feature-eng 的配合与互斥/.test(skillMd021), "SKILL dropped hard couple heading");
-    const prefill021 = fs.readFileSync(path.join(skillRoot, "modes/prefill.md"), "utf8");
+    const prefill021 = fs.readFileSync(path.join(skillRoot, "modes/write-plan.md"), "utf8");
     assert(/若\*?\*?用主题流程|否则本 skill Done/.test(prefill021), "prefill P1 theme-flow optional");
 
     const syncTmplB = fs.readFileSync(path.join(skillRoot, "templates/agent-config/sync.mjs.tmpl"), "utf8");
@@ -1075,7 +1057,12 @@ export function run(ctx) {
         }),
         "utf8"
       );
-      const qnL5 = runNode([path.join(skillRoot, "scripts/questions-next.mjs"), "--answers", ansPath]);
+      const qnL5 = runNode([
+        path.join(skillRoot, "scripts/questions-next.mjs"),
+        "--answers",
+        ansPath,
+        "--no-adopt",
+      ]);
       assert(qnL5.status === 0, "questions-next L5 exits 0");
       const qnOut = qnL5.stdout || "";
       assert(

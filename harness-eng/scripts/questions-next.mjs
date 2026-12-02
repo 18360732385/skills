@@ -6,6 +6,8 @@
  *   node scripts/questions-next.mjs --answers answers.json
  *   node scripts/questions-next.mjs --answers '{"type":"NEW_CODE_NO_HARNESS","mode":"land","ladder":"L2"}'
  *   node scripts/questions-next.mjs --root <TARGET>   # 0.7.58: 从 harness-meta 种子 ladder/domains/mode
+ *   node scripts/questions-next.mjs ... --no-adopt            # 逐题全问（旧 questions 输出）
+ *   node scripts/questions-next.mjs ... --adopt-recommended   # 默认：采纳推荐值，只问 always_ask / 无推荐值的题
  *
  * answers.json fields (all optional except driving ones as available):
  *   type, mode, ladder, multi_workspace, large_repo,
@@ -14,6 +16,8 @@
  *
  * 0.7.25: remaining/truncated; S_* + domains_has_* in evalWhen; question-level recommended_when
  * 0.7.58: --root 可与 --answers 并用；answers 字段优先覆盖 meta 种子
+ * 预设档（默认开）：不在 questions.yaml always_ask 且有推荐值的题进 adopted[{id,value,reason}]，
+ *   只把其余题放进 questions；--no-adopt 恢复逐题全问（输出与旧版 byte-identical）。
  */
 import fs from "fs";
 import path from "path";
@@ -28,11 +32,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const YAML_PATH = path.join(__dirname, "..", "questions.yaml");
 
 function parseArgs(argv) {
-  const out = { answers: null, root: null, help: false };
+  const out = { answers: null, root: null, help: false, adopt: true };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--answers") out.answers = argv[++i];
     else if (a === "--root") out.root = argv[++i];
+    else if (a === "--adopt-recommended") out.adopt = true;
+    else if (a === "--no-adopt") out.adopt = false;
     else if (a === "--help" || a === "-h") out.help = true;
     else throw new Error(`Unknown arg: ${a}`);
   }
@@ -152,45 +158,75 @@ function getByPath(obj, dotted) {
   return cur;
 }
 
-export function pickRecommended(q, ctx) {
+/** recommended_when 压成一行：只留命中的 S_* / domains_has_* 词元；无此类词元（如 ladder / mode 种子）则原样给表达式。 */
+function firedJustification(expr, ctx) {
+  const tokens = String(expr).match(/\b(?:S_[A-Z0-9_]+|domains_has_[a-z0-9_]+)/g) || [];
+  const fired = [...new Set(tokens.filter((t) => evalWhen(t, ctx)))];
+  return fired.length ? fired.join(", ") : String(expr);
+}
+
+/** 推荐值 + 一行理由（哪条 seed/signal 促成的；纯缺省则 "default recommendation"）。 */
+function pickRecommendedWithReason(q, ctx) {
+  const DEFAULT = "default recommendation";
   // 0.7.25 QF-2: question-level recommended_when (booleans / explicit recommended)
   if (q.recommended_when) {
     if (evalWhen(q.recommended_when, ctx)) {
-      if (q.recommended !== undefined) return q.recommended;
-      if (q.type === "boolean") return true;
+      if (q.recommended !== undefined)
+        return { value: q.recommended, reason: `recommended_when 命中: ${firedJustification(q.recommended_when, ctx)}` };
+      if (q.type === "boolean")
+        return { value: true, reason: `recommended_when 命中: ${firedJustification(q.recommended_when, ctx)}` };
     } else if (q.type === "boolean" && q.recommended === undefined) {
-      return false;
+      return { value: false, reason: `recommended_when 未命中: ${q.recommended_when}` };
     }
   }
-  if (q.recommended !== undefined) return q.recommended;
+  if (q.recommended !== undefined) return { value: q.recommended, reason: DEFAULT };
   if (q.recommended_from) {
     const from = getByPath(ctx, q.recommended_from);
-    if (Array.isArray(from) && from.length) return from;
-    if (from != null && !Array.isArray(from) && from !== "") return from;
+    if (Array.isArray(from) && from.length)
+      return { value: from, reason: `recommended_from: ${q.recommended_from}` };
+    if (from != null && !Array.isArray(from) && from !== "")
+      return { value: from, reason: `recommended_from: ${q.recommended_from}` };
   }
   if (q.recommended_fallback !== undefined && Array.isArray(q.recommended_fallback))
-    return q.recommended_fallback;
+    return { value: q.recommended_fallback, reason: DEFAULT };
   if (q.options) {
     // 0.7.26 QF-6: multi → all options matching recommended / recommended_when
     if (q.type === "multi") {
-      const hits = q.options
-        .filter(
-          (o) =>
-            o.recommended === true ||
-            (o.recommended_when && evalWhen(o.recommended_when, ctx))
-        )
-        .map((o) => o.value);
-      if (hits.length) return hits;
+      const hits = q.options.filter(
+        (o) =>
+          o.recommended === true ||
+          (o.recommended_when && evalWhen(o.recommended_when, ctx))
+      );
+      if (hits.length) {
+        const why = hits
+          .map((o) => `${o.value}←${o.recommended_when ? firedJustification(o.recommended_when, ctx) : "default"}`)
+          .join(", ");
+        return { value: hits.map((o) => o.value), reason: `recommended_when 命中: ${why}` };
+      }
     } else {
       const hit = q.options.find((o) => o.recommended === true);
-      if (hit) return hit.value;
+      if (hit) return { value: hit.value, reason: DEFAULT };
       const cond = q.options.find(
         (o) => o.recommended_when && evalWhen(o.recommended_when, ctx)
       );
-      if (cond) return cond.value;
+      if (cond)
+        return {
+          value: cond.value,
+          reason: `recommended_when 命中: ${firedJustification(cond.recommended_when, ctx)}`,
+        };
     }
   }
-  return null;
+  return { value: null, reason: null };
+}
+
+export function pickRecommended(q, ctx) {
+  return pickRecommendedWithReason(q, ctx).value;
+}
+
+/** 有可采纳的推荐值：非 null/undefined；多选的空数组（如未探测到 AI 工具）视作无推荐，照问。 */
+function hasRecommendation(value) {
+  if (value === null || value === undefined) return false;
+  return !(Array.isArray(value) && value.length === 0);
 }
 
 function resolveNextBatchId(doc, ctx, answeredBatchIds) {
@@ -216,7 +252,10 @@ function main() {
   const args = parseArgs(process.argv);
   if (args.help) {
     console.log(
-      `Usage: node scripts/questions-next.mjs [--root <TARGET>] [--answers <json|path>]`
+      `Usage: node scripts/questions-next.mjs [--root <TARGET>] [--answers <json|path>]
+  --adopt-recommended  (default) adopt every recommended value that is not in always_ask;
+                      output adds adopted[{id,value,reason}] + always_ask[], questions = still to ask
+  --no-adopt           ask everything (legacy output)`
     );
     return;
   }
@@ -240,7 +279,7 @@ function main() {
   try {
     doc = parseYaml(fs.readFileSync(YAML_PATH, "utf8")) || {};
   } catch (e) {
-    console.error(JSON.stringify({ ok: false, error: String(e), fallback: "Read questions.md" }));
+    console.error(JSON.stringify({ ok: false, error: String(e), fallback: "Read modes/recommended-profile.md" }));
     process.exit(1);
   }
 
@@ -280,37 +319,52 @@ function main() {
     eligible.push(q);
   }
 
+  const resolved = eligible.map((q) => {
+    const { value, reason } = pickRecommendedWithReason(q, ctx);
+    return { q, value, reason };
+  });
+
+  // 预设档：不在 always_ask 且有推荐值的题直接采纳（adopted），只问其余；--no-adopt 恢复逐题全问。
+  const alwaysAsk = new Set(Array.isArray(doc.always_ask) ? doc.always_ask : []);
+  const adopted = args.adopt
+    ? resolved.filter((r) => !alwaysAsk.has(r.q.id) && hasRecommendation(r.value))
+    : [];
+  const toAsk = args.adopt ? resolved.filter((r) => !adopted.includes(r)) : resolved;
+
   const max = batch.max || 5;
-  const slice = eligible.slice(0, max);
-  const remainingIds = eligible.slice(max).map((q) => q.id);
+  const slice = toAsk.slice(0, max);
+  const remainingIds = toAsk.slice(max).map((r) => r.q.id);
   const truncated = remainingIds.length > 0;
 
-  const questions = slice.map((q) => ({
+  const questions = slice.map(({ q, value }) => ({
     id: q.id,
     text: q.text,
     type: q.type,
     options: q.options || null,
-    recommended: pickRecommended(q, ctx),
+    recommended: value,
   }));
 
-  console.log(
-    JSON.stringify(
-      {
-        ok: true,
-        done: false,
-        batch_id: batch.id,
-        questions,
-        truncated,
-        remaining: remainingIds,
-        hint: truncated
-          ? "本批已截断：先答当前题，勿将 batch 标为已答；再次调用会继续吐 remaining"
-          : "不确定请回复：全部推荐（不等于写盘确认）",
-        all_recommend_phrases: doc.all_recommend_phrases || [],
-      },
-      null,
-      2
-    )
-  );
+  const out = {
+    ok: true,
+    done: false,
+    batch_id: batch.id,
+    questions,
+  };
+  if (args.adopt) {
+    out.adopted = adopted.map(({ q, value, reason }) => ({ id: q.id, value, reason }));
+    out.always_ask = [...alwaysAsk];
+  }
+  out.truncated = truncated;
+  out.remaining = remainingIds;
+  out.hint = truncated
+    ? "本批已截断：先答当前题，勿将 batch 标为已答；再次调用会继续吐 remaining"
+    : args.adopt && questions.length === 0
+      ? "本批无需提问：推荐值已按预设采纳（见 adopted，可逐条否决）；把 adopted 各题记为已答后继续"
+      : args.adopt && adopted.length > 0
+        ? "不确定请回复：全部推荐（= 接受剩余题的推荐值并保留 adopted；可逐条否决；不等于写盘确认）"
+        : "不确定请回复：全部推荐（不等于写盘确认）";
+  out.all_recommend_phrases = doc.all_recommend_phrases || [];
+  console.log(JSON.stringify(out, null, 2));
 }
 
 if (isCliMain(import.meta.url)) {

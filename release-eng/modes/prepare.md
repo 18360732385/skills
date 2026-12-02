@@ -19,7 +19,7 @@ node .cursor/skills/release-eng/scripts/release.mjs prepare -- \
 ```
 
    等价逐步：push-gate → freeze（`--out`）→（可选 ai-track）→ `--format draft-md`。  
-4. 问卷默认 **「全部推荐」**（[recommended.md](recommended.md)）；仅高风险打断：密文未确认、配置说明待补、逾期书面跳过。  
+4. 问卷默认 **「全部推荐」**（[recommended.md](recommended.md)）；仅高风险打断：密文未确认、配置说明待补、逾期书面跳过。填法见 [questions.md](questions.md)。  
 5. [write-plan.md](write-plan.md)：展示编排产出的 draft-md + 白话/技术摘要 → 确认词（或预授权）  
 6. 【推荐】`release-note-merge.mjs`（优先 `--freeze-json`）写**目录包** + **`artifacts.json`**。身份与 `--release-date` / `--identity` 必须一致为 `release-V{yyMMdd}`。
 

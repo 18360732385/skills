@@ -36,13 +36,12 @@ import {
   classifyDdlDiff,
   structuralDdlFingerprint,
 } from "../../fill-calibrate-live.mjs";
-import { retireObsoleteWrappers, warnObsoleteWrappers } from "../../lib/obsolete-wrappers.mjs";
 import { ensureDbMdMaintenance, detectDbMigrationMode } from "../../lib/sync-freshness.mjs";
 
 export function run(ctx) {
-  const { EXPECTED, assert, skillRoot, upgradeCorpus, logExists, verifyCorpus, hasLogRoot, logRoot } = ctx;
+  const { EXPECTED, assert, skillRoot, upgradeCorpus, verifyCorpus } = ctx;
 
-  // --- e2e-17 P2: meta-stable CI · wrappers UX · calibrate style warn ---
+  // --- e2e-17 P2: meta-stable CI · calibrate style warn ---
   {
     const resumeMeta = [
       "skill: harness-eng",
@@ -92,52 +91,10 @@ export function run(ctx) {
       fs.rmSync(metaCliTmp, { recursive: true, force: true });
     }
 
-    const wrapTmp45 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-045-wrap-"));
-    try {
-      const kb = path.join(wrapTmp45, "scripts", "agent-kb");
-      fs.mkdirSync(kb, { recursive: true });
-      fs.writeFileSync(path.join(kb, "fill-score-ready.mjs"), "export {}\n", "utf8");
-      fs.writeFileSync(path.join(kb, "refresh-score.mjs"), "export {}\n", "utf8");
-      const errs = [];
-      const prevErr = console.error;
-      console.error = (...a) => errs.push(a.join(" "));
-      try {
-        warnObsoleteWrappers(wrapTmp45);
-      } finally {
-        console.error = prevErr;
-      }
-      assert(
-        errs.some((e) => /退役命令（可复制）/.test(e) && /--retire-wrappers/.test(e)),
-        `0.7.45 wrappers warn copyable retire cmd (got ${JSON.stringify(errs)})`
-      );
-      assert(errs.some((e) => /HARNESS_RETIRE_WRAPPERS/.test(e)), "0.7.45 wrappers warn mentions env");
-      const prevEnv = process.env.HARNESS_RETIRE_WRAPPERS;
-      process.env.HARNESS_RETIRE_WRAPPERS = "1";
-      try {
-        // harness helper path: retire via env when calling maybe through retireObsoleteWrappers directly
-        const moved = retireObsoleteWrappers(wrapTmp45);
-        assert(moved.moved.length >= 1, "0.7.45 retire wrappers moves files");
-        assert(
-          fs.existsSync(path.join(kb, "refresh-score.mjs")),
-          "0.7.45 refresh-score never retired"
-        );
-        assert(
-          !fs.existsSync(path.join(kb, "fill-score-ready.mjs")),
-          "0.7.45 fill-score-ready retired"
-        );
-      } finally {
-        if (prevEnv == null) delete process.env.HARNESS_RETIRE_WRAPPERS;
-        else process.env.HARNESS_RETIRE_WRAPPERS = prevEnv;
-      }
-    } finally {
-      fs.rmSync(wrapTmp45, { recursive: true, force: true });
-    }
-
-    // also assert harness wires env retire
     const harnessSrc45 = fs.readFileSync(path.join(skillRoot, "scripts/harness.mjs"), "utf8");
     assert(
-      /HARNESS_RETIRE_WRAPPERS/.test(harnessSrc45) && /check-meta-stable|checkMetaStable/.test(harnessSrc45),
-      "0.7.45 harness wires env retire + check-meta-stable"
+      /check-meta-stable|checkMetaStable/.test(harnessSrc45),
+      "0.7.45 harness wires check-meta-stable"
     );
 
     assert(
@@ -183,12 +140,7 @@ export function run(ctx) {
     );
 
     const upMd45 = upgradeCorpus();
-    assert(/## 0\.7\.44 → 0\.7\.45/.test(upMd45), "0.7.45 upgrade.md migration section");
     assert(/check-meta-stable/.test(upMd45), "0.7.45 upgrade.md meta-stable");
-    assert(/HARNESS_RETIRE_WRAPPERS|refresh-score/.test(upMd45), "0.7.45 upgrade.md wrappers UX");
-    assert(logExists("0.7.45"), "0.7.45 _log note exists");
-    const verify45 = verifyCorpus();
-    assert(/## 0\.7\.45 增量验收/.test(verify45), "0.7.45 VERIFY section");
   }
 
   // --- e2e-18 P3: docs DX · flag disambiguation · historical handoff note ---
@@ -199,14 +151,7 @@ export function run(ctx) {
       /migrate-docs/.test(upMd46) && /migrate-policy/.test(upMd46) && /check-meta-stable/.test(upMd46),
       "0.7.46 upgrade disambiguates three flags"
     );
-    assert(
-      /## 0\.7\.40 → 0\.7\.41/.test(upMd46) &&
-        /0\.7\.44\+/.test(upMd46) &&
-        /历史口径|当时行为/.test(upMd46),
-      "0.7.46 upgrade 0.7.41 section marks historical handoff"
-    );
     assert(/accepted residual/.test(upMd46), "0.7.46 upgrade marks last_mode accepted residual");
-    assert(/## 0\.7\.45 → 0\.7\.46/.test(upMd46), "0.7.46 upgrade.md migration section");
 
     const gloss46 = fs.readFileSync(path.join(skillRoot, "glossary.md"), "utf8");
     assert(/migrate-docs/.test(gloss46) && /migrate-policy/.test(gloss46), "0.7.46 glossary migrate flags");
@@ -219,7 +164,7 @@ export function run(ctx) {
       "0.7.46 AGENT-INDEX upgrade flags"
     );
 
-    const qs46 = fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8");
+    const qs46 = fs.readFileSync(path.join(skillRoot, "README.md"), "utf8");
     assert(
       /check-meta-stable/.test(qs46) && /migrate-docs/.test(qs46) && /migrate-policy/.test(qs46),
       "0.7.46 QUICKSTART CLI disambiguation"
@@ -230,14 +175,6 @@ export function run(ctx) {
       /migrate-policy/.test(fillScore46) && /migrate-docs/.test(fillScore46),
       "0.7.46 fill-score cross-links migrate-docs"
     );
-
-    const verify46 = verifyCorpus();
-    assert(/## 0\.7\.46 增量验收/.test(verify46), "0.7.46 VERIFY section");
-    assert(
-      /## 0\.7\.41 增量验收[\s\S]*?历史/.test(verify46),
-      "0.7.46 VERIFY 0.7.41 row notes historical"
-    );
-    assert(logExists("0.7.46"), "0.7.46 _log note exists");
   }
 
   // --- e2e-19: coverage append-only · longjump / cold fixtures ---
@@ -406,7 +343,6 @@ export function run(ctx) {
     }
 
     const upMd47 = upgradeCorpus();
-    assert(/## 0\.7\.46 → 0\.7\.47/.test(upMd47), "0.7.47 upgrade.md migration section");
     assert(/--migrate-coverage/.test(upMd47), "0.7.47 upgrade.md migrate-coverage row");
     const gloss47 = fs.readFileSync(path.join(skillRoot, "glossary.md"), "utf8");
     assert(/migrate-coverage/.test(gloss47) && /默认 off/.test(gloss47), "0.7.47 glossary migrate-coverage");
@@ -415,22 +351,12 @@ export function run(ctx) {
       "0.7.47 AGENT-INDEX migrate-coverage"
     );
     assert(
-      /migrate-coverage/.test(fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8")),
+      /migrate-coverage/.test(fs.readFileSync(path.join(skillRoot, "README.md"), "utf8")),
       "0.7.47 QUICKSTART migrate-coverage"
     );
     assert(
       /migrate-coverage/.test(fs.readFileSync(path.join(skillRoot, "fill/fill-score.md"), "utf8")),
       "0.7.47 fill-score cross-links migrate-coverage"
-    );
-    assert(logExists("0.7.47"), "0.7.47 _log note exists");
-    assert(
-      /## 0\.7\.47 增量验收/.test(verifyCorpus()),
-      "0.7.47 VERIFY section"
-    );
-    assert(
-      !hasLogRoot ||
-        fs.existsSync(path.join(logRoot, "docs/e2e-19-verify.md")),
-      "0.7.47 e2e-19-verify record exists"
     );
 
     function hasFillWork(root) {
@@ -487,6 +413,7 @@ export function run(ctx) {
           "--params",
           longParams,
           "--migrate-docs=auto",
+          "--allow-pre-0.8",
         ],
         { encoding: "utf8", maxBuffer: 20 * 1024 * 1024, windowsHide: true }
       );
@@ -742,7 +669,6 @@ export function run(ctx) {
 
     const upMd48 = upgradeCorpus();
     assert(/0\.7\.48|厚仓|dry-run/.test(upMd48), "0.7.48 upgrade.md notes");
-    assert(logExists("0.7.48"), "0.7.48 _log note exists");
   }
 
   // --- full fix train pins ---
@@ -758,8 +684,6 @@ export function run(ctx) {
     assert(!/skill_patch:\s*"0\.2\.16"/.test(fillScoreSrc), "0.7.52 dropped skill_patch 0.2.16");
     assert(/mature_compat/.test(fs.readFileSync(path.join(skillRoot, "questions.yaml"), "utf8")), "0.7.52 mature_compat in questions");
     assert(!fs.existsSync(path.join(skillRoot, "evals")), "evals suite removed from skill tree");
-    assert(/## 0\.7\.51 → 0\.7\.52/.test(upgradeCorpus()), "0.7.52 upgrade migration section");
-    assert(logExists("0.7.52"), "0.7.52 _log note exists");
   }
 
   // --- SQL migration naming dual-track (sms-ai §4.7 v3.54 reflux) ---
@@ -844,18 +768,16 @@ export function run(ctx) {
     );
     const q50 = fs.readFileSync(path.join(skillRoot, "questions.yaml"), "utf8");
     assert(/migration_old_name_re/.test(q50), "0.7.51 questions note dual-track");
-    assert(logExists("0.7.51"), "0.7.51 _log note exists");
   }
 
   // --- 运行时 _log 零依赖（stub 移除 + purge 不变量 + 双态门禁） ---
   {
     assert(!fs.existsSync(path.join(skillRoot, "scripts/fill-truths-auto.mjs")), "0.7.50 fill-truths-auto stub removed");
     const autoIdx750 = fs.readFileSync(path.join(skillRoot, "archive/fill-truths-auto/INDEX.md"), "utf8");
-    assert(/0\.7\.50/.test(autoIdx750) && /不可运行/.test(autoIdx750), "0.7.50 archive INDEX removed + not runnable");
+    assert(/不可运行/.test(autoIdx750), "0.7.50 archive INDEX removed + not runnable");
     assert(/对话不推荐/.test(autoIdx750), "0.7.50 archive INDEX keeps 对话不推荐");
 
     const skill750 = fs.readFileSync(path.join(skillRoot, "SKILL.md"), "utf8");
-    assert(/已归档/.test(skill750) && /archive\/fill-truths-auto/.test(skill750), "0.7.50 SKILL marks archived");
 
     // purge 不变量：除 selfcheck / pack-check 外，随包树零 _log **路径形引用**（`_log` 后接斜杠）。
     // 描述性裸词提及（如「运行时 _log 零依赖」措辞）允许；路径形才构成运行时依赖。
@@ -864,8 +786,6 @@ export function run(ctx) {
     const exempt750 = new Set([
       path.join("scripts", "selfcheck.mjs"),
       path.join("scripts", "pack-check.mjs"),
-      path.join("scripts", "lib", "selfcheck", "checks-0.5.mjs"),
-      path.join("scripts", "lib", "selfcheck", "checks-0.6.mjs"),
     ]);
     const skipDirs750 = new Set([path.join("docs", "harness-eng")]); // 本地运行态产物（gitignore，不入包）
     const binExt750 = /\.(png|jpe?g|gif|webp|ico|woff2?|ttf|eot|zip|map)$/i;
@@ -897,22 +817,14 @@ export function run(ctx) {
     // 双态门禁在位
     const selfSrc750 = fs.readFileSync(path.join(skillRoot, "scripts/selfcheck.mjs"), "utf8");
     assert(/const hasLogRoot = fs\.existsSync\(logRoot\)/.test(selfSrc750), "0.7.50 selfcheck hasLogRoot detection");
-    const checks06Src750 = fs.readFileSync(path.join(skillRoot, "scripts/lib/selfcheck/checks-0.6.mjs"), "utf8");
-    assert(/const hasLog = fs\.existsSync\(logRoot\)/.test(checks06Src750), "0.7.50 checks-0.6 hasLog detection");
 
     // 随包文档新措辞
     const changelogMd750 = fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8");
     assert(/仓库级档案/.test(changelogMd750) && !/_log[\/\\]/.test(changelogMd750), "0.7.50 CHANGELOG repo-archive wording");
-    assert(/^\| 0\.7\.49 \|/m.test(changelogMd750), "0.7.50 CHANGELOG plain row format");
-    assert(/^\| 0\.7\.50 \|/m.test(changelogMd750), "0.7.50 CHANGELOG index row 0.7.50");
     const verifyMd750 = fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8");
     assert(!/_log[\/\\]/.test(verifyMd750), "0.7.50 VERIFY purged");
     const agentIdx750 = fs.readFileSync(path.join(skillRoot, "AGENT-INDEX.md"), "utf8");
     assert(/仓库级版本档案/.test(agentIdx750) && /「仓库级档案与发版」/.test(agentIdx750), "0.7.50 AGENT-INDEX release step repo-archive");
-    const upMd750 = upgradeCorpus();
-    assert(/## 0\.7\.49 → 0\.7\.50/.test(upMd750), "0.7.50 upgrade migration section");
-    assert(/hasLogRoot/.test(upMd750) && /门禁包裹/.test(upMd750), "0.7.50 upgrade gating convention note");
 
-    assert(logExists("0.7.50"), "0.7.50 _log note exists");
   }
 }

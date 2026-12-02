@@ -32,11 +32,6 @@ import {
   resolveSkillRoot,
   SKILL_ROOT_ENV_SENTINEL,
 } from "../../lib/inventory-meta.mjs";
-import {
-  findObsoleteWrappers,
-  retireObsoleteWrappers,
-  warnObsoleteWrappers,
-} from "../../lib/obsolete-wrappers.mjs";
 import { mergeYamlMaps } from "../../render.mjs";
 import {
   ensureDbMdMaintenance,
@@ -45,7 +40,7 @@ import {
 } from "../../lib/sync-freshness.mjs";
 
 export function run(ctx) {
-  const { assert, skillRoot, upgradeCorpus, EXPECTED, logExists, verifyCorpus } = ctx;
+  const { assert, skillRoot, upgradeCorpus, EXPECTED, verifyCorpus } = ctx;
 
   // --- e2e-12 P0/P1: merge git_head · live sql_root · path/schedule drift · module-leak · LD-3 bare ---
   {
@@ -391,55 +386,14 @@ export function run(ctx) {
         /upgrade-diff/.test(harnessSrc38),
       "0.7.38 harness wires upgrade-diff"
     );
-    const upMd38 = upgradeCorpus();
-    assert(
-      /upgrade-diff\.json/.test(upMd38) && /不自动改用户文档/.test(upMd38),
-      "0.7.38 upgrade.md documents upgrade-diff"
-    );
   }
 
-  // --- e2e-14 P1: wrappers · score-latest default · portable skill_root ---
+  // --- e2e-14 P1: score-latest default · portable skill_root ---
   {
-    const wrapTmp = fs.mkdtempSync(path.join(os.tmpdir(), "harness-039-wrap-"));
-    try {
-      const kb = path.join(wrapTmp, "scripts", "agent-kb");
-      fs.mkdirSync(kb, { recursive: true });
-      fs.writeFileSync(path.join(kb, "fill-score-ready.mjs"), "export {}\n", "utf8");
-      fs.writeFileSync(path.join(kb, "cold-bootstrap-inventory.mjs"), "export {}\n", "utf8");
-      fs.writeFileSync(
-        path.join(kb, "refresh-score.mjs"),
-        "/* inventory_stale fill-score-ready --inventory */\n",
-        "utf8"
-      );
-      const found = findObsoleteWrappers(wrapTmp);
-      assert(
-        found.retire.includes("scripts/agent-kb/fill-score-ready.mjs") &&
-          found.retire.includes("scripts/agent-kb/cold-bootstrap-inventory.mjs"),
-        `0.7.39 findObsoleteWrappers retire (got ${JSON.stringify(found)})`
-      );
-      assert(found.refreshStale.includes("scripts/agent-kb/refresh-score.mjs"), "0.7.39 stale refresh-score flagged");
-      const { moved } = retireObsoleteWrappers(wrapTmp);
-      assert(moved.length === 2, `0.7.39 retire moved 2 (got ${JSON.stringify(moved)})`);
-      assert(
-        !fs.existsSync(path.join(kb, "fill-score-ready.mjs")) &&
-          fs.existsSync(path.join(kb, "_obsolete", "fill-score-ready.mjs")) &&
-          fs.existsSync(path.join(kb, "refresh-score.mjs")),
-        "0.7.39 retire moves wrappers, keeps refresh-score"
-      );
-    } finally {
-      fs.rmSync(wrapTmp, { recursive: true, force: true });
-    }
-
     const scoreSrc39 = fs.readFileSync(path.join(skillRoot, "scripts/fill-score.mjs"), "utf8");
     assert(/score-latest\.json/.test(scoreSrc39) && /noWrite|--no-write/.test(scoreSrc39), "0.7.39 fill-score default score-latest / --no-write");
     const upDiff39 = fs.readFileSync(path.join(skillRoot, "scripts/lib/upgrade-diff.mjs"), "utf8");
     assert(/--no-write/.test(upDiff39), "0.7.39 upgrade-diff fill-score --no-write");
-    const harnessSrc39 = fs.readFileSync(path.join(skillRoot, "scripts/harness.mjs"), "utf8");
-    assert(
-      /retire-wrappers|retireWrappers/.test(harnessSrc39) && /warnObsoleteWrappers/.test(harnessSrc39),
-      "0.7.39 harness wires obsolete-wrappers"
-    );
-
     const scoreTmp = fs.mkdtempSync(path.join(os.tmpdir(), "harness-039-score-"));
     try {
       fs.mkdirSync(path.join(scoreTmp, "docs", "harness-eng"), { recursive: true });
@@ -627,12 +581,6 @@ export function run(ctx) {
       fs.rmSync(dryTmp, { recursive: true, force: true });
     }
 
-    const upMd41 = upgradeCorpus();
-    assert(
-      /## 0\.7\.40 → 0\.7\.41/.test(upMd41) && /doc_todos/.test(upMd41),
-      "0.7.41 upgrade.md migration section"
-    );
-    assert(logExists("0.7.41"), "0.7.41 _log note exists");
   }
 
   // --- e2e-15 P1: portable skill_root sentinel · DDL type-width normalize ---
@@ -688,35 +636,10 @@ export function run(ctx) {
     );
     assert(/env:HARNESS_ENG_ROOT/.test(rsTmpl42), "0.7.42 refresh-score skips env sentinel");
 
-    const upMd42 = upgradeCorpus();
-    assert(/## 0\.7\.41 → 0\.7\.42/.test(upMd42), "0.7.42 upgrade.md migration section");
-    assert(logExists("0.7.42"), "0.7.42 _log note exists");
   }
 
-  // --- e2e-15 P2: last_mode×3 · wrappers warn · multi-batch score→re→up ---
+  // --- e2e-15 P2: last_mode×3 · multi-batch score→re→up ---
   {
-    const wrapSrc43 = fs.readFileSync(path.join(skillRoot, "scripts/lib/obsolete-wrappers.mjs"), "utf8");
-    assert(/【旧仓升级】/.test(wrapSrc43), "0.7.43 obsolete-wrappers 【旧仓升级】 warn");
-    assert(/标准入口仍是 refresh-score/.test(wrapSrc43) || /是标准入口，勿删/.test(wrapSrc43), "0.7.43 refresh-score standard entry");
-
-    const wrapTmp43 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-043-wrap-"));
-    try {
-      const kb = path.join(wrapTmp43, "scripts", "agent-kb");
-      fs.mkdirSync(kb, { recursive: true });
-      fs.writeFileSync(path.join(kb, "fill-score-ready.mjs"), "export {}\n", "utf8");
-      const errs = [];
-      const prevErr = console.error;
-      console.error = (...a) => errs.push(a.join(" "));
-      try {
-        warnObsoleteWrappers(wrapTmp43);
-      } finally {
-        console.error = prevErr;
-      }
-      assert(errs.some((e) => /【旧仓升级】/.test(e)), `0.7.43 warn stderr 【旧仓升级】 (got ${JSON.stringify(errs)})`);
-    } finally {
-      fs.rmSync(wrapTmp43, { recursive: true, force: true });
-    }
-
     const baseMeta43 = [
       "skill: harness-eng",
       'skill_version: "0.7.43"',
@@ -766,10 +689,6 @@ export function run(ctx) {
       fs.rmSync(batchTmp, { recursive: true, force: true });
     }
 
-    const upMd43 = upgradeCorpus();
-    assert(/## 0\.7\.42 → 0\.7\.43/.test(upMd43), "0.7.43 upgrade.md migration section");
-    assert(/【旧仓升级】/.test(upMd43) && /CI 可忽略/.test(upMd43), "0.7.43 upgrade.md last_mode + wrappers notes");
-    assert(logExists("0.7.43"), "0.7.43 _log note exists");
   }
 
   // --- e2e-16 P1: default migrate-docs · structural patches · opt-out ---
@@ -892,11 +811,7 @@ export function run(ctx) {
     }
 
     const upMd44 = upgradeCorpus();
-    assert(/## 0\.7\.43 → 0\.7\.44/.test(upMd44), "0.7.44 upgrade.md migration section");
     assert(/migrate-docs|migrate_docs|--no-migrate-docs/.test(upMd44), "0.7.44 upgrade.md migrate-docs notes");
     assert(/migrate-policy/.test(upMd44) && /真相文档/.test(upMd44), "0.7.44 distinguishes migrate-policy vs migrate-docs");
-    assert(logExists("0.7.44"), "0.7.44 _log note exists");
-    const verify44 = verifyCorpus();
-    assert(/## 0\.7\.44 增量验收/.test(verify44), "0.7.44 VERIFY section");
   }
 }

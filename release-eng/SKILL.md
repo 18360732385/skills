@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # release-eng
 
-版本：[`_meta/manifest.yaml`](_meta/manifest.yaml)（**0.4.10**；变更见 [CHANGELOG.md](CHANGELOG.md)；可移植性见 [README.md](README.md)）。
+版本：[`_meta/manifest.yaml`](_meta/manifest.yaml)（**0.4.11**；变更见 [CHANGELOG.md](CHANGELOG.md)；可移植性见 [README.md](README.md)）。
 Agent 热路径：[AGENT-INDEX.md](AGENT-INDEX.md)。一页纸：[QUICKSTART.md](QUICKSTART.md)。验收：[VERIFY.md](VERIFY.md)。烟测：`node scripts/selfcheck.mjs`。  
 CLI：`node scripts/release.mjs`（`prepare` 半自动编排 · `modes` · 脚本转发）。  
 命令前缀：文档示例统一写 `.cursor/skills/release-eng/scripts/`；在本仓自测时替换为 `release-eng/scripts/`，装到 `.agents/skills/` 等其它位置时按实际安装路径替换前缀。
@@ -34,7 +34,7 @@ Leading：`定版` · `发版单` · `发版日期` · `release-V{yyMMdd}` · `p
 
 ## 硬闸（正目标）
 
-1. **首问**：确认 **`发版日期`**（【推荐】≥提问日+2 的第一个周四）+ 发版分支 +（基线分支或 **`首次发版`（基线=`无`）**）后才进入 push-gate。版本身份 = `release-V{yyMMdd}` ← 发版日期；路径见 [modes/conventions.md](modes/conventions.md)。**首次使用**（`releases.md` 的 SQL 目录或 SQL 格式未记录）还须答完这两项并写入索引，才算首问齐。与「首次发版」无关。  
+1. **首问**：确认 **`发版日期`**（【推荐】≥提问日+2 的第一个周四）+ 发版分支 +（基线分支或 **`首次发版`（基线=`无`）**）后才进入 push-gate。版本身份 = `release-V{yyMMdd}` ← 发版日期；目录包见 [modes/conventions.md](modes/conventions.md) ②。**首次使用**（`releases.md` 的 SQL 目录或 SQL 格式未记录）还须答完这两项并写入索引，才算首问齐。与「首次发版」无关。  
 2. **逾期未归档**：进行中目录包已定版且发版日期已过 → 硬闸（先 seal）。  
 3. **push-gate**：通过后才 freeze / 问卷 / 定版 WritePlan；中止则模式结束；**预览仅会话**，勿写目录包。  
 4. **WritePlan**：写盘当且仅当过确认词（或同会话预授权）；audit 仅报告。  

@@ -13,6 +13,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { spawnSync } from "child_process";
+import { renderGuideHtml, normalizeEol, GUIDE_MD_REL, GUIDE_HTML_REL } from "./build-guide-html.mjs";
 import {
   readSkillVersion,
   readSkillRev,
@@ -37,7 +38,8 @@ function printHelp() {
 
 SSOT: _meta/manifest.yaml → version / rev
 Syncs mechanical copies + SKILL.md body version pin + known doc
-"current version" headers (+ repo root README harness-eng row).
+"current version" headers (+ repo root README harness-eng row) and regenerates
+guide/使用手册.html from guide/使用手册.md.
 Does not edit CHANGELOG / upgrade.md / stale fixtures / schema versions.`);
 }
 
@@ -194,24 +196,32 @@ function planUpdates(skillRoot, version, rev) {
     touch(rel, (t) => syncSyncMarkers(t, version, rev));
   }
 
+  // 「快速开始」（原 QUICKSTART.md）已并入 README：随正文迁入的「当前 **X**」版本钉一并同步
   touch("README.md", (t) =>
-    syncBodyVersionPins(syncDocHeaders(t, prev, version, "readme"), version, "readme")
+    syncBodyVersionPins(
+      syncDocHeaders(syncDocHeaders(t, prev, version, "readme"), prev, version, "quickstart"),
+      version,
+      "readme"
+    )
   );
-  touch("QUICKSTART.md", (t) => syncDocHeaders(t, prev, version, "quickstart"));
   touch("VERIFY.md", (t) => syncDocHeaders(t, prev, version, "verify"));
-  touch("guide/使用手册.md", (t) =>
+  touch(GUIDE_MD_REL, (t) =>
     syncBodyVersionPins(syncDocHeaders(t, prev, version, "handbook"), version, "handbook")
   );
-  touch("guide/使用手册-摘要.md", (t) =>
-    syncDocHeaders(t, prev, version, "handbook")
-  );
-  touch("guide/使用手册.html", (t) =>
-    syncBodyVersionPins(
+  // HTML 手册由 md 生成（scripts/build-guide-html.mjs）：按同步后的 md 重生成，磁盘落后即漂移（行尾差异忽略）
+  const mdNext =
+    (updates.find((u) => u.rel === GUIDE_MD_REL) || {}).next ||
+    fs.readFileSync(path.join(skillRoot, GUIDE_MD_REL), "utf8");
+  touch(GUIDE_HTML_REL, (t) => {
+    const synced = syncBodyVersionPins(
       syncDocHeaders(t, prev, version, "handbook-html"),
       version,
       "handbook-html"
-    )
-  );
+    );
+    const fresh = renderGuideHtml(mdNext, version);
+    if (normalizeEol(fresh) === normalizeEol(synced)) return synced;
+    return t.includes("\r\n") ? fresh.replace(/\n/g, "\r\n") : fresh;
+  });
 
   // Repo-root README row pin may lag SSOT badly (doc-header sync short-circuits
   // when prev === version, so this row is managed independently). Semver-only
@@ -250,6 +260,12 @@ function main() {
       `[sync-skill-version] drift vs SSOT ${version} rev ${rev} (templates was ${prev}):`
     );
     for (const u of updates) console.error(`  - ${u.rel}`);
+    if (updates.some((u) => u.rel === GUIDE_HTML_REL)) {
+      console.error(
+        `    ↳ ${GUIDE_HTML_REL} 由 scripts/build-guide-html.mjs 从 ${GUIDE_MD_REL} 生成：` +
+          "md 已改或 html 被手改；勿手改 html，重新生成即可"
+      );
+    }
     console.error(`Run: node scripts/sync-skill-version.mjs`);
     process.exit(1);
   }

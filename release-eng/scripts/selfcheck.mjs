@@ -98,7 +98,6 @@ os.tmpdir = () => TMP_BASE;
 
 const MODES = [
   "modes/prepare.md",
-  "modes/resume.md",
   "modes/audit.md",
   "modes/seal.md",
 ];
@@ -2952,9 +2951,6 @@ function runSealCheckBin(root, noteRel, extraArgs = []) {
   assert(/cancel/.test(modesOut), "040 modes lists cancel");
   assert(!/^resume\t/m.test(modesOut), "040 modes excludes resume row");
 
-  const relResume = spawnRelease(["resume"]);
-  assert(relResume.status !== 0, "040 resume subcommand fails");
-
   for (const script of [
     "release-prepare.mjs",
     "release-cancel.mjs",
@@ -3025,6 +3021,25 @@ function runSealCheckBin(root, noteRel, extraArgs = []) {
     assert(
       nm2.status !== 0 && /notes\//i.test(err),
       "040 note-merge rejects notes/ path"
+    );
+    const nmBranch = spawnSync(
+      process.execPath,
+      [
+        path.join(skillRoot, "scripts/release-note-merge.mjs"),
+        "--root",
+        tmpNotes,
+        "--note",
+        "docs/releases/notes.md",
+        "--release-branch",
+        "release/V261126",
+        "--dry-run",
+      ],
+      { encoding: "utf8" }
+    );
+    const branchErr = `${nmBranch.stderr || ""}${nmBranch.stdout || ""}`;
+    assert(
+      nmBranch.status !== 0 && /--release-date/.test(branchErr),
+      "040 note-merge rejects branch-derived identity"
     );
     void nm;
   } finally {

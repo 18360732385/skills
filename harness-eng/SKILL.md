@@ -9,13 +9,13 @@ description: >-
 
 # harness-eng
 
-版本：[`_meta/manifest.yaml`](_meta/manifest.yaml)（当前 **0.8.22**；变更见 [CHANGELOG.md](CHANGELOG.md)；可移植性见 [README.md](README.md)）。报告对照 `skill_version` + `report_schema`（版本以 [glossary.md](glossary.md) 为准；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
+版本：[`_meta/manifest.yaml`](_meta/manifest.yaml)（当前 **0.8.23**；变更见 [CHANGELOG.md](CHANGELOG.md)；可移植性见 [README.md](README.md)）。报告对照 `skill_version` + `report_schema`（版本以 [glossary.md](glossary.md) 为准；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
 
 Skill = **施工仪式**；目标仓 `AGENTS` / `.cursor/rules` / `docs` = 持久约束。  
 旁路规格只在需要时 Read。对用户优先中文；术语见 [glossary.md](glossary.md)。  
 **Agent 热路径 · 读侧路由 SSOT**：[AGENT-INDEX.md](AGENT-INDEX.md)（先索引再 Read，勿扫根目录全部 md）。  
 拓扑：`modes/` 模式规格 · `fill/` 填充家族 · `host/` 多宿主。  
-一页纸：[QUICKSTART.md](QUICKSTART.md)。验收：[VERIFY.md](VERIFY.md)；烟测：`node scripts/selfcheck.mjs`。人读手册：[guide/使用手册.html](guide/使用手册.html) / [guide/使用手册.md](guide/使用手册.md)。施工产物默认 `docs/harness-eng/`。
+一页纸：[README.md · 快速开始](README.md#快速开始)。验收：[VERIFY.md](VERIFY.md)；烟测：`node scripts/selfcheck.mjs`。人读手册：[guide/使用手册.html](guide/使用手册.html) / [guide/使用手册.md](guide/使用手册.md)。施工产物默认 `docs/harness-eng/`。
 
 **确认闸门 / 预授权**词表 SSOT：[write-plan.md](modes/write-plan.md)。  
 **全部推荐**协议 SSOT：[recommended-profile.md](modes/recommended-profile.md)。他处只指针。
@@ -33,20 +33,17 @@ Skill = **施工仪式**；目标仓 `AGENTS` / `.cursor/rules` / `docs` = 持�
 1. **探测 → 推荐包 → 提问 → WritePlan → 确认闸门 → 才写盘**（预授权例外见 write-plan）。最短路径见 QUICKSTART。
 2. 只渲染 [templates/](templates/) 与 fill 规格允许的本仓抽取；密文只从本仓已有文件抽取（先 [fill/README.md](fill/README.md)）。
 3. `MATURE` 默认 **audit**；写盘须点名 land / upgrade / resume / pipeline / fill-*。写盘入口优先 `scripts/harness.mjs`（0.7.2 起无 `land.mjs`）。
-4. 每批提问展示【推荐】；`全部推荐` 只收齐答题（[recommended-profile.md](modes/recommended-profile.md)）。
+4. 提问走预设档：`questions-next` 默认采纳推荐值 → 先紧凑展示 `adopted`（`id = value`，可一次回复逐条否决），再只问剩余题（每批≤5）；`全部推荐` 仍有效 = 接受全部推荐值（含已采纳项），只收齐答题（[recommended-profile.md](modes/recommended-profile.md)）。
 5. Windows JSON 传参：见 [write-plan.md](modes/write-plan.md#windows-json-传参gotcha-ssot)。
-6. 会话仪表盘：先按 [session-dashboard.md](modes/session-dashboard.md) 判定 **SHOW|HIDE**，**仅 SHOW 时**附四边框块（【阶段】【现状】【工作】【下一步建议】；现状仅 AI coding 可否）。可观察 SHOW 例：本轮完整出示 WritePlan（闸门决策点，**不必等确认/写盘**）；实质产出结论；用户显式读数。有目标根时优先 `node scripts/session-dash.mjs --root <TARGET> --intent engineering`。判定按**本轮**里程碑，不按「会话曾点名」。HTML 五台另见手册（`report_schema` 版本以 [glossary.md](glossary.md) 为准）。
 
 ## 模式分流（对外四支）
 
 | 支 | 含模式（内部 ID） | 规格入口 |
 |---|---|---|
-| **施工** | `land` · `resume` · `upgrade` · `seed-truths` · `backfill` | 下文 · [resume.md](modes/resume.md) · [upgrade.md](modes/upgrade.md) · [seed-truths.md](modes/seed-truths.md) · [backfill.md](modes/backfill.md) |
-| **流水线** | `pipeline` → Done 后 `pipeline-fill` | [pipeline.md](modes/pipeline.md) → [pipeline-fill.md](modes/pipeline-fill.md) |
+| **施工** | `land` · `resume` · `upgrade` · `seed-truths` · `backfill` | 下文 · [resume.md](modes/resume.md) · [upgrade.md](modes/upgrade.md) · [seed-truths.md](modes/seed-truths.md) · [backfill.md](modes/resume.md#backfill只出-writeplan) |
+| **流水线** | `pipeline` → Done 后 `pipeline-fill` | [pipeline.md](modes/pipeline.md) → [pipeline-fill.md](modes/pipeline.md#pipeline-fill流水线--填充战役) |
 | **审计 / 自证** | `audit` · `session-live` | [audit-report.md](modes/audit-report.md) · [ladder.md](modes/ladder.md) · [session-live.md](modes/session-live.md) |
 | **填充** | `fill-score` / `fill-morph` / `fill-gate` · `fill-plan` · `fill-truths-agents` · `fill-truths` · `fill-mcp` | [fill/README.md](fill/README.md) · [fill-score.md](fill/fill-score.md) |
-
-legacy / 脚本：`fill-truths-auto`（**已归档**：脚本已于 0.7.50 删除、对话不推荐 → [archive/fill-truths-auto/](archive/fill-truths-auto/INDEX.md)）· `fill-calibrate-live` · `fill-report-html` → 见 [AGENT-INDEX.md](AGENT-INDEX.md) 与 [fill/README.md](fill/README.md)。
 
 未指定：`MATURE`→audit；`PARTIAL`/已有 meta 未满阶→**resume**；**大仓首次**→**pipeline**（L4，`fill_engine=agents`）；否则→land（大仓默认 L4）。  
 **对外三档**阶梯：**协作入口**(L0) · **契约与回流**(L1–L2) · **门禁·工具·SSOT**(L3–L5)；细阶 L0–L5 见 [glossary.md](glossary.md) / [ladder.md](modes/ladder.md)。
@@ -64,14 +61,14 @@ legacy / 脚本：`fill-truths-auto`（**已归档**：脚本已于 0.7.50 删�
 ```
 - [ ] 1 定根 + Fingerprint（detect.md）；多根则确认 Q_TARGET_ROOT
 - [ ] 2 判定类型；输出 RecommendedProfile（recommended-profile.md）
-- [ ] 3 条件提问（优先 questions-next.mjs + questions.yaml；失败再 Read questions.md；每批≤5；可「全部推荐」）
+- [ ] 3 条件提问（优先 questions-next.mjs + questions.yaml；失败再 Read recommended-profile.md；每批≤5；可「全部推荐」）
 - [ ] 4 WritePlan（白话摘要 + 预览）— 等待确认（闸门见 write-plan.md）
 - [ ] 5 确认后 `scripts/harness.mjs --confirm 确认写入`（`--mode land`；L5/`agent_config` 走 sync，勿直渲生成宿主路径；非 L5 委托 render）。已落盘预授权的后续轮次可省略 `--confirm`。空仓 on_exists=fail；半成品改 resume 语义 on_exists=skip
 - [ ] 6 ladder 自检；写/合并 harness-meta（skill_version 与 manifest 一致）
 - [ ] 7 分级移交 TODO（P1：若团队有主题流程控制器 → 新会话其 init/start（别名如 feature-eng），否则本 skill Done 即可；P1：精填分册 AGENTS；P1：Pn 回流 / 路径速查 / Never do↔Pn；若 Q_APIFOX：设 APIFOX_PROJECT_ID）
 ```
 
-细节链：Read [detect.md](modes/detect.md) → [questions.yaml](questions.yaml) / [questions.md](modes/questions.md) → [write-plan.md](modes/write-plan.md) + [prefill.md](modes/prefill.md) → **harness.mjs** → [ladder.md](modes/ladder.md)。
+细节链：Read [detect.md](modes/detect.md) → [questions.yaml](questions.yaml) / [questions.md](modes/recommended-profile.md#提问批次与回退) → [write-plan.md](modes/write-plan.md) + [prefill.md](modes/write-plan.md#安全预填) → **harness.mjs** → [ladder.md](modes/ladder.md)。
 
 ## 硬闸门（正目标）
 
@@ -105,4 +102,4 @@ legacy / 脚本：`fill-truths-auto`（**已归档**：脚本已于 0.7.50 删�
 读侧路由 SSOT 在 [AGENT-INDEX.md](AGENT-INDEX.md)（必读≤8 + 按支按需表）。高频指针：写盘/预授权 → [write-plan.md](modes/write-plan.md)；**打分 / score-policy / 覆盖裁决** → [fill-score.md](fill/fill-score.md)；AI 工具面 / 多宿主 → [ai-tools.md](host/ai-tools.md) · [domain-extend.md](modes/domain-extend.md)。
 
 旁路脚本：`scripts/fill-calibrate-live.mjs`（live 校准）· `scripts/fill-report-html.mjs`（HTML 报告，score 后【推荐】），`--help` 自查。  
-写盘入口：**`scripts/harness.mjs`**（`--mode land|resume|upgrade|pipeline-skeleton|refresh|backfill`；以 `--help` 为准；L5 拒直渲生成宿主路径；内部 `render.mjs` 勿当 Agent 主路径）。`backfill` 只出 WritePlan、不写盘（[backfill.md](modes/backfill.md)）；`refresh` 重建 inventory+score。
+写盘入口：**`scripts/harness.mjs`**（`--mode land|resume|upgrade|pipeline-skeleton|refresh|backfill`；以 `--help` 为准；L5 拒直渲生成宿主路径；内部 `render.mjs` 勿当 Agent 主路径）。`backfill` 只出 WritePlan、不写盘（[backfill.md](modes/resume.md#backfill只出-writeplan)）；`refresh` 重建 inventory+score。

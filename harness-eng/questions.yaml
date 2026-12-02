@@ -1,12 +1,27 @@
 # questions.yaml — machine-readable question tree (harness-eng 0.2.5+)
-# Agent: prefer `node scripts/questions-next.mjs --answers <json>`; fallback Read questions.md
+# Agent: prefer `node scripts/questions-next.mjs --answers <json>`; fallback Read modes/recommended-profile.md
 
-version: "0.8.22"
+version: "0.8.23"
 
 all_recommend_phrases:
   - 全部推荐
   - 全用推荐
   - 全部选择推荐选项
+
+# 预设档永不自动采纳的题（questions-next 默认 --adopt-recommended）：
+# 写入范围 / 本轮意图 / 团队策略 / 授权 / 真密处理——推荐值只展示，必须由人回答。
+# 其余题只要有推荐值就采纳（adopted[]）；推荐值为空的题同样照问。
+always_ask:
+  - Q_TARGET_ROOT
+  - Q_MODE
+  - Q_WHY
+  - Q_COEXIST
+  - Q_GATE_PROFILE
+  - Q_MCP_EXAMPLE
+  - Q_SECRETS_HANDOFF
+  - Q_MCP_TRACKING
+  - Q_PREAUTH
+  - Q_FILL_MCP_PROFILE
 
 batches:
   - id: batch-0-global
@@ -177,7 +192,6 @@ batches:
           - { value: strict, label: strict（推荐·大仓/新仓）, recommended: true }
           - { value: gold, label: gold（高门槛·贴顶后升档） }
           - { value: mature_compat, label: mature_compat（厚成熟仓·acceptance 金标 + drift 不阻断） }
-          - { value: legacy, label: legacy（仅骨架+覆盖+语义+Plan） }
         recommended: strict
 
   - id: batch-1-partial
@@ -310,7 +324,6 @@ batches:
           - { value: strict, label: strict（推荐）, recommended: true }
           - { value: gold, label: gold（高门槛） }
           - { value: mature_compat, label: mature_compat（厚成熟仓） }
-          - { value: legacy, label: legacy }
         recommended: strict
       - id: Q_HOOK
         text: 是否启用 commit 软提醒（不拦截）？
@@ -379,7 +392,6 @@ batches:
         when_mode: [pipeline, fill-truths, fill-truths-agents]
         options:
           - { value: agents, label: agents 多Agent+fill-plan精填, recommended_when: "large_repo" }
-          - { value: hybrid, label: hybrid 可选薄草稿+Agent }
         recommended_when: "large_repo"
         recommended: agents
       - id: Q_FILL_GOLD
@@ -451,7 +463,6 @@ batches:
           - { value: strict, label: strict（推荐·大仓/新仓）, recommended: true }
           - { value: gold, label: gold（高门槛·贴顶后升档） }
           - { value: mature_compat, label: mature_compat（厚成熟仓·acceptance 金标 + drift 不阻断） }
-          - { value: legacy, label: legacy（仅骨架+覆盖+语义+Plan，同 0.2.28） }
         recommended: strict
       - id: Q_FILL_REPORT
         text: fill-score Markdown 报告是否写入 docs/harness-eng/fill-score-latest.md？

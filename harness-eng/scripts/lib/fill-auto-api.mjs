@@ -1,5 +1,5 @@
 /**
- * Shared API endpoint markdown extraction (used by fill-truths-auto / fill-merge --auto-fill).
+ * Shared API endpoint markdown extraction (used by fill-merge --auto-fill).
  */
 import fs from "fs";
 import path from "path";

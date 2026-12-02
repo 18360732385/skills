@@ -29,10 +29,9 @@ detect 结束后、提问开始前，必须向用户展示一块 **推荐包**�
 | `fill_mcp_first` | 用户走 fill / pipeline / 含 db·redis 域 → 默认 **是**（先装配 MCP 再 fill-truths） |
 | `fill_mcp_profile` | 填充实据主环境默认 **`test`**（`Q_FILL_MCP_PROFILE`）；无 test 凭证再回退 dev |
 | `ready_coverage` | 开干覆盖率缺省 **0.8**（`Q_READY_COVERAGE`）；写入 meta；有 score-policy 时作域目标回退（见 glossary「覆盖裁决」）；**与 `domain_caps` 无关** |
-| `gate_profile` | 大仓 / pipeline /「全部推荐」→ **strict**（`Q_GATE_PROFILE`）；契约贴顶后可显式 **gold**；演示/兼容 → `legacy`；已有 score-policy 未写本字段 → 运行时按 **strict** |
+| `gate_profile` | 大仓 / pipeline /「全部推荐」→ **strict**（`Q_GATE_PROFILE`）；契约贴顶后可显式 **gold**；厚成熟仓 → `mature_compat`；无 score-policy 文件时缺省 **strict**；已有 score-policy 未写本字段 → 运行时按 **strict** |
 | `score_policy` | 大仓【推荐】写入 `docs/harness-eng/score-policy.yaml`（`coverage_mode=all_domains`，targets=0.8，`gate_profile=strict`）；**coverage_ready / 开干 gate 以此为准** |
 | `fill_depth` | 恒为 **完整档**（无选项） |
-| `fill_engine` | 默认 **agents**（多 Agent + fill-plan）；`hybrid` 仅用户要薄草稿时；`auto` 已归档移除 |
 | `fill_gold` | 大仓 / pipeline → 默认 **是**（金标批次 + 强制 `sample_n`） |
 | 宿主对齐 | 已选 `ai_tools` 与入口/镜像交叉校验；缺失时推荐包脚注「补 render / land 镜像」 |
 
@@ -56,10 +55,63 @@ detect 结束后、提问开始前，必须向用户展示一块 **推荐包**�
 （或逐题选 A/B…；自定义工具请写「工具名=…; 入口路径=…」；写盘前仍需对 WritePlan 回复「确认写入」等）
 ```
 
-## 「全部推荐」协议（SSOT）
+## 预设档：默认采纳推荐值，只问 `always_ask`（SSOT）
 
-本文件为「全部推荐」协议唯一正文；questions / SKILL / QUICKSTART 只指针到此。
+本文件为提问预设 /「全部推荐」协议唯一正文；questions / SKILL / QUICKSTART 只指针到此。  
+`questions-next` 默认 `--adopt-recommended`：探测能撑腰的推荐值直接采纳，只把其余题交给人。
 
-1. 用户回复 `全部推荐` / `全用推荐` / `全部选择推荐选项` → 本批**未回答**题采用推荐包；已明确回答的题不覆盖。
-2. 只收齐答题；写盘仍须 WritePlan，并过 [write-plan.md](write-plan.md) 闸门。
-3. 若推荐包某字段无法推断 → 该字段仍须单题追问（≤5/批）。
+1. **跑**：`node scripts/questions-next.mjs --root <TARGET> --answers answers.json`（answers 带 Fingerprint 的 `signals`；不带则所有 `S_*` 按未命中）。输出两块：`adopted: [{ id, value, reason }]`（已采纳）与 `questions`（仍要问的题，≤5/批，形状不变）。
+2. **展示 adopted**：紧凑列 `id = value`（`reason` 只在用户问或否决时展开），并提示「一次回复即可逐条否决」；用户未否决的行按推荐值计入已答。
+3. **只问剩余题**：`questions` 非空才提问（每批 ≤5）；为空则本批不问，直接下一批。用户仍可回复 `全部推荐` / `全用推荐` / `全部选择推荐选项`：= 接受**全部**推荐值（含已采纳的 `adopted`），只收齐答题；已明确回答的题不覆盖。
+4. **`always_ask`**（[questions.yaml](../questions.yaml) 顶层键，输出原样回显）里的题永不采纳，推荐值只展示：策略 / 授权 / 真密处理（`Q_GATE_PROFILE` · `Q_PREAUTH` · `Q_MCP_TRACKING` · `Q_MCP_EXAMPLE` · `Q_SECRETS_HANDOFF`）、写入范围与意图（`Q_TARGET_ROOT` · `Q_MODE` · `Q_WHY`）等。推荐值为空的题（含未探测到 AI 工具的 `Q_AI_TOOL = []`）同样照问。
+5. 只收齐答题；写盘仍须 WritePlan，并过 [write-plan.md](write-plan.md) 闸门。`Q_PREAUTH` 永不采纳：`全部推荐` 也不会把它收成已授权。
+6. 要逐题全问：加 `--no-adopt`（恢复「每题展示【推荐】」，输出与旧版一致）。
+
+## 提问批次与回退
+
+原则：每批最多 5 题；能从指纹推断的直接采纳（见上「预设档」），其余题展示【推荐】再确认。  
+提问前 Read [glossary.md](../glossary.md) 相关行，并用中文简述阶梯/模式。  
+detect 后先展示 [RecommendedProfile](recommended-profile.md)；引导「不确定请回复：**全部推荐**」。
+
+### 机器可读 SSOT
+
+- 完整题库：[questions.yaml](../questions.yaml)
+- 下一批驱动：
+
+```bash
+node -e "require('fs').writeFileSync('answers.json', JSON.stringify({type:'NEW_CODE_NO_HARNESS',mode:'pipeline',ladder:'L4',large_repo:true}), 'utf8')"
+node scripts/questions-next.mjs --answers answers.json
+# 答完后把 answered / answered_batches 写回 answers.json 再跑，直到 done=true
+```
+
+Windows 不要把 JSON 直接放进命令行，也不要用 PowerShell `>` / `Out-File` 写这个文件。读取端接受 UTF-8 与 UTF-16（含 BOM）。细节见 [write-plan.md](write-plan.md#windows-json-传参gotcha-ssot)。
+
+Agent **优先**跑脚本展示本批题目；脚本失败时再读本文件摘要。
+
+### 批次速览
+
+| 批次 | 何时 | 要点 |
+|---|---|---|
+| `batch-0-global` | 总是 | `Q_TARGET_ROOT` / `Q_MODE` / `Q_LADDER` |
+| `batch-1-new` (+b) | NEW_EMPTY / NEW_CODE_NO_HARNESS | `Q_CONTRACT`（ladder 之后）/ 名/描述/分册/栈/globs → rule14/seed/`Q_GATE_PROFILE`/AI 工具 |
+| `batch-1-partial` | PARTIAL / resume | 缺口表、AGENTS/rules/docs merge |
+| `batch-1-mature` | MATURE | 【推荐】先 audit |
+| `batch-1-foreign` | FOREIGN | 共存策略 → [foreign-playbook.md](foreign-playbook.md) |
+| `batch-2-contracts` | PARTIAL 按需 | 拆 API、启用 db、SQL glob、mcp 警告 |
+| `batch-3-l3l4` | L3/L4 | `Q_CODE_PREFIXES` / `Q_HOOK` / `Q_MCP` |
+| `batch-seed-truths` | seed-truths | `Q_SEED_DOMAINS` / `Q_SEED_NAMES` |
+| `batch-fill` | fill-* / pipeline | `Q_FILL_ENGINE`(agents【推荐】) / 域/模块/MCP 先行/报告；**完整档**唯一 |
+
+`Q_AI_TOOL` 选项与写入 params 见 [ai-tools.md](../host/ai-tools.md)。含 **Codex** 时对齐程度为 **高（推荐纪律 B）**（未探测不进「全部推荐」）；L5 `sync.mjs` 发出原生 rules/hooks/MCP/skills，**不做** `.mdc` 镜像（见 [adapters/codex.md](../templates/ai-tools/adapters/codex.md)）。无探测时「全部推荐」的 `ai_tools` 为 `[]`，须追问一次，**不**默认 Cursor。
+大仓 / pipeline 默认 `Q_LADDER=L4`（见 [recommended-profile.md](recommended-profile.md)）。  
+`Q_MODULES` → manifest：`solo`→`agents-root-solo`；`few`/`all`→`agents-root`+`agents-module`。  
+`Q_MODULE_AGENTS`：`auto`【前后端 monorepo 推荐】/ `default` / `spring` / `frontend` → `params.module_agents_template`；render **按目录探测**（pom→spring、package.json→frontend），全局 spring 不会盖住 frontend 分册。`questions-next` 截断时带 `remaining`/`truncated`。  
+`Q_FRONTEND_RULE` / `S_FRONTEND`+域含 `api` → 【推荐】`placeholders.GLOB_API` 追加前端契约包 globs（见 [recommended-profile.md](recommended-profile.md) / [detect.md](detect.md)）；与 rule 101、api `hook_code` regex 同剖面。  
+`Q_RULE14=true` → params `include_optional` 含 `"rule-14"`（**数组**，勿写布尔进 render params）。  
+`Q_APIFOX=true` → `include_optional` 追加 `openapi-md-to-openapi` / `openapi-sync` / `openapi-import` / `openapi-readme` / `openapi-env-example` / `openapi-generated-readme`，且 `openapi_bridge: true`（soft-gate 注入 `OPENAPI_BRIDGE_TIP`）。  
+resume 写盘：`on_exists=skip`（见 [resume.md](resume.md)）。  
+fill 确认协议见 [fill.md](../fill/README.md#闸门)。
+
+`MATURE` + 未指定 mode → 【推荐】`audit`。  
+`PARTIAL` / 有 meta 未满阶 → 【推荐】`resume`。
+大仓首次 → 【推荐】`pipeline`（L4 + agents）。

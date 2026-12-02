@@ -28,7 +28,7 @@ node scripts/harness.mjs --check-freshness --root <TARGET>
 4. 再跑 `--check-freshness` 应为 OK；检查 `.trae/rules/*.md` 顶部是否有 YAML `alwaysApply` / `globs`（不是正文引用块）
 5. **重开** Trae 会话后再验规则面板 / 注入（见第 1 节）
 
-未做本步时，T-P0-1 磁盘侧会 FAIL，即使技能仓 tmpl 已修。详见 [conflict-policy.md](../modes/conflict-policy.md) · [QUICKSTART.md](../QUICKSTART.md)。
+未做本步时，T-P0-1 磁盘侧会 FAIL，即使技能仓 tmpl 已修。详见 [conflict-policy.md](../modes/conflict-policy.md) · [README.md · 快速开始](../README.md#快速开始)。
 
 ## 1. Rules：Apply to Specific Files
 

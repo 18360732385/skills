@@ -92,7 +92,7 @@ export function applyMatureCompatGateDefaults(gate, explicit = {}) {
  * 0.7.30 NEW-12: re-apply gate_profile defaults (shared by loadScorePolicy + CLI --gate-profile).
  * Gold clears strict fingerprints (morph_floor 75 / todo_scan truths) so applyGoldGateDefaults can fill.
  * @param {object} policy  mutable score-policy object ({ gate, coverage_targets, coverage_mode, ... })
- * @param {"strict"|"gold"|"legacy"|"mature_compat"|string} profile
+ * @param {"strict"|"gold"|"mature_compat"|string} profile anything else normalizes to strict
  * @param {{ explicit?: object, coverageModeFromFile?: boolean }} [opts]
  * @returns {object} policy
  */
@@ -121,10 +121,10 @@ export function reapplyGateProfile(policy, profile, opts = {}) {
     }
     if (gate.template_completeness_min === 95) delete gate.template_completeness_min;
     p.gate = applyMatureCompatGateDefaults(gate, explicit);
-  } else if (profile === "strict") {
-    p.gate = applyStrictGateDefaults(gate, explicit);
   } else {
-    p.gate = gate;
+    // strict, and any unknown profile (normalized, with a warning) — there is no "off" profile
+    p.gate_profile = normalizeGateProfile(profile);
+    p.gate = applyStrictGateDefaults(gate, explicit);
   }
   return p;
 }
@@ -316,14 +316,36 @@ export function checkEntryReady(root) {
   return { ok: files.length === 0, files: [...new Set(files)] };
 }
 
+/** Closed set of gate profiles. Anything else (including a missing value) is `strict`. */
+export const GATE_PROFILES = Object.freeze(["strict", "gold", "mature_compat"]);
+
+/** Retired profile values and what they mean now. `legacy` used to switch the gate off. */
+export const RETIRED_GATE_PROFILE_ALIASES = Object.freeze({ legacy: "mature_compat" });
+
+export function normalizeGateProfile(profile) {
+  const p = String(profile == null ? "" : profile).trim();
+  if (GATE_PROFILES.includes(p)) return p;
+  const alias = RETIRED_GATE_PROFILE_ALIASES[p];
+  if (alias) {
+    console.error(
+      `harness: gate_profile "${p}" 已退役，按 ${alias} 处理（请把 score-policy.yaml 改为 ${alias}）`
+    );
+    return alias;
+  }
+  if (p) {
+    console.error(
+      `harness: 未知 gate_profile "${p}"，按 strict 处理（可选：${GATE_PROFILES.join(" | ")}）`
+    );
+  }
+  return "strict";
+}
+
 /**
  * Evaluate strict/gold gate extras for ai_coding_ready.
  * @returns {{ active: boolean, ok: boolean, blockers: string[], checks: object }}
  */
 export function evaluateAiCodingGate(report, policy, gold) {
-  const profile = policy.gate_profile || "legacy";
-  const active =
-    profile === "strict" || profile === "gold" || profile === "mature_compat";
+  const profile = normalizeGateProfile(policy.gate_profile);
   const checks = {
     gate_profile: profile,
     morph_floor_ok: null,
@@ -335,9 +357,6 @@ export function evaluateAiCodingGate(report, policy, gold) {
     todo_scan: null,
     frontend_coverage: null,
   };
-  if (!active) {
-    return { active: false, ok: true, blockers: [], checks };
-  }
   const g = policy.gate || {};
   const blockers = [];
   // strict / mature_compat: AGENTS Commands/Critical 不得仍是 TODO

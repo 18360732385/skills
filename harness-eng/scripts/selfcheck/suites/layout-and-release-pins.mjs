@@ -10,6 +10,7 @@ import fs from "fs";
 import path from "path";
 import { CURRENT_REPORT_SCHEMA } from "../../lib/score-history.mjs";
 import { createSelfcheckHelpers } from "../../lib/selfcheck/helpers.mjs";
+import { renderGuideHtml, normalizeEol } from "../../build-guide-html.mjs";
 
 export function run(ctx) {
   const {
@@ -19,10 +20,8 @@ export function run(ctx) {
   VER_RE,
   EXPECTED,
   runNode,
-  listVersionLogFiles,
   logRoot,
   logExists,
-  readLog,
   hasLogRoot,
   readDoc,
   verifyCorpus,
@@ -205,26 +204,10 @@ export function run(ctx) {
   }
 
   const changelogIndex = fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8");
-  const changelog = listVersionLogFiles(logRoot)
-    .map((p) => fs.readFileSync(p, "utf8"))
-    .join("\n");
   assert(!/_log[\/\\]/.test(changelogIndex), "CHANGELOG purged of _log paths");
-  for (const ver of ["0.5.2","0.5.3","0.5.4","0.5.5","0.5.6","0.5.7","0.5.8","0.5.9","0.5.10"]) {
-    assert(logExists(ver), `_log has ${ver}`);
-    assert(changelogIndex.includes(`| ${ver} |`), `CHANGELOG index row ${ver}`);
-  }
   assert(!/^## 0\.5\.10/m.test(changelogIndex), "hot CHANGELOG dropped 0.5.x ## sections");
-  for (const ver of [
-    "0.6.2","0.6.3","0.6.4","0.6.5","0.6.6","0.6.7","0.6.8-dev",
-    "0.7.0","0.7.2","0.7.3","0.7.4","0.7.5","0.7.6","0.7.7","0.7.8","0.7.9",
-    "0.7.10","0.7.11","0.7.12","0.7.14","0.7.15","0.7.16","0.7.20","0.7.21",
-    "0.7.22","0.7.23","0.7.24","0.7.25","0.7.26", EXPECTED,
-  ]) {
-    assert(logExists(ver), `_log has ${ver}`);
-    assert(changelogIndex.includes(`| ${ver} |`), `CHANGELOG index row ${ver}`);
-  }
-  assert(!/# 0\.6\.7[^\n]*-dev/.test(readLog("0.6.7")), "CHANGELOG formal 0.6.7 no -dev");
-  assert(!hasLogRoot || /Codex P0|增量解冻/.test(changelog), "CHANGELOG Codex P0 Chinese entry");
+  assert(logExists(EXPECTED), `_log has ${EXPECTED}`);
+  assert(changelogIndex.includes(`| ${EXPECTED} |`), `CHANGELOG index row ${EXPECTED}`);
 
   // --- acceptance empty examples ---
   const acceptSrc = fs.readFileSync(
@@ -328,7 +311,7 @@ export function run(ctx) {
   );
   assert(/分层 ready · 金标[\s\S]*?formula_ceiling/.test(glossary), "glossary folds formula into ready table");
 
-  const quick = fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8");
+  const quick = fs.readFileSync(path.join(skillRoot, "README.md"), "utf8");
   assert(!/`按计划执行`/.test(quick), "QUICKSTART does not restate gate full list");
   assert(/write-plan\.md/.test(quick), "QUICKSTART points to write-plan");
 
@@ -374,11 +357,6 @@ export function run(ctx) {
     !fs.existsSync(path.join(skillRoot, "archive/selfcheck/selfcheck-0.5.1.mjs")),
     "0.5.1 selfcheck not in archive hot pack"
   );
-  {
-    const hist = path.join(logRoot, "selfcheck-legacy");
-    assert(!hasLogRoot || fs.existsSync(path.join(hist, "selfcheck-0.5.1.mjs")), "_log keeps 0.5.1 selfcheck");
-    assert(!hasLogRoot || fs.existsSync(path.join(hist, "selfcheck-0.4.0.mjs")), "_log keeps 0.4.0 selfcheck");
-  }
   assert(
     fs.existsSync(path.join(skillRoot, "archive/selfcheck/legacy/INDEX.md")),
     "legacy selfcheck INDEX"
@@ -395,11 +373,6 @@ export function run(ctx) {
     "archive README no stale 0.3 hot-path line"
   );
   assert(
-    !hasLogRoot ||
-      fs.existsSync(path.join(logRoot, "docs/VERIFY-history-through-0.2.27.md")),
-    "VERIFY history 0.2.27 in _log"
-  );
-  assert(
     !fs.existsSync(path.join(skillRoot, "archive/VERIFY-history-through-0.2.27.md")),
     "VERIFY 0.2.27 not in harness-eng/archive pack"
   );
@@ -407,16 +380,9 @@ export function run(ctx) {
   assert(new RegExp(`验收记录（${VER_RE}）`).test(verifyMd) && new RegExp(`当前 \\*\\*${VER_RE}\\*\\*`).test(verifyMd), `VERIFY is ${EXPECTED}`);
   assert(!/当前 \*\*0\.6\.4\*\*/.test(verifyMd), "VERIFY current pin not leftover 0.6.4");
   assert(!/当前 \*\*0\.6\.3\*\*/.test(verifyMd), "VERIFY current pin not leftover 0.6.3");
-  assert(/session-dashboard/.test(verifyMd), "VERIFY mentions session-dashboard");
   assert(!/## 0\.2\.18 增量验收/.test(verifyMd), "VERIFY dropped historical increment tables");
 
-  assert(
-    !hasLogRoot || fs.existsSync(path.join(logRoot, "docs/VERIFY-history-through-0.6.0.md")),
-    "VERIFY 0.6 history in _log"
-  );
-  assert(/VERIFY-history-through-0\.6\.0/.test(verifyMd), "VERIFY points to 0.6 history archive");
   assert(!/_log[\/\\]/.test(verifyMd), "VERIFY purged of _log paths");
-  assert(/历史增量/.test(verifyMd), "VERIFY has history stub section");
 
 
   const readme = fs.readFileSync(path.join(skillRoot, "README.md"), "utf8");
@@ -429,7 +395,7 @@ export function run(ctx) {
   assert(/archive\/selfcheck/.test(readme), "README points archive selfcheck");
 
   const handbookMd = fs.readFileSync(path.join(skillRoot, "guide", "使用手册.md"), "utf8");
-  const quickstartMd = fs.readFileSync(path.join(skillRoot, "QUICKSTART.md"), "utf8");
+  const quickstartMd = fs.readFileSync(path.join(skillRoot, "README.md"), "utf8");
   const ladderMd = readDoc("ladder.md");
   assert(new RegExp(`版本：\\*\\*${VER_RE}\\*\\*`).test(handbookMd), `使用手册.md version ${EXPECTED}`);
   assert(new RegExp(`当前 \\*\\*${VER_RE}\\*\\*`).test(quickstartMd), `QUICKSTART version ${EXPECTED}`);
@@ -447,12 +413,41 @@ export function run(ctx) {
   assert(!/当前文档按 \*\*\d+\.\d+\.\d+\*\*/.test(handbookMd), "使用手册.md Q12 no hard version pin");
   assert(!/（当前 <strong>\d+\.\d+\.\d+<\/strong>）/.test(handbookHtml), "使用手册.html Q12 no hard version pin");
   assert(/文首版本钉/.test(handbookMd) && /文首版本钉/.test(handbookHtml), "handbook Q12 MD↔HTML 文首版本钉");
-  assert(/双维护/.test(handbookMd) && /双维护/.test(handbookHtml), "handbook MD↔HTML dual-maintain wording");
+  // HTML 手册由 scripts/build-guide-html.mjs 从 md 生成（单一来源）：
+  // (a) 重新生成结果须与磁盘一致；(b) ##/### 标题全部出现，<table> 数与 md 表格数一致
+  assert(
+    normalizeEol(renderGuideHtml(handbookMd, EXPECTED)) === normalizeEol(handbookHtml),
+    "使用手册.html matches build-guide-html regeneration from 使用手册.md"
+  );
+  const escHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const handbookLines = handbookMd.split(/\r?\n/);
+  const handbookHeads = handbookLines
+    .filter((l) => /^#{2,3} /.test(l))
+    .map((l) => l.replace(/^#{2,3} /, "").trim());
+  const missingHeads = handbookHeads.filter((h) => !handbookHtml.includes(escHtml(h)));
+  assert(
+    missingHeads.length === 0,
+    missingHeads.length
+      ? `使用手册.html missing ##/### headings: ${missingHeads.join(" ; ")}`
+      : "使用手册.html has every ##/### heading of 使用手册.md"
+  );
+  let mdTables = 0;
+  for (let i = 0; i + 1 < handbookLines.length; i++) {
+    if (/^\s*\|/.test(handbookLines[i]) && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(handbookLines[i + 1])) {
+      mdTables++;
+    }
+  }
+  const htmlTables = (handbookHtml.match(/<table/g) || []).length;
+  assert(
+    htmlTables === mdTables,
+    htmlTables === mdTables
+      ? "使用手册.html <table> count matches 使用手册.md tables"
+      : `使用手册.html <table> count ${htmlTables} ≠ 使用手册.md tables ${mdTables}`
+  );
   assert(!/两边 `version` 当前 \*\*\d+\.\d+\.\d+\*\*/.test(readme), "README no hard dual-manifest version pin");
   assert(/维护者验收/.test(readme), "README VERIFY audience label");
   for (const [label, text] of [
     ["SKILL.md", skill],
-    ["modes/session-dashboard.md", readDoc("session-dashboard.md")],
     ["guide/使用手册.md", handbookMd],
   ]) {
     assert(!/report_schema[^0-9]{0,20}0\.4\.[012]/.test(text), `${label} no stale report_schema pin`);
@@ -471,12 +466,10 @@ export function run(ctx) {
     const docRoots = [
       "SKILL.md",
       "README.md",
-      "QUICKSTART.md",
       "AGENT-INDEX.md",
       "glossary.md",
       "CHANGELOG.md",
       "VERIFY.md",
-      "modes/README.md",
       "fill/README.md",
       "host/README.md",
     ];
@@ -500,10 +493,8 @@ export function run(ctx) {
     }
   }
   assert(/落地后常见产物/.test(quickstartMd), "QUICKSTART has artifacts section");
-  const handbookSummary = fs.readFileSync(path.join(skillRoot, "guide", "使用手册-摘要.md"), "utf8");
   for (const [label, text] of [
     ["使用手册.md", handbookMd],
-    ["使用手册-摘要.md", handbookSummary],
     ["QUICKSTART.md", quickstartMd],
     ["README.md", readme],
   ]) {
@@ -514,33 +505,22 @@ export function run(ctx) {
     assert(!/tree\/V0\.6\.X\/harness-eng/.test(text), `${label} install URL not V0.6.X`);
   }
   assert(!/重启 Cursor/.test(readme), "README no restart Cursor");
-  assert(/6\.0 对话内会话仪表盘/.test(handbookMd), "使用手册.md session dashboard section");
-  assert(/详情请查询仪表盘/.test(handbookMd), "使用手册.md session dashboard footer copy");
   assert(/L0–L5/.test(quickstartMd), "QUICKSTART audit L0-L5");
   assert(/^# 阶梯 L0–L5/m.test(ladderMd), "ladder title L0-L5");
   assert(/sync-hosts\.md/.test(handbookMd), "使用手册.md links sync-hosts");
   assert(/4\.4 0\.5\.2\+ 多宿主对齐/.test(handbookMd), "使用手册.md has 0.5.2 multi-host section");
   assert(/协议族/.test(handbookMd), "使用手册.md hooks protocol family table");
 
-  assert(fs.existsSync(docPath("pipeline-fill.md")), "pipeline-fill.md exists");
   assert(fs.existsSync(docPath("upgrade.md")), "upgrade.md exists");
   assert(/## Done/.test(readDoc("upgrade.md")), "upgrade has Done");
   assert(
     !/^## 0\.7\.6[0-2] →/m.test(readDoc("upgrade.md")),
     "upgrade.md keeps 0.8.x + 0.7.63 bridge only"
   );
-  assert(
-    /upgrade-history-through-0\.7\.62\.md/.test(readDoc("upgrade.md")),
-    "upgrade.md points 0.7 history archive"
-  );
-  assert(
-    fs.existsSync(path.join(skillRoot, "archive/upgrade-history-through-0.7.62.md")),
-    "upgrade history archive exists"
-  );
   assert(/骨架战役/.test(pipeline), "pipeline is skeleton campaign");
   assert(/填充 MCP 闸/.test(pipeline), "pipeline has fill MCP gate");
   assert(/停留骨架/.test(pipeline), "pipeline positive stay-skeleton");
-  assert(/填充 MCP 闸/.test(readDoc("pipeline-fill.md")), "pipeline-fill has fill MCP gate");
+  assert(/填充 MCP 闸/.test(readDoc("pipeline.md")), "pipeline-fill has fill MCP gate");
   assert(/填充 MCP 闸/.test(fillMcpGate), "fill-mcp defines gate");
   assert(/S_ENV_PROFILES/.test(readDoc("detect.md")), "detect has S_ENV_PROFILES");
   assert(/MCP 矩阵/.test(readDoc("detect.md")), "detect has MCP matrix");

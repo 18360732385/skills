@@ -17,7 +17,7 @@ import { normalizeWarnings } from "../../lib/exit-codes.mjs";
 import { decideWriteAuth, readPreauth, applyPreauth } from "../../lib/write-confirm.mjs";
 
 export function run(ctx) {
-  const { skillRoot, assert, runNode, upgradeCorpus, logExists } = ctx;
+  const { skillRoot, assert, runNode, upgradeCorpus } = ctx;
 
   // --- hook candidate · skill seed drift · sync zero-plan / legacy skill notes ---
   {
@@ -121,13 +121,9 @@ export function run(ctx) {
       "0.8.16 hook candidate mode wired"
     );
     assert(
-      /无独立 CLI/.test(fs.readFileSync(path.join(skillRoot, "fill/fill-gate.md"), "utf8")),
+      /无独立 CLI/.test(fs.readFileSync(path.join(skillRoot, "fill/fill-score.md"), "utf8")),
       "0.8.16 fill-gate documents no standalone CLI"
     );
-    assert(/\| 0\.8\.16 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.16 CHANGELOG");
-    assert(/0\.8\.16 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.16 VERIFY.md");
-    assert(/0\.8\.15 → 0\.8\.16/.test(upgradeCorpus()), "0.8.16 upgrade.md");
-    assert(logExists("0.8.16"), "0.8.16 _log note exists");
   }
 
   // --- host hooksPath override · inventory warnings · stable ids · entity-only · preauth TTL ---
@@ -599,9 +595,5 @@ export function run(ctx) {
       "0.8.17 rev1 mcp README drops non-generated .qoder/mcp.json"
     );
 
-    assert(/\| 0\.8\.17 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.17 CHANGELOG");
-    assert(/0\.8\.17 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.17 VERIFY.md");
-    assert(/0\.8\.16 → 0\.8\.17/.test(upgradeCorpus()), "0.8.17 upgrade.md");
-    assert(logExists("0.8.17"), "0.8.17 _log note exists");
   }
 }

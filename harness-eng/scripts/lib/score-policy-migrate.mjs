@@ -1,6 +1,7 @@
 /**
- * 0.7.0: field-level migrate of legacy morph_floor defaults in score-policy.yaml.
- * Does not wipe other keys. Old fingerprints: strict 60 → 75; gold 90 → 95.
+ * migrateScorePolicyFile: field-level retire of `gate_profile: legacy` → mature_compat (dryRun supported).
+ * The pre-0.8.0 morph_floor rewrite (strict 60 → 75, gold 90 → 95) was removed together with the
+ * 0.8.0 upgrade floor: repos below the floor must re-land instead of migrating.
  * 0.7.35 FS-9: applyGateProfileToPolicyFile for resume/upgrade gate_profile落盘.
  * 0.8.5: CRLF normalize; gold no-op when unchanged; ensure frontend coverage_targets.
  */
@@ -20,9 +21,11 @@ function escapeRe(s) {
 
 /**
  * @param {string} root target repo root
+ * @param {{ dryRun?: boolean }} [opts] dryRun: report what would change, write nothing
  * @returns {{ changed: boolean, path: string|null, migrations: string[], warnings: string[] }}
  */
-export function migrateScorePolicyFile(root) {
+export function migrateScorePolicyFile(root, opts = {}) {
+  const dryRun = !!opts.dryRun;
   const p = path.join(root, "docs", "harness-eng", "score-policy.yaml");
   const out = { changed: false, path: null, migrations: [], warnings: [] };
   if (!fs.existsSync(p)) {
@@ -30,35 +33,17 @@ export function migrateScorePolicyFile(root) {
     return out;
   }
   out.path = p;
-  let raw = normalizePolicyNewlines(fs.readFileSync(p, "utf8"));
-  const gp = (raw.match(/^\s*gate_profile:\s*(\w+)\s*$/m) || [])[1] || "strict";
-  const mf = raw.match(/morph_floor:\s*([0-9.]+|null)/);
-  if (!mf || mf[1] === "null") {
-    out.warnings.push("morph_floor absent or null (runtime defaults apply)");
-    return out;
-  }
-  const floor = Number(mf[1]);
-  let next = null;
-  if (gp === "gold" && floor === 90) next = 95;
-  else if (floor === 60) next = 75;
-  if (next == null) {
-    if (floor < 75 && gp !== "legacy") {
-      out.warnings.push(
-        `morph_floor=${floor} below 0.7 strict default 75; history scores not comparable (morph_scale 0.7)`
-      );
-    }
-    return out;
-  }
-  raw = raw.replace(/morph_floor:\s*[0-9.]+/, `morph_floor: ${next}`);
-  // bump comment hints if present
-  raw = raw.replace(/形态≥60/g, "形态≥75").replace(/形态≥90/g, "形态≥95");
-  raw = raw.replace(/morph_floor:\s*60/g, `morph_floor: ${next}`);
-  fs.writeFileSync(p, raw, "utf8");
-  out.changed = true;
-  out.migrations.push(`morph_floor ${floor}→${next} (gate_profile=${gp})`);
-  out.warnings.push(
-    "形态尺度 0.7：score-history 旧点不可比；见 report morph_scale"
+  const raw = normalizePolicyNewlines(fs.readFileSync(p, "utf8"));
+  // Retired profile: `legacy` (gate off) becomes mature_compat. Nothing else is migrated here.
+  if (!/^\s*gate_profile:\s*legacy\s*$/m.test(raw)) return out;
+  out.migrations.push("gate_profile legacy→mature_compat");
+  if (dryRun) return out;
+  fs.writeFileSync(
+    p,
+    raw.replace(/^\s*gate_profile:\s*legacy\s*$/m, "gate_profile: mature_compat"),
+    "utf8"
   );
+  out.changed = true;
   return out;
 }
 
@@ -94,14 +79,14 @@ function upsertCoverageTarget(raw, domain, value) {
 /**
  * 0.7.35 FS-9 / 0.8.5: rewrite gate_profile (+ gold coverage targets) on disk.
  * @param {string} root
- * @param {string} profile strict|gold|legacy
+ * @param {string} profile strict|gold|mature_compat
  * @returns {{ changed: boolean, path: string|null, from: string|null, to: string|null }}
  */
 export function applyGateProfileToPolicyFile(root, profile) {
   const p = path.join(root, "docs", "harness-eng", "score-policy.yaml");
   const out = { changed: false, path: null, from: null, to: null };
   const next = String(profile || "").trim().toLowerCase();
-  if (!next || !["strict", "gold", "legacy"].includes(next)) return out;
+  if (!next || !["strict", "gold", "mature_compat"].includes(next)) return out;
   if (!fs.existsSync(p)) {
     out.path = null;
     return out;
@@ -181,17 +166,3 @@ function applyGoldTargetsFallback(domains) {
   return out;
 }
 
-/** Detect legacy floors without writing (for fill-score summary warnings). */
-export function detectLegacyMorphFloor(root) {
-  const p = path.join(root, "docs", "harness-eng", "score-policy.yaml");
-  if (!fs.existsSync(p)) return null;
-  const raw = normalizePolicyNewlines(fs.readFileSync(p, "utf8"));
-  const gp = (raw.match(/^\s*gate_profile:\s*(\w+)\s*$/m) || [])[1] || "strict";
-  const mf = raw.match(/morph_floor:\s*([0-9.]+)/);
-  if (!mf) return null;
-  const floor = Number(mf[1]);
-  if (floor === 60 || (gp === "gold" && floor === 90)) {
-    return { path: p, gate_profile: gp, morph_floor: floor };
-  }
-  return null;
-}

@@ -59,7 +59,7 @@ git rev-parse --show-toplevel
 
 ## MCP 矩阵（引擎 × 环境）
 
-填充前若需 db/redis 实据，须满足 **填充 MCP 闸**（规格：[fill-mcp.md](../fill/fill-mcp.md) · [pipeline-fill.md](pipeline-fill.md)）。detect 只产出应有集合，不写盘。
+填充前若需 db/redis 实据，须满足 **填充 MCP 闸**（规格：[fill-mcp.md](../fill/fill-mcp.md) · [pipeline-fill.md](pipeline.md#pipeline-fill流水线--填充战役)）。detect 只产出应有集合，不写盘。
 
 ### 发现环境 `S_ENV_PROFILES`
 

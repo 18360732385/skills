@@ -6,6 +6,7 @@ import * as layoutAndReleasePins from "./suites/layout-and-release-pins.mjs";
 import * as cliSmokeAndScoringProfiles from "./suites/cli-smoke-and-scoring-profiles.mjs";
 import * as hooksAndHosts from "./suites/hooks-and-hosts.mjs";
 import * as e2eRegressionsAndLegacySuites from "./suites/e2e-regressions-and-legacy-suites.mjs";
+import * as legacyBehavior from "./suites/legacy-behavior.mjs";
 import * as inventoryDriftAndMigrateDocs from "./suites/inventory-drift-and-migrate-docs.mjs";
 import * as coverageAppendThickRepoSqlNaming from "./suites/coverage-append-thick-repo-sql-naming.mjs";
 import * as upgradeFixHooksAndReportUx from "./suites/upgrade-fix-hooks-and-report-ux.mjs";
@@ -20,6 +21,7 @@ const SUITES = [
   cliSmokeAndScoringProfiles,
   hooksAndHosts,
   e2eRegressionsAndLegacySuites,
+  legacyBehavior,
   inventoryDriftAndMigrateDocs,
   coverageAppendThickRepoSqlNaming,
   upgradeFixHooksAndReportUx,

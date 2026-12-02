@@ -20,10 +20,13 @@ import {
   mergeSessionLiveReports,
 } from "../../lib/live-probes.mjs";
 import { normalizeWarnings } from "../../lib/exit-codes.mjs";
-import { runFreshnessCheck } from "../../lib/sync-freshness.mjs";
+import { runFreshnessCheck, assertUpgradeFloor } from "../../lib/sync-freshness.mjs";
+import { evaluateAiCodingGate, reapplyGateProfile } from "../../lib/ai-coding-gate.mjs";
+import { migrateScorePolicyFile } from "../../lib/score-policy-migrate.mjs";
+import { parse as parseYaml } from "../../lib/yaml.mjs";
 
 export function run(ctx) {
-  const { skillRoot, assert, upgradeCorpus, logExists, runNode, VER_RE } = ctx;
+  const { skillRoot, assert, runNode, VER_RE, EXPECTED, verifyCorpus } = ctx;
 
   // --- sms-ai AGENTS/README SSOT 指针化实践回流（P0/P1） ---
   {
@@ -83,16 +86,6 @@ export function run(ctx) {
       "utf8"
     );
     assert(/（SSOT 指针）/.test(rule00), "0.8.18 rule00 SSOT pointer row");
-    assert(
-      /\| 0\.8\.18 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.8.18 CHANGELOG"
-    );
-    assert(
-      /0\.8\.18 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.8.18 VERIFY.md"
-    );
-    assert(/0\.8\.17 → 0\.8\.18/.test(upgradeCorpus()), "0.8.18 upgrade.md");
-    assert(logExists("0.8.18"), "0.8.18 _log note exists");
   }
 
   // --- API identity multi-endpoint · retired coverage · audit rehash · upgrade exit · low items ---
@@ -391,16 +384,6 @@ export function run(ctx) {
       "0.8.19 write-plan documents PowerShell *> UTF-16 caveat"
     );
 
-    assert(
-      /\| 0\.8\.19 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.8.19 CHANGELOG"
-    );
-    assert(
-      /0\.8\.19 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.8.19 VERIFY.md"
-    );
-    assert(/0\.8\.18 → 0\.8\.19/.test(upgradeCorpus()), "0.8.19 upgrade.md");
-    assert(logExists("0.8.19"), "0.8.19 _log note exists");
   }
 
   // --- shared method pairing · acceptance --json · WARN wording · stale hook candidates ---
@@ -462,11 +445,6 @@ export function run(ctx) {
         !/stderr 首行标 \[WARN\]/.test(harnessHelp820.stdout || ""),
       "0.8.20 fail-on-ready-regress help names the correct WARN position"
     );
-    const upgradeDoc820 = fs.readFileSync(path.join(skillRoot, "modes/upgrade.md"), "utf8");
-    assert(
-      /升级收尾差分摘要首行/.test(upgradeDoc820),
-      "0.8.20 upgrade.md names the correct WARN position"
-    );
 
     const staleRoot820 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0820-cand-"));
     try {
@@ -506,16 +484,6 @@ export function run(ctx) {
         /^rev: 0$/m.test(tplManifest820),
       "manifest versions aligned (current)"
     );
-    assert(
-      /\| 0\.8\.20 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.8.20 CHANGELOG"
-    );
-    assert(
-      /0\.8\.20 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.8.20 VERIFY.md"
-    );
-    assert(/0\.8\.19 → 0\.8\.20/.test(upgradeCorpus()), "0.8.20 upgrade.md");
-    assert(logExists("0.8.20"), "0.8.20 _log note exists");
   }
 
   // --- retired quality exclusion · json BOM guard · rules scope · GET no-param · upgrade params · matrix stale ---
@@ -740,15 +708,9 @@ export function run(ctx) {
       "0.8.22 manifest versions aligned (current)"
     );
     assert(
-      /\| 0\.8\.22 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.8.22 CHANGELOG"
+      new RegExp(`${VER_RE} 增量验收`).test(verifyCorpus()),
+      `${EXPECTED} VERIFY.md`
     );
-    assert(
-      /0\.8\.22 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.8.22 VERIFY.md"
-    );
-    assert(/0\.8\.21 → 0\.8\.22/.test(upgradeCorpus()), "0.8.22 upgrade.md");
-    assert(logExists("0.8.22"), "0.8.22 _log note exists");
   }
 
   // --- func unit identity: same-named service classes are separate audit units ---
@@ -823,6 +785,406 @@ export function run(ctx) {
       );
     } finally {
       fs.rmSync(dupRoot, { recursive: true, force: true });
+    }
+  }
+
+  // --- gate profile defaults: there is no "off" profile; missing → strict, retired legacy → mature_compat ---
+  {
+    const missing = evaluateAiCodingGate({}, { gate_profile: undefined }, false);
+    assert(
+      missing.active === true && missing.checks.gate_profile === "strict",
+      "gate: missing gate_profile evaluates as strict (gate always active)"
+    );
+    const retired = evaluateAiCodingGate({}, { gate_profile: "legacy" }, false);
+    assert(
+      retired.active === true && retired.checks.gate_profile === "mature_compat",
+      "gate: retired legacy profile is read as mature_compat"
+    );
+    const unknown = reapplyGateProfile({}, "bogus", {});
+    assert(
+      unknown.gate_profile === "strict" && unknown.gate?.morph_floor === 75,
+      "gate: unknown profile falls back to strict defaults"
+    );
+
+    const legacyRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-gate-legacy-"));
+    try {
+      const pol = path.join(legacyRoot, "docs", "harness-eng", "score-policy.yaml");
+      fs.mkdirSync(path.dirname(pol), { recursive: true });
+      const original =
+        '# score-policy\nversion: "0.7.0"\n\ngate_profile: legacy\n\ngate:\n  morph_floor: null\n';
+      fs.writeFileSync(pol, original, "utf8");
+      const dry = migrateScorePolicyFile(legacyRoot, { dryRun: true });
+      assert(
+        dry.changed === false &&
+          fs.readFileSync(pol, "utf8") === original &&
+          dry.migrations.includes("gate_profile legacy→mature_compat"),
+        "score-policy migrate: dry-run previews legacy→mature_compat without writing"
+      );
+      const applied = migrateScorePolicyFile(legacyRoot);
+      assert(
+        applied.changed === true &&
+          /^gate_profile: mature_compat$/m.test(fs.readFileSync(pol, "utf8")),
+        "score-policy migrate: legacy profile is rewritten to mature_compat"
+      );
+    } finally {
+      fs.rmSync(legacyRoot, { recursive: true, force: true });
+    }
+  }
+
+  // --- question flow preset: adopt every justified recommendation, ask only always_ask / unrecommendable ---
+  {
+    const qn = path.join(skillRoot, "scripts/questions-next.mjs");
+    const qDoc = parseYaml(fs.readFileSync(path.join(skillRoot, "questions.yaml"), "utf8"));
+    const alwaysAsk = Array.isArray(qDoc.always_ask) ? qDoc.always_ask : [];
+    for (const id of ["Q_GATE_PROFILE", "Q_PREAUTH", "Q_MCP_TRACKING"]) {
+      assert(alwaysAsk.includes(id), `questions-next always_ask lists ${id}`);
+    }
+    const knownIds = new Set(
+      (qDoc.batches || []).flatMap((b) => (b.questions || []).map((q) => q.id))
+    );
+    assert(
+      alwaysAsk.length > 0 && alwaysAsk.every((id) => knownIds.has(id)),
+      "questions-next always_ask ids all exist in questions.yaml"
+    );
+    const detectionAnswered = [
+      "Q_SEED",
+      "Q_GLOB_PROFILE",
+      "Q_RULE14",
+      "Q_RULE21",
+      "Q_FRONTEND_RULE",
+      "Q_AGENT_CONFIG",
+    ];
+    assert(
+      detectionAnswered.every((id) => !alwaysAsk.includes(id)),
+      "questions-next always_ask leaves detection-answered questions adoptable"
+    );
+
+    const hasRec = (v) =>
+      v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
+    const mkRepo = (name, domains) => {
+      const repo = fs.mkdtempSync(path.join(os.tmpdir(), `harness-qn-adopt-${name}-`));
+      fs.mkdirSync(path.join(repo, "docs", "harness-eng"), { recursive: true });
+      fs.writeFileSync(
+        path.join(repo, "docs", "harness-eng", "harness-meta.yaml"),
+        `skill: harness-eng\nskill_version: "${EXPECTED}"\nlast_mode: land\nladder: L4\ndomains: [${domains.join(", ")}]\n`,
+        "utf8"
+      );
+      return repo;
+    };
+    const be = ["S_BACKEND", "S_SPRING", "S_SLF4J", "S_CODE_FUNC", "S_CODE_API", "S_CODE_DB"];
+    const feDomains = ["design", "prototype", "pages", "components", "client-api"];
+    const repoKinds = [
+      ["backend", be, ["func", "api", "db"], "spring", false, ["mysql"]],
+      ["frontend", ["S_FRONTEND"], feDomains, "frontend", false, ["browser"]],
+      [
+        "fullstack",
+        [...be, "S_FRONTEND", "S_MULTI_TOOL"],
+        ["func", "api", "db", ...feDomains],
+        "auto",
+        true,
+        ["mysql", "browser"],
+      ],
+    ];
+    for (const [kind, signals, domains, moduleAgents, agentConfig, mcp] of repoKinds) {
+      const repo = mkRepo(kind, domains);
+      try {
+        const run = (answers, extra = []) =>
+          runNode([qn, "--root", repo, "--answers", JSON.stringify(answers), ...extra]);
+        const base = {
+          type: "NEW_CODE_NO_HARNESS",
+          large_repo: false,
+          signals,
+          fingerprint: { detected_ai_tools: ["cursor", "trae"] },
+        };
+
+        // --no-adopt: legacy output — the full set of questions for the batch comes back
+        const legacy = run(base, ["--no-adopt"]);
+        assert(legacy.status === 0, `questions-next --no-adopt exits 0 (${kind})`);
+        const legacyDoc = legacy.status === 0 ? JSON.parse(legacy.stdout) : {};
+        assert(
+          legacyDoc.adopted === undefined &&
+            legacyDoc.always_ask === undefined &&
+            Array.isArray(legacyDoc.questions) &&
+            legacyDoc.questions.some((q) => q.id === "Q_LADDER"),
+          `questions-next --no-adopt keeps the legacy output shape (${kind})`
+        );
+
+        // default: walk every batch of the repo, counting adopted ids as answered
+        const answers = { ...base };
+        const askedAll = new Set();
+        const adoptedAll = new Map();
+        const bad = { exit: 0, split: [], echo: [], empty: [], ask: [], both: [], always: [], reason: [] };
+        let sawNothingToAsk = false;
+        for (let guard = 0; guard < 12; guard++) {
+          const r = run(answers);
+          if (r.status !== 0) {
+            bad.exit += 1;
+            break;
+          }
+          const out = JSON.parse(r.stdout);
+          if (out.done) break;
+          const asked = out.questions || [];
+          const adopted = out.adopted || [];
+          if (out.batch_id === legacyDoc.batch_id) {
+            const split = new Set([...asked.map((q) => q.id), ...adopted.map((a) => a.id)]);
+            if (
+              split.size !== legacyDoc.questions.length ||
+              !legacyDoc.questions.every((q) => split.has(q.id))
+            ) {
+              bad.split.push(out.batch_id);
+            }
+          }
+          if (JSON.stringify(out.always_ask) !== JSON.stringify(alwaysAsk)) bad.echo.push(out.batch_id);
+          if (asked.length === 0) sawNothingToAsk = true;
+          if (asked.length === 0 && !(Array.isArray(out.remaining) && out.remaining.length === 0)) {
+            bad.empty.push(out.batch_id);
+          }
+          for (const q of asked) {
+            if (!alwaysAsk.includes(q.id) && hasRec(q.recommended)) bad.ask.push(`${out.batch_id}:${q.id}`);
+            if (adopted.some((a) => a.id === q.id)) bad.both.push(q.id);
+            askedAll.add(q.id);
+          }
+          for (const a of adopted) {
+            if (alwaysAsk.includes(a.id)) bad.always.push(`${out.batch_id}:${a.id}`);
+            if (!(typeof a.reason === "string" && a.reason.length > 0)) bad.reason.push(a.id);
+            adoptedAll.set(a.id, a.value);
+          }
+          answers.answered_batches = [...(answers.answered_batches || []), out.batch_id];
+          answers.answered = [
+            ...(answers.answered || []),
+            ...asked.map((q) => q.id),
+            ...adopted.map((a) => a.id),
+          ];
+        }
+        const got = (list) => (list.length ? ` (got ${list.join(", ")})` : "");
+
+        assert(bad.exit === 0, `questions-next preset exits 0 on every batch (${kind})${bad.exit ? " (got non-zero exit)" : ""}`);
+        assert(
+          bad.split.length === 0,
+          `questions-next --no-adopt returns the full batch; preset = asked + adopted (${kind})${got(bad.split)}`
+        );
+        assert(bad.echo.length === 0, `questions-next echoes always_ask on every batch (${kind})${got(bad.echo)}`);
+        assert(
+          sawNothingToAsk && bad.empty.length === 0,
+          `questions-next: nothing left to ask → questions [] and remaining 0 (${kind})${got(bad.empty)}`
+        );
+        assert(
+          bad.ask.length === 0,
+          `questions-next asks only always_ask / no-recommendation questions (${kind})${got(bad.ask)}`
+        );
+        assert(
+          bad.both.length === 0,
+          `questions-next: a question is either asked or adopted (${kind})${got(bad.both)}`
+        );
+        assert(
+          bad.always.length === 0,
+          `questions-next never adopts an always_ask question (${kind})${got(bad.always)}`
+        );
+        assert(
+          bad.reason.length === 0,
+          `questions-next adopted entry carries a reason (${kind})${got(bad.reason)}`
+        );
+        assert(
+          adoptedAll.get("Q_REPO_KIND") === kind,
+          `questions-next adopts Q_REPO_KIND from signals (${kind})`
+        );
+        assert(
+          JSON.stringify(adoptedAll.get("Q_CONTRACT")) === JSON.stringify(domains),
+          `questions-next adopts Q_CONTRACT from signals (${kind})`
+        );
+        assert(
+          adoptedAll.get("Q_MODULE_AGENTS") === moduleAgents &&
+            adoptedAll.get("Q_AGENT_CONFIG") === agentConfig &&
+            JSON.stringify(adoptedAll.get("Q_MCP")) === JSON.stringify(mcp),
+          `questions-next adopts stack-derived answers (${kind})`
+        );
+        assert(
+          adoptedAll.get("Q_RULE21") === signals.includes("S_SLF4J") &&
+            adoptedAll.get("Q_FRONTEND_RULE") === signals.includes("S_FRONTEND"),
+          `questions-next adopts rule21 / rule101 from signals (${kind})`
+        );
+        assert(
+          detectionAnswered.every((id) => adoptedAll.has(id)),
+          `questions-next adopts detection-answered questions (${kind})`
+        );
+        const stillAsking = ["Q_MODE", "Q_GATE_PROFILE", "Q_MCP_TRACKING"].filter(
+          (id) => !askedAll.has(id) || adoptedAll.has(id)
+        );
+        assert(
+          stillAsking.length === 0,
+          `questions-next still asks always_ask questions Q_MODE / Q_GATE_PROFILE / Q_MCP_TRACKING (${kind})${got(stillAsking)}`
+        );
+      } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+      }
+    }
+
+    // batch-fill jump: policy / authorization questions stay asked even with a recommendation
+    const pipeRepo = mkRepo("pipeline", ["api"]);
+    try {
+      const r = runNode([
+        qn,
+        "--root",
+        pipeRepo,
+        "--answers",
+        JSON.stringify({
+          type: "NEW_CODE_NO_HARNESS",
+          mode: "pipeline",
+          ladder: "L4",
+          large_repo: true,
+          signals: ["S_DB"],
+          answered_batches: [
+            "batch-0-global",
+            "batch-1-new",
+            "batch-1-new-b",
+            "batch-2-openapi",
+            "batch-3-l3l4",
+          ],
+        }),
+      ]);
+      assert(r.status === 0, "questions-next preset batch-fill exits 0");
+      if (r.status === 0) {
+        const out = JSON.parse(r.stdout);
+        const askedIds = (out.questions || []).map((q) => q.id);
+        const adoptedIds = (out.adopted || []).map((a) => a.id);
+        assert(out.batch_id === "batch-fill", "questions-next preset lands on batch-fill for pipeline");
+        assert(
+          askedIds.includes("Q_PREAUTH") && !adoptedIds.includes("Q_PREAUTH"),
+          "questions-next never adopts Q_PREAUTH (always_ask)"
+        );
+        assert(
+          askedIds.includes("Q_FILL_MCP_PROFILE") && !adoptedIds.includes("Q_FILL_MCP_PROFILE"),
+          "questions-next never adopts Q_FILL_MCP_PROFILE (always_ask)"
+        );
+        assert(
+          (out.adopted || []).some((a) => a.id === "Q_FILL_ENGINE" && a.value === "agents"),
+          "questions-next adopts Q_FILL_ENGINE=agents for a large repo"
+        );
+      }
+    } finally {
+      fs.rmSync(pipeRepo, { recursive: true, force: true });
+    }
+  }
+
+  // --- upgrade floor at 0.8.0: upgrade / resume refuse repos recorded below the floor; --allow-pre-0.8 forces ---
+  {
+    const harness = path.join(skillRoot, "scripts/harness.mjs");
+    const mkMetaRepo = (name, versionLine) => {
+      const repo = fs.mkdtempSync(path.join(os.tmpdir(), `harness-floor-${name}-`));
+      fs.mkdirSync(path.join(repo, "docs", "harness-eng"), { recursive: true });
+      fs.writeFileSync(
+        path.join(repo, "docs", "harness-eng", "harness-meta.yaml"),
+        ["skill: harness-eng", versionLine, "last_mode: land", "ladder: L2", "domains: [api]", ""]
+          .filter(Boolean)
+          .join("\n"),
+        "utf8"
+      );
+      return repo;
+    };
+    const metaOf = (repo) => path.join(repo, "docs", "harness-eng", "harness-meta.yaml");
+    const FLOOR_MSG = "该仓停在 0.7.60，低于升级地板 0.8.0；请重新 land，或加 --allow-pre-0.8 强制迁移";
+
+    const old = mkMetaRepo("old", 'skill_version: "0.7.60"');
+    try {
+      const before = fs.readFileSync(metaOf(old), "utf8");
+      const r = runNode(
+        [harness, "--mode", "upgrade", "--root", old, "--dry-run", "--params", "-"],
+        { input: "{}" }
+      );
+      assert(r.status === 1, "upgrade floor: pre-0.8.0 repo is refused with exit 1");
+      assert(
+        (r.stderr || "").split(/\r?\n/).includes(`harness: ${FLOOR_MSG}`),
+        "upgrade floor: stderr prints the floor message with the re-land / --allow-pre-0.8 escape hatch"
+      );
+      const errJson = JSON.parse(r.stdout || "{}");
+      assert(
+        errJson.ok === false && errJson.error === `harness: ${FLOOR_MSG}` && errJson.mode === "upgrade",
+        "upgrade floor: structured error on stdout"
+      );
+      assert(
+        fs.readFileSync(metaOf(old), "utf8") === before &&
+          fs.readdirSync(path.join(old, "docs", "harness-eng")).join(",") === "harness-meta.yaml",
+        "upgrade floor: refused upgrade writes nothing"
+      );
+      const resumed = runNode(
+        [harness, "--mode", "resume", "--root", old, "--params", "-"],
+        { input: "{}" }
+      );
+      assert(
+        resumed.status === 1 && (resumed.stderr || "").includes(FLOOR_MSG),
+        "upgrade floor: resume is refused as well, before the write-auth gate"
+      );
+      const forced = runNode(
+        [harness, "--mode", "upgrade", "--root", old, "--allow-pre-0.8", "--dry-run", "--params", "-"],
+        { input: "{}" }
+      );
+      assert(
+        forced.status === 0 && !(forced.stderr || "").includes(FLOOR_MSG),
+        "upgrade floor: --allow-pre-0.8 lets the dry-run proceed"
+      );
+      assert(
+        (forced.stderr || "").includes("已按 --allow-pre-0.8 强制迁移"),
+        "upgrade floor: --allow-pre-0.8 announces the forced migration"
+      );
+
+      // unit: the guard itself
+      const info = assertUpgradeFloor(old, { allowPre08: true });
+      assert(
+        info &&
+          info.skill_version === "0.7.60" &&
+          info.floor === "0.8.0" &&
+          info.forced === true &&
+          info.meta === "docs/harness-eng/harness-meta.yaml",
+        "upgrade floor: allowPre08 returns an info object instead of throwing"
+      );
+      let threw = null;
+      try {
+        assertUpgradeFloor(old);
+      } catch (e) {
+        threw = e;
+      }
+      assert(
+        threw && threw.message === `harness: ${FLOOR_MSG}`,
+        "upgrade floor: unit call below the floor throws the floor message"
+      );
+    } finally {
+      fs.rmSync(old, { recursive: true, force: true });
+    }
+
+    for (const [label, line] of [
+      ["0.8.0", 'skill_version: "0.8.0"'],
+      ["0.8.22", "skill_version: 0.8.22"],
+      ["missing", ""],
+      ["unparseable", 'skill_version: "abc"'],
+    ]) {
+      const repo = mkMetaRepo(label, line);
+      try {
+        assert(
+          assertUpgradeFloor(repo) === null && assertUpgradeFloor(repo, { allowPre08: true }) === null,
+          `upgrade floor: ${label} skill_version is not blocked`
+        );
+      } finally {
+        fs.rmSync(repo, { recursive: true, force: true });
+      }
+    }
+
+    const legacyMeta = fs.mkdtempSync(path.join(os.tmpdir(), "harness-floor-legacy-"));
+    try {
+      fs.mkdirSync(path.join(legacyMeta, ".cursor"), { recursive: true });
+      fs.writeFileSync(path.join(legacyMeta, ".cursor", "harness-meta.yaml"), 'skill_version: "0.7.9"\n', "utf8");
+      let legacyThrew = null;
+      try {
+        assertUpgradeFloor(legacyMeta);
+      } catch (e) {
+        legacyThrew = e;
+      }
+      assert(
+        legacyThrew && legacyThrew.message.startsWith("harness: 该仓停在 0.7.9，低于升级地板 0.8.0"),
+        "upgrade floor: reads the legacy .cursor/harness-meta.yaml fallback"
+      );
+      assert(assertUpgradeFloor(null) === null, "upgrade floor: no root / no meta is not blocked");
+    } finally {
+      fs.rmSync(legacyMeta, { recursive: true, force: true });
     }
   }
 }

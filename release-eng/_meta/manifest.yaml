@@ -1,13 +1,13 @@
 # release-eng 版本清单（权威号）
 
-version: "0.4.10"
+version: "0.4.11"
 source_repo: c-be-sms-ai
 portable: copy-skill-dir
 harness_land: false
 description: >-
-  发版仪式 skill（仅用户点名）：prepare（半自动，吞 resume）/audit/seal/cancel；
+  发版仪式 skill（仅用户点名）：prepare（半自动，同身份即刷新）/audit/seal/cancel；
   身份 release-V{yyMMdd}；push-gate → freeze → WritePlan/note-merge → seal-check；
-  定版/seal 自动生成发版单同名 html 只读渲染（note-html）；仓内快照对账；notes/ 已移除；ai-track 默认跳过；非 harness land。见 CHANGELOG。
+  定版/seal 自动生成发版单同名 html 只读渲染（note-html）；仓内快照对账；ai-track 默认跳过；非 harness land。见 CHANGELOG。
 
 modes_dir: modes/
 modes:

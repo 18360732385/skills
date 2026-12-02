@@ -33,7 +33,7 @@ import { buildReadyRegressionSummaryZh } from "../../lib/upgrade-diff.mjs";
 import { mergeYamlMaps } from "../../render.mjs";
 
 export function run(ctx) {
-  const { assert, skillRoot, upgradeCorpus, logExists, runNode } = ctx;
+  const { assert, skillRoot, upgradeCorpus, runNode } = ctx;
 
   // --- thick-repo hooks harden ---
   {
@@ -157,9 +157,6 @@ export function run(ctx) {
       fs.rmSync(dualTmp, { recursive: true, force: true });
     }
 
-    assert(/0\.7\.53/.test(upgradeCorpus()), "0.7.53 upgrade.md");
-    assert(/0\.7\.53/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.53 VERIFY.md");
-    assert(logExists("0.7.53"), "0.7.53 _log note exists");
   }
 
   // --- upgrade_fix_hooks=auto ---
@@ -404,9 +401,6 @@ module.exports = { hello };
       /hooks_fix_policy/.test(upDiff54) && /hooks_skipped_custom/.test(upDiff54),
       "0.7.54 upgrade-diff audit fields"
     );
-    assert(/0\.7\.54/.test(upgradeCorpus()), "0.7.54 upgrade.md");
-    assert(/0\.7\.54/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.54 VERIFY.md");
-    assert(logExists("0.7.54"), "0.7.54 _log note exists");
   }
 
   // --- sms-ai ARCHIVE path parity ---
@@ -480,9 +474,6 @@ module.exports = { hello };
     } finally {
       fs.rmSync(tmpMig, { recursive: true, force: true });
     }
-    assert(/0\.7\.55/.test(upgradeCorpus()), "0.7.55 upgrade.md");
-    assert(/0\.7\.55/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.55 VERIFY.md");
-    assert(logExists("0.7.55"), "0.7.55 _log note exists");
     assert(
       SUPERPOWERS_ARCHIVE_CANONICAL === "docs/superpowers/archive/ARCHIVE.md" &&
         SUPERPOWERS_ARCHIVE_LEGACY === "docs/superpowers/ARCHIVE.md",
@@ -562,9 +553,6 @@ module.exports = { hello };
         /docsHit 仅真相子目录/.test(softGate),
       "0.7.56 soft-gate docsHit 前缀"
     );
-    assert(/0\.7\.56/.test(upgradeCorpus()), "0.7.56 upgrade.md");
-    assert(/0\.7\.56/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.56 VERIFY.md");
-    assert(logExists("0.7.56"), "0.7.56 _log note exists");
   }
 
   // --- P0-2～P0-5 热修 ---
@@ -610,10 +598,6 @@ module.exports = { hello };
       /ai_coding_ready: \$\{result\.ai_coding_ready \? "YES" : "NO"\}/.test(fillHtml57),
       "0.7.57 fill-report-html 摘要打 ai_coding_ready"
     );
-    assert(/0\.7\.57/.test(upgradeCorpus()), "0.7.57 upgrade.md");
-    assert(/0\.7\.57/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.57 VERIFY.md");
-    assert(/\| 0\.7\.57 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.7.57 CHANGELOG");
-    assert(logExists("0.7.57"), "0.7.57 _log note exists");
   }
 
   // --- P1 + P2-14 ---
@@ -655,10 +639,6 @@ module.exports = { hello };
     assert(/skill_version:\s*"0\.7\.58"/.test(merged58), "0.7.58 upgrade skill_version");
     assert(!/installed_at:\s*"?2026-10-30"?/.test(merged58), "0.7.58 installed_at 未被升版日覆盖");
 
-    assert(
-      fs.existsSync(path.join(skillRoot, "scripts/calibrate-live.mjs")),
-      "0.7.58 calibrate-live alias"
-    );
     const calSrc = fs.readFileSync(path.join(skillRoot, "scripts/fill-calibrate-live.mjs"), "utf8");
     assert(/Windows PowerShell/.test(calSrc), "0.7.58 calibrate Win 驱动提示");
 
@@ -690,10 +670,6 @@ module.exports = { hello };
     );
     assert(/acceptance\.scope=all|scope=\$\{report\.acceptance/.test(scoreSrc58), "0.7.58 score 摘要 scope");
 
-    assert(/0\.7\.58/.test(upgradeCorpus()), "0.7.58 upgrade.md");
-    assert(/0\.7\.58/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.58 VERIFY.md");
-    assert(/\| 0\.7\.58 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.7.58 CHANGELOG");
-    assert(logExists("0.7.58"), "0.7.58 _log note exists");
   }
 
   // --- L5 skills Codex-only ---
@@ -711,10 +687,6 @@ module.exports = { hello };
       !/put\(`\$\{dir\}\/skills\/\$\{rel\}`/.test(syncTmpl59),
       "0.7.59 no host */skills/ put"
     );
-    assert(/0\.7\.58 → 0\.7\.59/.test(upgradeCorpus()), "0.7.59 upgrade.md");
-    assert(/0\.7\.59 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.59 VERIFY.md");
-    assert(/\| 0\.7\.59 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.7.59 CHANGELOG");
-    assert(logExists("0.7.59"), "0.7.59 _log note exists");
 
     const golden59 = path.join(skillRoot, "scripts/fixtures/l5-sync-golden");
     assert(
@@ -757,10 +729,6 @@ module.exports = { hello };
     );
     assert(/diskAnyHost|status_zh|SURFACE_LABEL_ZH/.test(hostSurf60), "0.7.60 host-surface 三态");
 
-    assert(/0\.7\.59 → 0\.7\.60/.test(upgradeCorpus()), "0.7.60 upgrade.md");
-    assert(/0\.7\.60 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.7.60 VERIFY.md");
-    assert(/\| 0\.7\.60 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.7.60 CHANGELOG");
-    assert(logExists("0.7.60"), "0.7.60 _log note exists");
     assert(
       /实心\/暖色=磁盘已落地|已落地·待自证/.test(
         fs.readFileSync(path.join(skillRoot, "guide/使用手册.md"), "utf8")
@@ -834,20 +802,6 @@ module.exports = { hello };
       /各工具 MCP|docs\/agent-config\/mcp/.test(ssot61),
       "0.7.61 harness-ssot host-neutral MCP tip"
     );
-
-    assert(
-      /0\.7\.60 → 0\.7\.61/.test(upgradeCorpus()),
-      "0.7.61 upgrade.md"
-    );
-    assert(
-      /0\.7\.61 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.7.61 VERIFY.md"
-    );
-    assert(
-      /\| 0\.7\.61 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.7.61 CHANGELOG"
-    );
-    assert(logExists("0.7.61"), "0.7.61 _log note exists");
   }
 
   // --- changelog v{ts} + pitfalls P{ts} (sms-ai reflux) ---
@@ -929,19 +883,6 @@ module.exports = { hello };
     assert(/\*\/AGENTS\.md/.test(rev62) || /glob\("\*\/AGENTS\.md"\)/.test(rev62), "0.7.62 reverse AGENTS de-domainized");
     assert(!/sms-ai\/AGENTS\.md/.test(rev62), "0.7.62 reverse no sms-ai hardcode");
 
-    assert(
-      /0\.7\.61 → 0\.7\.62/.test(upgradeCorpus()),
-      "0.7.62 upgrade.md"
-    );
-    assert(
-      /0\.7\.62 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.7.62 VERIFY.md"
-    );
-    assert(
-      /\| 0\.7\.62 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.7.62 CHANGELOG"
-    );
-    assert(logExists("0.7.62"), "0.7.62 _log note exists");
   }
 
   // --- superpowers soft-gate by own README themes (sms-ai reflux) ---
@@ -1077,18 +1018,5 @@ console.log("theme-gate-smoke-ok");
       "0.7.63 theme-gate smoke" + (smoke.stderr ? `: ${smoke.stderr}` : "")
     );
 
-    assert(
-      /0\.7\.62 → 0\.7\.63/.test(upgradeCorpus()),
-      "0.7.63 upgrade.md"
-    );
-    assert(
-      /0\.7\.63 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.7.63 VERIFY.md"
-    );
-    assert(
-      /\| 0\.7\.63 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.7.63 CHANGELOG"
-    );
-    assert(logExists("0.7.63"), "0.7.63 _log note exists");
   }
 }

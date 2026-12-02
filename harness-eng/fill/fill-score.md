@@ -1,6 +1,6 @@
 # fill-score（完整度打分 · 双轴默认）
 
-> 只看形态 → [fill-morph.md](fill-morph.md)；只看开干 → [fill-gate.md](fill-gate.md)。引擎：`scripts/fill-score.mjs`（`--focus morph|gate|full`）。
+> 只看形态 → [fill-morph.md](#形态诊断)；只看开干 → [fill-gate.md](#开干闸)。引擎：`scripts/fill-score.mjs`（`--focus morph|gate|full`）。
 
 ## Done
 
@@ -74,13 +74,12 @@ audit 只读默认不写。对用户优先中文（**可 AI coding** / **金标�
 **ai_coding_ready（开干闸）**：`skeleton_ready && coverage_ready && semantic_ready && fill_plan.all_closed`；若 `gate_profile=strict|gold` 再并入 `gate.*`。  
 - **strict**（有 score-policy 未写 profile 亦视为 strict）：缺省 `morph_floor=75` / `todo_scan=truths` / `acceptance_blockers_max=0`；另检 **entry_ready**（根/分册 AGENTS `## Commands`/`Critical` 不得仍含 `TODO(harness-eng)`，否则 blocker `entry_todo`）；前端无契约域时 `frontend_coverage: not_measured`（不阻断）；语义 `generic≤3 && unbound≤2 && tc≥70`。  
 - **gold**：判定时覆盖模式强制 `all_domains`、每个启用且 `code>0` 的域目标 1.0；全仓与分域金标指数都必须是数字且 ≥ 0.98；`morph_floor=95`；`template_completeness_min=95`；`todo_scan=harness_docs`；`acceptance_blockers_max=0` 与 `gold_ratio_min=0.98` 同时生效；`acceptance_warnings_max=0`；语义 `generic≤0 && unbound≤0 && tc≥95`；**live drift 阻断开干**；覆盖真实性记录须全部未过期 `pass`。验收带 `--gold --ssot-only`。  
-- **mature_compat**：`morph_floor=75` + acceptance blockers/warnings=0（同 gold 验收条）；覆盖**不**强制 1.0；**live drift 只报告、不阻断** `ai_coding_ready`。厚成熟仓【推荐】，避免盲目降 `legacy`。  
-- **legacy**：语义保持 `generic≤5 && unbound≤3 && tc≥50`；drift 不阻断。  
-显式 `gate_profile: legacy` 可回退宽松语义。缺 fill-plan → `ai_coding_ready=false`。新仓【推荐】仍 strict。
+- **mature_compat**：`morph_floor=75` + acceptance blockers/warnings=0（同 gold 验收条）；覆盖**不**强制 1.0；**live drift 只报告、不阻断** `ai_coding_ready`。厚成熟仓【推荐】，避免盲目收紧。  
+- **缺省**：没有 `score-policy.yaml` 时按 strict（JSON `gate_profile_source: "default"`；有文件则为 `"policy"`）。`legacy` 档已退役：运行时按 `mature_compat`，upgrade 会把文件里的 `legacy` 改写为 `mature_compat`。缺 fill-plan → `ai_coding_ready=false`。新仓【推荐】仍 strict。
 
 **inventory 模式**：`--inventory-mode file|live|hybrid`（默认 `live`）。`file` 只用磁盘 `.fill-work`；`hybrid` 在 live 失败时回退 file。
 
-**形态上限**：`domain_caps`（各域 **100**）/ `formula_ceiling≈100`；抬 caps 不会使 `ai_coding_ready` 变 true。存量仓 `morph_floor: 60|90` 由 resume/upgrade 或 `fill-score --migrate-policy` 字段级迁到 75/95。  
+**形态上限**：`domain_caps`（各域 **100**）/ `formula_ceiling≈100`；抬 caps 不会使 `ai_coding_ready` 变 true。存量仓 `score-policy.yaml` 仍是退役档 `gate_profile: legacy` 时，resume/upgrade 或 `fill-score --migrate-policy` 把它改写为 `mature_compat`（升级地板 0.8.0 之前的仓先重新 land）。  
 注意：`--migrate-policy` 只改 `score-policy.yaml` 字段，**≠** `harness --migrate-docs`（真相文档结构化迁移；见 [upgrade.md](../modes/upgrade.md) 旗标消歧）。`harness --migrate-coverage` 默认 **off**，与 `migrate-docs` 正交，只在显式 `append` 时补覆盖缺页/缺节。
 
 正写摘要三词：**开干** / **覆盖** / **形态**（见 [glossary.md](../glossary.md)）。提问见 `Q_GATE_PROFILE`。
@@ -95,7 +94,7 @@ audit 只读默认不写。对用户优先中文（**可 AI coding** / **金标�
 | **域目标缺省** | 回退 `meta.ready_coverage` 或 CLI `--ready-coverage`（默认 0.8） |
 | **无 score-policy** | `coverage_mode=overall`，阈值 = `ready_coverage` |
 | **形态 caps** | 不参与 `coverage_ready` |
-| **gate_profile** | `legacy`\|`strict`【推荐】\|`gold`；后两者 `gate.*` 并入开干 |
+| **gate_profile** | `strict`【推荐·缺省】\|`mature_compat`\|`gold`；`gate.*` 并入开干；来源见 `gate_profile_source`（`policy` / `default`） |
 
 | 字段 | 含义 |
 |---|---|
@@ -165,3 +164,68 @@ Agent 必须把摘要展示给用户。
 ## 模块过滤
 
 `--modules` 对 **api / func** 按文件名匹配。**db / redis 不按模块名过滤**。
+
+## 开干闸
+
+> **无独立 CLI**：入口是 `scripts/fill-score.mjs --focus gate`（要双轴就 `--focus full`）；本模式没有 `scripts/fill-gate.mjs`。门禁数值由 `fill-score` / `refresh` 计算，本文只规定读法与口径。
+
+### Done
+
+1. 已跑 `scripts/fill-score.mjs --root <TARGET> --focus gate`（JSON 完整；摘要偏开干）
+2. 中文摘要含三词里的**开干** YES|NO，以及清单 / gate_profile / blockers / coverage_mode
+3. 【推荐】`fill-report-html` 已写出；用户焦点 = **决策台** + 红项下一步
+
+只看开干。形态 → [fill-morph.md](#形态诊断)；双轴 → [fill-score.md](fill-score.md)。
+
+### 触发
+
+- **开干闸**（fill-gate / ai_coding_ready / gate_profile / 能否开干）
+- 用户说「能不能开干」「gate 红项」「升 gold」
+
+### 流水线
+
+```
+- [ ] 1 定根；读 score-policy（gate_profile / coverage_mode / gate.*）与 fill-plan
+- [ ] 2 若未答过：确认 Q_GATE_PROFILE（【推荐】strict；贴顶后可选 gold）
+- [ ] 3 node scripts/fill-score.mjs --root <TARGET> --focus gate [--summary-only] [--output score-latest.json]
+- [ ] 4 展示开干 YES/NO + blockers；映射到 fill-plan / agents 下一步
+- [ ] 5 【推荐】fill-report-html → 打开报告「决策台」
+```
+
+#### gate_profile 速查
+
+| 档 | 覆盖 | 形态地板 | 完成度 | TODO 扫面 | 金标 | 语义 / drift |
+|---|---|---|---|---|---|---|
+| strict【推荐】 | policy targets（常 0.8） | **75** | 可选 | truths | blockers≤0 | generic≤3 · unbound≤2 · tc≥70 |
+| mature_compat | 不强制 1.0 | **75** | 可选 | truths | blockers≤0 且 warnings≤0 | 同 gold 验收条；**live drift 不阻断**（厚成熟仓） |
+| gold | 判定强制 **all_domains / 1.0**（不改写策略文件） | **95** | **≥95** | **harness_docs** | blockers≤0、warnings≤0、全仓与分域指数 **≥98%**、真实性全部 pass | generic/unbound=0 且 tc≥95；drift 阻断；验收 `--gold --ssot-only` |
+
+阈值以目标仓 `score-policy.yaml` + `fill-score` 输出为准。
+
+引擎与 [fill-score.md](fill-score.md) 相同；`--focus gate` 仅裁剪摘要字段。
+
+## 形态诊断
+
+### Done
+
+1. 已跑 `scripts/fill-score.mjs --root <TARGET> --focus morph`（JSON 完整；摘要偏形态）
+2. 中文摘要含：**形态** overall / 域分 / ceiling / template_completeness
+3. 【推荐】`fill-report-html` 已写出；用户焦点 = **诊断台**
+
+只看形态（像不像模板 / 是否贴顶）。开干 → [fill-gate.md](#开干闸)；双轴 → [fill-score.md](fill-score.md)。
+
+### 触发
+
+- **形态诊断**（fill-morph / 形态分 / formula_ceiling / 贴顶）
+- 用户说「分怎么不动」「像不像模板」
+
+### 流水线
+
+```
+- [ ] 1 定根；读 meta / score-policy（形态轴不读 gate 作开干结论）
+- [ ] 2 node scripts/fill-score.mjs --root <TARGET> --focus morph [--summary-only] [--output score-latest.json]
+- [ ] 3 展示形态摘要（三词里的「形态」）
+- [ ] 4 【推荐】fill-report-html → 打开报告「诊断台」
+```
+
+引擎与 [fill-score.md](fill-score.md) 相同；`--focus morph` 仅裁剪摘要字段。

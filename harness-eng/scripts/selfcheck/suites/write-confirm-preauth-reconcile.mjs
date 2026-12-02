@@ -27,7 +27,7 @@ import {
   canonicalHost,
 } from "../../lib/live-probes.mjs";
 import { mergeTypeExportNote } from "../../lib/merge-type-export-note.mjs";
-import { warnRetiredRule17Coexistence, compareSyncFreshness } from "../../lib/sync-freshness.mjs";
+import { compareSyncFreshness } from "../../lib/sync-freshness.mjs";
 import {
   readSkillRev,
   installSkewWarning,
@@ -38,7 +38,7 @@ import { decodeJsonBuffer, parseJsonText, readTextFile } from "../../lib/json-re
 import { decideWriteAuth, readPreauth } from "../../lib/write-confirm.mjs";
 
 export function run(ctx) {
-  const { skillRoot, assert, runNode, upgradeCorpus, logExists, EXPECTED } = ctx;
+  const { skillRoot, assert, runNode, upgradeCorpus, EXPECTED } = ctx;
 
   // --- confirm token · rev freshness · preauth file · UTF-16 JSON ---
   {
@@ -65,7 +65,7 @@ export function run(ctx) {
     assert(/recommended: false/.test(fs.readFileSync(path.join(skillRoot, "questions.yaml"), "utf8").match(/id: Q_PREAUTH[\s\S]{0,240}/)?.[0] || ""), "0.8.11 Q_PREAUTH recommended false");
     const wp811 = fs.readFileSync(path.join(skillRoot, "modes/write-plan.md"), "utf8");
     assert(!/可手工 Write/.test(wp811) && /write-auth\.yaml/.test(wp811), "0.8.11 write-plan closes manual Write bypass");
-    assert(/--confirm/.test(fs.readFileSync(path.join(skillRoot, "modes/questions.md"), "utf8")) === false || /answers\.json/.test(fs.readFileSync(path.join(skillRoot, "modes/questions.md"), "utf8")), "0.8.11 questions.md uses an answers file");
+    assert(/--confirm/.test(fs.readFileSync(path.join(skillRoot, "modes/recommended-profile.md"), "utf8")) === false || /answers\.json/.test(fs.readFileSync(path.join(skillRoot, "modes/recommended-profile.md"), "utf8")), "0.8.11 questions.md uses an answers file");
 
     const utf16 = Buffer.concat([
       Buffer.from([0xff, 0xfe]),
@@ -176,10 +176,6 @@ export function run(ctx) {
       fs.rmSync(gateTmp, { recursive: true, force: true });
     }
 
-    assert(/\| 0\.8\.11 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.11 CHANGELOG");
-    assert(/0\.8\.11 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.11 VERIFY.md");
-    assert(/0\.8\.10 → 0\.8\.11/.test(upgradeCorpus()), "0.8.11 upgrade.md");
-    assert(logExists("0.8.11"), "0.8.11 _log note exists");
   }
 
   // --- report artifacts stay committable ---
@@ -192,10 +188,6 @@ export function run(ctx) {
     assert(!/run-latest\.json/.test(gi812), "0.8.12 snippet omits run-latest.json");
     assert(!/score-history\.jsonl/.test(gi812), "0.8.12 snippet omits score-history.jsonl");
     assert(/\.cursor\/mcp\.json/.test(gi812) && /\.fill-work\//.test(gi812), "0.8.12 snippet still ignores mcp and fill-work");
-    assert(/\| 0\.8\.12 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.12 CHANGELOG");
-    assert(/0\.8\.12 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.12 VERIFY.md");
-    assert(/0\.8\.11 → 0\.8\.12/.test(upgradeCorpus()), "0.8.12 upgrade.md");
-    assert(logExists("0.8.12"), "0.8.12 _log note exists");
     const reportTmpl812 = fs.readFileSync(
       path.join(skillRoot, "templates/report/harness-report.html.tmpl"),
       "utf8"
@@ -208,13 +200,6 @@ export function run(ctx) {
 
   // --- install-mode corpus · audit EOL · preauth cancel · id collision · refresh meta ---
   {
-    const upHist = path.join(skillRoot, "archive/upgrade-history-through-0.7.51.md");
-    const verifyHist = path.join(skillRoot, "archive/VERIFY-history-through-0.7.51.md");
-    assert(fs.existsSync(upHist), "0.8.13 packaged upgrade history");
-    assert(fs.existsSync(verifyHist), "0.8.13 packaged verify history");
-    assert(/0\.7\.28 → 0\.7\.29/.test(fs.readFileSync(upHist, "utf8")), "0.8.13 packaged upgrade history body");
-    assert(/会话仪表盘/.test(fs.readFileSync(verifyHist, "utf8")), "0.8.13 packaged verify history body");
-
     const eolRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0813-audit-"));
     try {
       const truthRel = "docs/api/modules/a.md";
@@ -323,10 +308,6 @@ export function run(ctx) {
     assert(/modeEarly === "refresh"[\s\S]{0,220}warnInstallSkew/.test(harnessSrc813), "0.8.13 refresh warns install skew");
     assert(/auth-only confirm words/.test(harnessSrc813), "0.8.13 auth-only confirms documented in code");
 
-    assert(/\| 0\.8\.13 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.13 CHANGELOG");
-    assert(/0\.8\.13 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.13 VERIFY.md");
-    assert(/0\.8\.12 → 0\.8\.13/.test(upgradeCorpus()), "0.8.13 upgrade.md");
-    assert(logExists("0.8.13"), "0.8.13 _log note exists");
   }
 
   // --- path binding · reconcile · install skew mode · dry-run ready · type_export snippet ---
@@ -620,29 +601,6 @@ export function run(ctx) {
       fs.rmSync(teRoot, { recursive: true, force: true });
     }
 
-    const rule17Src = fs.readFileSync(path.join(skillRoot, "scripts/lib/sync-freshness.mjs"), "utf8");
-    assert(
-      /git mv/.test(rule17Src) && /不自动删/.test(rule17Src) && !/fs\.(renameSync|rmSync|unlinkSync)\(.*17-frontend/.test(rule17Src),
-      "0.8.14 rule 17 still warn + git mv only"
-    );
-    const r17 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0814-r17-"));
-    try {
-      const dir = path.join(r17, ".cursor", "rules");
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, "17-frontend-web.mdc"), "# 17\n", "utf8");
-      fs.writeFileSync(path.join(dir, "101-frontend-web.mdc"), "# 101\n", "utf8");
-      let msg = "";
-      const warned = warnRetiredRule17Coexistence(r17, { error: (m) => { msg += String(m); } });
-      assert(
-        warned.warned === true && /git mv/.test(msg) &&
-          fs.existsSync(path.join(dir, "17-frontend-web.mdc")) &&
-          fs.existsSync(path.join(dir, "101-frontend-web.mdc")),
-        "0.8.14 rule 17 coexistence remains warn-only"
-      );
-    } finally {
-      fs.rmSync(r17, { recursive: true, force: true });
-    }
-
     const refreshSrc814b = fs.readFileSync(path.join(skillRoot, "scripts/lib/refresh.mjs"), "utf8");
     assert(
       /"--root",\s*absRoot,\s*"--score",\s*scoreOutAbs,\s*"--mode",\s*"refresh"/.test(refreshSrc814b),
@@ -658,13 +616,9 @@ export function run(ctx) {
       "0.8.14 rev 1 reconcile CLI defaults to dry-run review"
     );
     assert(fs.existsSync(path.join(skillRoot, "scripts/reconcile-audit.mjs")), "0.8.14 reconcile-audit CLI exists");
-    assert(/\| 0\.8\.14 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.14 CHANGELOG");
-    assert(/0\.8\.14 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.14 VERIFY.md");
-    assert(/0\.8\.13 → 0\.8\.14/.test(upgradeCorpus()), "0.8.14 upgrade.md");
-    assert(logExists("0.8.14"), "0.8.14 _log note exists");
   }
 
-  // --- meta backfill · backend audit binding · rule17 targets · frontend dir · residual · t3 · refresh warnings · line numbers ---
+  // --- meta backfill · backend audit binding · frontend dir · residual · t3 · refresh warnings · line numbers ---
   {
     const meta815 = {
       ladder: "L5",
@@ -802,48 +756,6 @@ export function run(ctx) {
       );
     } finally {
       fs.rmSync(evRoot, { recursive: true, force: true });
-    }
-
-    const r17815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-r17-"));
-    try {
-      const put = (rel, body) => {
-        fs.mkdirSync(path.join(r17815, path.dirname(rel)), { recursive: true });
-        fs.writeFileSync(path.join(r17815, rel), body, "utf8");
-      };
-      put("docs/agent-config/rules/17-frontend-web.mdc", "#17\n");
-      put(".cursor/rules/17-frontend-web.mdc", "#17\n");
-      put(".trae/rules/17-frontend-web.md", "#17\n");
-      put(".cursor/rules/101-frontend-web.mdc", "#101\n");
-      let msg815 = "";
-      warnRetiredRule17Coexistence(r17815, { error: (m) => { msg815 += String(m); } });
-      const moves815 = (msg815.match(/git mv /g) || []).length;
-      assert(
-        moves815 === 1 && /agent-config\/rules\/17-frontend-web\.mdc/.test(msg815) && /sync\.mjs/.test(msg815),
-        `0.8.15 rule17 migrates SSOT once and leaves hosts to sync (moves=${moves815})`
-      );
-    } finally {
-      fs.rmSync(r17815, { recursive: true, force: true });
-    }
-
-    const r17Host815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-r17h-"));
-    try {
-      for (const [rel, body] of [
-        [".cursor/rules/17-frontend-web.mdc", "#17\n"],
-        [".trae/rules/17-frontend-web.md", "#17\n"],
-        [".cursor/rules/101-frontend-web.mdc", "#101\n"],
-      ]) {
-        fs.mkdirSync(path.join(r17Host815, path.dirname(rel)), { recursive: true });
-        fs.writeFileSync(path.join(r17Host815, rel), body, "utf8");
-      }
-      let hostMsg815 = "";
-      warnRetiredRule17Coexistence(r17Host815, { error: (m) => { hostMsg815 += String(m); } });
-      const dests = [...hostMsg815.matchAll(/git mv \S+ (\S+)/g)].map((m) => m[1]);
-      assert(
-        dests.length === 2 && new Set(dests).size === 2,
-        `0.8.15 host-only rule17 archive targets stay unique (got ${dests.join(",")})`
-      );
-    } finally {
-      fs.rmSync(r17Host815, { recursive: true, force: true });
     }
 
     const fe815 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-0815-fe-"));
@@ -1000,9 +912,5 @@ export function run(ctx) {
       /r\.error\.code[\s\S]{0,120}启动失败/.test(harnessSrc815) && /label: "render\.mjs"/.test(harnessSrc815),
       "0.8.15 harness prints spawn errors"
     );
-    assert(/\| 0\.8\.15 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.15 CHANGELOG");
-    assert(/0\.8\.15 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.15 VERIFY.md");
-    assert(/0\.8\.14 → 0\.8\.15/.test(upgradeCorpus()), "0.8.15 upgrade.md");
-    assert(logExists("0.8.15"), "0.8.15 _log note exists");
   }
 }

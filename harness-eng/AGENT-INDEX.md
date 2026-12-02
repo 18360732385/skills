@@ -1,7 +1,7 @@
 # Agent 热路径索引
 
 开干先读本页，再按行 Read。**不要**扫根目录全部 md。  
-人读一页纸：[QUICKSTART.md](QUICKSTART.md)。闸门词表：[write-plan.md](modes/write-plan.md)。
+人读一页纸：[README.md · 快速开始](README.md#快速开始)。闸门词表：[write-plan.md](modes/write-plan.md)。
 
 **拓扑**：`modes/` · `fill/` · `host/`。对外四支 / 三档见 [SKILL.md](SKILL.md)；细阶仍 L0–L5。  
 **manifest 双写 / 权威**：发版优先改 [`_meta/manifest.yaml`](_meta/manifest.yaml) 的 `version`；同一 version 内追加修复改 `rev`。[`templates/_meta/manifest.yaml`](templates/_meta/manifest.yaml)、`questions.yaml` 与 `SKILL.md` 正文版本钉由 `sync-skill-version.mjs` 机械同步（**勿手改副本当权威**；两边 `version` / `rev` 须一致；SKILL frontmatter 无 `version` 字段）。  
@@ -25,14 +25,14 @@
 | 何时 | Read |
 |---|---|
 | 续跑工程化 | [modes/resume.md](modes/resume.md)（≠ feature 续跑主题） |
-| 升阶 / 升严 | [modes/upgrade.md](modes/upgrade.md)（只留 0.8.x + 0.7.63 桥接；历史 0.7.28–0.7.62 见 [archive/upgrade-history-through-0.7.62.md](archive/upgrade-history-through-0.7.62.md)）。旗标消歧：`--migrate-docs` ≠ `--migrate-policy` ≠ `--migrate-coverage`；`migrate-coverage` 默认 off；CI `--check-meta-stable`；wrappers `--retire-wrappers` |
+| 升阶 / 升严 | [modes/upgrade.md](modes/upgrade.md)（只留最近一版迁移要点；更早迁移历史见仓库级档案，不随安装分发）。旗标消歧：`--migrate-docs` ≠ `--migrate-policy` ≠ `--migrate-coverage`；`migrate-coverage` 默认 off；CI `--check-meta-stable`；升级地板 0.8.0（更老的仓先重新 land，`--allow-pre-0.8` 强制） |
 | 补空壳真相 | [modes/seed-truths.md](modes/seed-truths.md) |
 
 ### 流水线
 
 | 何时 | Read |
 |---|---|
-| 骨架 → 填充 | [modes/pipeline.md](modes/pipeline.md) → [modes/pipeline-fill.md](modes/pipeline-fill.md) |
+| 骨架 → 填充 | [modes/pipeline.md](modes/pipeline.md) → [modes/pipeline-fill.md](modes/pipeline.md#pipeline-fill流水线--填充战役) |
 
 ### 审计 / 自证
 
@@ -47,8 +47,8 @@
 
 | 何时 | Read |
 |---|---|
-| 打分 / 形态 / 仓库开干闸 | [fill/fill-score.md](fill/fill-score.md) · [fill/fill-morph.md](fill/fill-morph.md) · [fill/fill-gate.md](fill/fill-gate.md)（仓库级 `ai_coding_ready`） |
-| 契约填充 / workers | [fill/fill.md](fill/fill.md) · [fill/fill-truths-agents.md](fill/fill-truths-agents.md) · [fill/fill-workers.md](fill/fill-workers.md) |
+| 打分 / 形态 / 仓库开干闸 | [fill/fill-score.md](fill/fill-score.md) · [fill/fill-morph.md](fill/fill-score.md#形态诊断) · [fill/fill-gate.md](fill/fill-score.md#开干闸)（仓库级 `ai_coding_ready`） |
+| 契约填充 / workers | [fill/fill.md](fill/README.md#fill契约mcp-填充--总则) · [fill/fill-truths-agents.md](fill/fill-work.md#fill-truths-agents多-agent-按模板精填真相) · [fill/fill-workers.md](fill/fill-work.md#fill-workers并行--串行填充手册--工具无关) |
 | MCP / live 校准 | [fill/fill-mcp.md](fill/fill-mcp.md) · `scripts/fill-calibrate-live.mjs --help` |
 
 ### 宿主 / 其它
@@ -61,7 +61,6 @@
 | Codex **高** | [host/CODEX-PARITY.md](host/CODEX-PARITY.md) · [host/CODEX-MANUAL.md](host/CODEX-MANUAL.md) |
 | Trae 高 | [host/TRAE-PARITY.md](host/TRAE-PARITY.md) · TRAE-P0-EVIDENCE（仓库级档案） |
 | 加域 / packs / morph | [modes/domain-extend.md](modes/domain-extend.md) · `templates/_meta/` · [RENDER-REGISTRIES.md](templates/_meta/RENDER-REGISTRIES.md) |
-| 会话仪表盘 | [modes/session-dashboard.md](modes/session-dashboard.md) |
 | 版本 / 模板清单 | [CHANGELOG.md](CHANGELOG.md) · 双 manifest |
 | L5 / 多宿主黄金夹具 | `scripts/fixtures/l5-sync-golden` · `scripts/fixtures/multi-host-hooks` |
 
@@ -71,4 +70,4 @@
 非 L5 委托 `render.mjs`；`agent_config: true` 只渲 SSOT，生成物由目标仓 `node scripts/agent-config/sync.mjs` 发出。  
 **升级 L5**：刷新 `scripts/agent-config/sync.mjs`；`node scripts/harness.mjs --check-freshness --root <TARGET>`。  
 **技能种子漂移**：`node scripts/check-skill-seeds.mjs --root <TARGET> [--fail-on-drift]`（只读；upgrade 收尾自动告警；目标副本不自动覆盖）。  
-**升严常用**：`harness --mode upgrade`（薄仓默认 migrate-docs=auto；**厚仓默认 dry-run**，显式 `--migrate-docs=auto` 才写真相）· `--migrate-coverage` 默认 **off** · `--check-meta-stable --baseline <meta>` · `--retire-wrappers` / `HARNESS_RETIRE_WRAPPERS=1`。厚仓开干档可 `mature_compat`（drift 不阻断）。`--params -` 读 stdin；`--mode refresh --exit-zero` 把「未开干(2)」视为成功。结构定制 hook 可用 `upgrade_fix_hooks=candidate` 生成人工合并候选。
+**升严常用**：`harness --mode upgrade`（薄仓默认 migrate-docs=auto；**厚仓默认 dry-run**，显式 `--migrate-docs=auto` 才写真相）· `--migrate-coverage` 默认 **off** · `--check-meta-stable --baseline <meta>` · 升级地板 0.8.0：更老的仓先重新 land（`--allow-pre-0.8` 强制）。厚仓开干档可 `mature_compat`（drift 不阻断）。`--params -` 读 stdin；`--mode refresh --exit-zero` 把「未开干(2)」视为成功。结构定制 hook 可用 `upgrade_fix_hooks=candidate` 生成人工合并候选。

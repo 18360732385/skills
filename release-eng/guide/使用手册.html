@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>release-eng 使用手册 · v0.4.10</title>
+  <title>release-eng 使用手册 · v0.4.11</title>
   <meta name="description" content="release-eng：把一次上线做成带 Git 证据的发版单（prepare / audit / seal）的使用手册。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -746,7 +746,7 @@
     <div class="search">
       <input id="q" type="search" placeholder="搜索手册内容…" autocomplete="off" />
     </div>
-    <div class="ver">v0.4.10</div>
+    <div class="ver">v0.4.11</div>
   </header>
 
   <div class="shell document-shell">
@@ -1118,25 +1118,15 @@ node release-eng/scripts/release.mjs ai-track -- --root . --freeze-json /tmp/fre
         </ul>
 
         <h3>3.6 问卷</h3>
-        <p>每批 ≤ 5 题，每题给【推荐】，可回 <code>全部推荐</code>。</p>
-        <div class="table-wrap fact-table">
-          <table>
-            <thead>
-              <tr><th>类型</th><th>题目</th></tr>
-            </thead>
-            <tbody>
-              <tr><td><strong>固定三题</strong></td><td>版本身份（<code>release-V{yyMMdd}</code> ← 发版日期）、上线内容摘要（1～5 项业务短句）、发版负责人</td></tr>
-              <tr><td><strong>自适应六题</strong></td><td>数据库与 SQL、配置项、定时任务、第三方与外部依赖、上线步骤与回滚、风险与验收（有候选或首次 inventory 才深问，否则该章记「无」）</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p>目标 profile <strong>一律 <code>prod</code></strong>。规则：<code>priorOnly</code> 与 <code>path</code> 级低置信项必须标「建议人工确认」，不得和 <code>docs-hit</code> 同级展示；<code>aiNoise</code> 命中项默认不勾（可拉回）；首次发版时 <code>inventory.migrationRange</code> 要单独确认起迁版本，<strong>别把 <code>layerSuppressed</code> 当已确认上线清单</strong>。</p>
+        <p>默认走「全部推荐」，不重问发版日期和版本身份。</p>
+        <p>只在三处打断：密文未确认、配置说明待补、逾期书面跳过。</p>
+        <p>填 draft 时：首次发版的起迁版本仍须确认；<code>layerSuppressed</code> 不当已上线；<code>aiNoise</code> 默认不勾；<code>layerEmpty</code> 要明示。</p>
 
         <h3>3.7 WritePlan 与确认闸门（第三道闸）</h3>
         <p>展示顺序<strong>强制</strong>五段：</p>
         <ol class="steps">
           <li><strong>白话摘要</strong>：模式 / 发版日期 / 分支对 / 版本身份 / Git 表口径 / 目录包 / 目标 profile / draft 计数 / 密文键名 / push-gate 状态</li>
-          <li><strong>技术摘要</strong>：目标根 / <code>on_exists</code> / 发版单路径 / 索引 / 预授权 / freeze 来源</li>
+          <li><strong>技术摘要</strong>：目标根 / 发版单路径 / 索引 / 预授权 / freeze 来源</li>
           <li><strong>路径动作表</strong>：create / merge / refresh 逐行</li>
           <li><strong>draft 预览</strong>（三章表）：把 <code>--format draft-md</code> 的 stdout 原样贴上</li>
           <li><strong>Git 定版摘要</strong>：截断后的提交 / 合并来源要点 + 远端浏览链接</li>
@@ -1171,7 +1161,7 @@ node release-eng/scripts/release.mjs ai-track -- --root . --freeze-json /tmp/fre
         <ul>
           <li><strong>发版日期沿用既有值</strong>（别擅自改成「新的推荐周四」）。</li>
           <li>定位发版单：给身份（<code>release-V{yyMMdd}</code>），或进行中只有一行，或多行要你选。</li>
-          <li><code>on_exists</code> 默认 <strong>merge</strong>：刷新自动段、保留人工段、刷新包内附属拷贝。</li>
+          <li>同身份再次 prepare 就是刷新自动段、保留人工段。</li>
           <li><code>&lt;!-- manual:start --&gt;</code> … <code>&lt;!-- manual:end --&gt;</code> 内的正文<strong>不会被覆盖</strong>（你没要求覆盖时）。</li>
         </ul>
 
@@ -1480,7 +1470,7 @@ node release-eng/scripts/release.mjs freeze -- --root . --base main --head HEAD 
 
         <div class="footer">
           本手册描述仪式用法；具体清单以当次 <code>docs/releases/&lt;identity&gt;/&lt;identity&gt;.md</code> 与 <code>artifacts.json</code> 为准。<br />
-          HTML 与 Markdown 双维护；版本 / 身份 / 旧模式 / notes 由 <code>selfcheck --layer contract</code> 守卫 · release-eng v0.4.10
+          HTML 与 Markdown 双维护；版本 / 身份 / 旧模式 / notes 由 <code>selfcheck --layer contract</code> 守卫 · release-eng v0.4.11
         </div>
       </section>
     </main>

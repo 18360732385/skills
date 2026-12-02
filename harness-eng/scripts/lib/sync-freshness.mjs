@@ -6,6 +6,7 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { findHarnessMetaFile } from "./harness-meta.mjs";
+import { parse as parseYaml } from "./yaml.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SKILL_ROOT = path.resolve(__dirname, "..");
@@ -132,7 +133,7 @@ export function formatFreshnessMessage(report, targetRoot) {
     "  1. land / upgrade（L5）重渲 artifact `agent-config-sync`，或把 `templates/agent-config/sync.mjs.tmpl` 渲染/复制为 `scripts/agent-config/sync.mjs`",
     "  2. 在目标仓执行：node scripts/agent-config/sync.mjs",
     `  3. 再跑：node scripts/harness.mjs --check-freshness --root ${root}`,
-    "详见 host/TRAE-P0-MANUAL.md §0 · modes/conflict-policy.md · QUICKSTART.md",
+    "详见 host/TRAE-P0-MANUAL.md §0 · modes/conflict-policy.md · README.md（快速开始）",
     "",
   ].join("\n");
 }
@@ -349,95 +350,56 @@ function readFillMcpProfile(root) {
   }
 }
 
-/** Host / SSOT rule dirs that may still hold legacy 17 + new 101. */
-export const RULE17_COEXIST_DIRS = [
-  ".cursor/rules",
-  "docs/agent-config/rules",
-  ".trae/rules",
-  ".qoder/rules",
-  ".claude/rules",
-  ".codebuddy/rules",
-];
+/** upgrade / resume 不再迁移更老的仓：pre-0.8.0 的迁移路径已删除，这类仓须重新 land。 */
+export const UPGRADE_FLOOR = "0.8.0";
+
+function versionTuple(raw) {
+  const m = String(raw == null ? "" : raw)
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, "")
+    .match(/^(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** major.minor.patch 比较：首个不等的分节决定高低（预发布后缀忽略）。 */
+function isBelow(tuple, floor) {
+  for (let i = 0; i < 3; i++) {
+    if (tuple[i] !== floor[i]) return tuple[i] < floor[i];
+  }
+  return false;
+}
 
 /**
- * 0.8.2 patch (D11) / 0.8.4 / 0.8.5: 存量仓升级后旧 rule 17 与新 rule 101 并存（同域双触发）。
- * 只警告 + 给出退役命令（确认闸门纪律：不自动删）。
- * 0.8.5：同时扫 .mdc 与宿主镜像 .md（claude/qoder/trae/codebuddy）；确认后 git mv 归档。
- * 0.8.15：仅 SSOT 走 git mv；宿主镜像由 sync prune（多行命令不再争用同名归档目标）。
- * @returns {{ warned: boolean, old17: boolean, new101: boolean, paths: string[] }}
+ * 升级地板闸：目标仓 harness-meta（docs/harness-eng/ → .cursor/ 回退）的 skill_version 低于 UPGRADE_FLOOR
+ * → upgrade / resume 在任何迁移或写盘之前拒绝。版本缺失 / 无法解析 → 不拦（判断不了）。
+ * @param {string} root target repo root
+ * @param {{ allowPre08?: boolean }} [opts] allowPre08: 只回信息、不抛（--allow-pre-0.8）
+ * @returns {{ skill_version: string, floor: string, forced: boolean, meta: string }|null} 低于地板时返回信息，否则 null
  */
-export function warnRetiredRule17Coexistence(root, log = console) {
-  const absRoot = path.resolve(root);
-  const found17 = [];
-  let any101 = false;
-  for (const relDir of RULE17_COEXIST_DIRS) {
-    const dir = path.join(absRoot, relDir);
-    const relBase = relDir.replace(/\\/g, "/");
-    try {
-      for (const ext of [".mdc", ".md"]) {
-        if (fs.existsSync(path.join(dir, `101-frontend-web${ext}`))) any101 = true;
-        const oldName = `17-frontend-web${ext}`;
-        if (fs.existsSync(path.join(dir, oldName))) {
-          const rel = `${relBase}/${oldName}`;
-          if (!found17.includes(rel)) found17.push(rel);
-        }
-      }
-    } catch {
-      /* ignore unreadable host dirs */
-    }
+export function assertUpgradeFloor(root, opts = {}) {
+  const found = root ? findHarnessMetaFile(root) : null;
+  if (!found) return null;
+  let version;
+  try {
+    const doc = parseYaml(fs.readFileSync(found.abs, "utf8")) || {};
+    version = doc.skill_version;
+  } catch {
+    return null;
   }
-  if (!(found17.length && any101)) {
-    return {
-      warned: false,
-      old17: found17.length > 0,
-      new101: any101,
-      paths: found17,
-    };
-  }
-  // 0.8.15: only the SSOT needs git mv; host mirrors are generated and pruned by
-  // sync. Emitting one `git mv` per host made all six commands share the same
-  // archive basename, so commands 2..6 failed with "destination already exists".
-  const SSOT_RULE_DIR = "docs/agent-config/rules/";
-  const ssot = found17.filter((rel) => rel.startsWith(SSOT_RULE_DIR));
-  const hosts = found17.filter((rel) => !rel.startsWith(SSOT_RULE_DIR));
-  const cmds = [];
-  let note = "";
-  if (ssot.length) {
-    for (const rel of ssot) {
-      cmds.push(`git mv ${rel} docs/harness-eng/archive/${path.posix.basename(rel)}`);
-    }
-    if (hosts.length) {
-      note =
-        `宿主副本（${hosts.join("、")}）由 node scripts/agent-config/sync.mjs 自动清理；` +
-        "勿逐个 git mv（archive 目标同名会互相覆盖）。";
-    }
-  } else {
-    const used = new Set();
-    for (const rel of hosts) {
-      const base = path.posix.basename(rel);
-      const ext = path.posix.extname(base);
-      const stem = base.slice(0, base.length - ext.length);
-      const dirTag = rel
-        .split("/")
-        .filter(Boolean)
-        .slice(0, -1)
-        .join("-")
-        .replace(/^\./, "")
-        .replace(/[^A-Za-z0-9-]+/g, "-");
-      let dest = `docs/harness-eng/archive/${stem}.${dirTag}${ext}`;
-      let n = 1;
-      while (used.has(dest)) dest = `docs/harness-eng/archive/${stem}.${dirTag}-${++n}${ext}`;
-      used.add(dest);
-      cmds.push(`git mv ${rel} ${dest}`);
-    }
-  }
-  log.error(
-    "harness: 旧前端规则 17-frontend-web 与 101-frontend-web 并存（同域双触发，D11）。" +
-      "经确认后退役旧规则（含宿主 .mdc/.md 落点 + SSOT）：\n  " +
-      cmds.join("\n  ") +
-      (note ? `\n  ${note}` : "")
+  const tuple = versionTuple(version);
+  if (!tuple) return null;
+  const floor = versionTuple(UPGRADE_FLOOR);
+  if (!isBelow(tuple, floor)) return null;
+  const info = {
+    skill_version: String(version).trim(),
+    floor: UPGRADE_FLOOR,
+    forced: !!opts.allowPre08,
+    meta: found.rel,
+  };
+  if (opts.allowPre08) return info;
+  throw new Error(
+    `harness: 该仓停在 ${info.skill_version}，低于升级地板 ${UPGRADE_FLOOR}；请重新 land，或加 --allow-pre-0.8 强制迁移`
   );
-  return { warned: true, old17: true, new101: true, paths: found17 };
 }
 
 /**

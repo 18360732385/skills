@@ -4,9 +4,9 @@
 
 ## 版本
 
-权威号只认 [`_meta/manifest.yaml`](_meta/manifest.yaml) 的 `version`（当前 **0.4.10**）。  
+权威号只认 [`_meta/manifest.yaml`](_meta/manifest.yaml) 的 `version`（当前 **0.4.11**）。  
 [CHANGELOG.md](CHANGELOG.md) 为历史；[`docs/releases/releases.md`](../../../docs/releases/releases.md) 过程索引只**引用** manifest，不另钉号。  
-`0.4.x`：次版本起身份 `release-V{yyMMdd}`、半自动 prepare、取消 notes/ 兼容。
+`0.4.x`：次版本起身份 `release-V{yyMMdd}`、半自动 prepare。目录包见 [modes/conventions.md](modes/conventions.md) ②。
 
 ## 入口
 
@@ -26,7 +26,7 @@ node scripts/release.mjs --help
 node scripts/release.mjs modes
 ```
 
-须 `PASS … (release-eng 0.4.10)` 且 exit 0。分层：`--layer unit|contract`（快）· 默认全量。覆盖：manifest · `identityFromReleaseDate` · prepare/cancel · safe-out · freeze/lib · 截断5 / artifacts · note-html 渲染。
+须 `PASS … (release-eng 0.4.11)` 且 exit 0。分层：`--layer unit|contract`（快）· 默认全量。覆盖：manifest · `identityFromReleaseDate` · prepare/cancel · safe-out · freeze/lib · 截断5 / artifacts · note-html 渲染。
 
 ## 可移植性
 
@@ -41,4 +41,4 @@ node scripts/release.mjs modes
 
 ## 约定
 
-全文唯一权威：[modes/conventions.md](modes/conventions.md)（发版日期算法、身份归一化、目录包、截断5、mergeSources、prod、SQL序、密文、notes/ 兼容、repo-profile、逾期书面跳过、发版单 HTML 渲染）。本文不复述。
+全文唯一权威：[modes/conventions.md](modes/conventions.md)（发版日期算法、身份与目录包见 ②、截断5、mergeSources、prod、SQL序、密文、repo-profile、逾期书面跳过、发版单 HTML 渲染）。本文不复述。

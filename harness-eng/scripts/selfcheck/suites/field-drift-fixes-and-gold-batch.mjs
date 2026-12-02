@@ -34,13 +34,12 @@ import { applyGateProfileToPolicyFile, normalizePolicyNewlines } from "../../lib
 import { collectFuncDocClassNames } from "../../fill-score.mjs";
 import { collectIdentityBlockers, citedUnitIds } from "../../lib/coverage-identity.mjs";
 import { validateAudit, sha256File } from "../../lib/coverage-audit.mjs";
-import { warnRetiredRule17Coexistence } from "../../lib/sync-freshness.mjs";
 import { installSkewWarning } from "../../lib/skill-version.mjs";
 
 export function run(ctx) {
-  const { assert, skillRoot, runNode, upgradeCorpus, logExists, VER_RE, EXPECTED } = ctx;
+  const { assert, skillRoot, runNode, upgradeCorpus, VER_RE, EXPECTED } = ctx;
 
-  // --- sms-ai 实战缺陷全修（CRLF / gold noop / real FE coverage / inventory / rule17.md / TODO scan） ---
+  // --- sms-ai 实战缺陷全修（CRLF / gold noop / real FE coverage / inventory / TODO scan） ---
   {
     assert(
       normalizePolicyNewlines("a\r\nb\rc") === "a\nb\nc",
@@ -145,27 +144,6 @@ export function run(ctx) {
     }
 
     {
-      const d11 = fs.mkdtempSync(path.join(os.tmpdir(), "harness-085-d11-"));
-      try {
-        const claudeRules = path.join(d11, ".claude", "rules");
-        fs.mkdirSync(claudeRules, { recursive: true });
-        fs.writeFileSync(path.join(claudeRules, "101-frontend-web.md"), "# 101\n", "utf8");
-        fs.writeFileSync(path.join(claudeRules, "17-frontend-web.md"), "# 17\n", "utf8");
-        let msg = null;
-        const r = warnRetiredRule17Coexistence(d11, { error: (m) => { msg = m; } });
-        assert(
-          r.warned === true &&
-            r.paths.some((p) => p.endsWith(".claude/rules/17-frontend-web.md")) &&
-            /经确认/.test(msg || "") &&
-            !/先收窄 101/.test(msg || ""),
-          `0.8.5 D11 scans host .md (got paths=${JSON.stringify(r.paths)} msg=${JSON.stringify(msg)})`
-        );
-      } finally {
-        fs.rmSync(d11, { recursive: true, force: true });
-      }
-    }
-
-    {
       const todoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-085-todo-"));
       try {
         const doc = path.join(todoRoot, "docs", "api", "modules");
@@ -195,10 +173,6 @@ export function run(ctx) {
       }
     }
 
-    assert(/\| 0\.8\.5 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.5 CHANGELOG");
-    assert(/0\.8\.5 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.5 VERIFY.md");
-    assert(/0\.8\.4 → 0\.8\.5/.test(upgradeCorpus()), "0.8.5 upgrade.md");
-    assert(logExists("0.8.5"), "0.8.5 _log note exists");
   }
 
   // --- 实战总析仍存项（design 分母 / pages 去重 / 资产点名 / TODO 提及 / --help / 倒排可选） ---
@@ -363,11 +337,6 @@ export function run(ctx) {
       `0.8.6 report-ui surfaces mapped/unmapped (got ${JSON.stringify(designRow)})`
     );
 
-    assert(/\| 0\.8\.6 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.6 CHANGELOG");
-    assert(/0\.8\.6 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.6 VERIFY.md");
-    assert(/0\.8\.5 → 0\.8\.6/.test(upgradeCorpus()), "0.8.6 upgrade.md");
-    assert(/0\.8\.6 起默认不进写集/.test(upgradeCorpus()), "0.8.6 upgrade notes optional reverse script");
-    assert(logExists("0.8.6"), "0.8.6 _log note exists");
   }
 
   // --- 实战待完善（dry-run meta / 安装错位 / 升严口径 / 迁移心跳 / hook 用词 / 报告文案） ---
@@ -629,10 +598,6 @@ export function run(ctx) {
       "0.8.7 report shell clears lagging lead"
     );
 
-    assert(/\| 0\.8\.7 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.7 CHANGELOG");
-    assert(/0\.8\.7 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.7 VERIFY.md");
-    assert(/0\.8\.6 → 0\.8\.7/.test(upgradeCorpus()), "0.8.7 upgrade.md");
-    assert(logExists("0.8.7"), "0.8.7 _log note exists");
     assert(
       new RegExp(`当前 \\*\\*${VER_RE}\\*\\*`).test(fs.readFileSync(path.join(skillRoot, "SKILL.md"), "utf8")),
       "0.8.7 SKILL.md version pin"
@@ -1042,9 +1007,5 @@ export function run(ctx) {
       /type_export/.test(fs.readFileSync(path.join(skillRoot, "templates/docs/client-api/client-api.md.tmpl"), "utf8")),
       "0.8.9 client-api index names type_export"
     );
-    assert(/\| 0\.8\.9 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.9 CHANGELOG");
-    assert(/0\.8\.9 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.9 VERIFY.md");
-    assert(/0\.8\.8 → 0\.8\.9/.test(upgradeCorpus()), "0.8.9 upgrade.md");
-    assert(logExists("0.8.9"), "0.8.9 _log note exists");
   }
 }

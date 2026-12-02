@@ -196,7 +196,7 @@ function capsuleStatus(hosts, livePresent, stale) {
 }
 
 /**
- * Build ui.host_surface for report / session-dash.
+ * Build ui.host_surface for report.
  * @param {string} root target repo
  * @param {object} [opts]
  * @param {object} [opts.meta]

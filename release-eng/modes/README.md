@@ -7,7 +7,6 @@ release-eng 模式与仪式规格一览。热路径先读 [../AGENT-INDEX.md](..
 | 规格 | 用途 |
 |---|---|
 | [prepare.md](prepare.md) | 半自动新建/刷新发版单；含 cancel |
-| [resume.md](resume.md) | **已并入 prepare**（保留指引页） |
 | [audit.md](audit.md) | 只读体检 |
 | [seal.md](seal.md) | 已上线归档 |
 | [gates-common.md](gates-common.md) | 共享前缀·首问 |

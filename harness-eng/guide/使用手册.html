@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>harness-eng 使用手册 · v0.8.22</title>
+  <title>harness-eng 使用手册 · v0.8.23</title>
   <meta name="description" content="harness-eng：把 AI 编程脚手架工程化落地到目标仓库的使用手册。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -578,6 +578,22 @@
       .hero::before { display: none; }
       .callout, .table-wrap, .tool, .faq details { box-shadow: none; background: #f7f7f7; color: #111; }
     }
+
+    /* —— 生成体（build-guide-html：正文来自 guide/使用手册.md）—— */
+    section h4 { font-family: var(--font-display); font-size: 1rem; margin: 1.25rem 0 0.45rem; letter-spacing: -0.01em; }
+    section h5, section h6 { font-family: var(--font-display); font-size: 0.95rem; margin: 1.1rem 0 0.4rem; }
+    section blockquote, .hero blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--bg-elev);
+      color: var(--muted);
+      margin: 1rem 0;
+      padding: 0.6rem 1rem;
+      border-radius: 0 var(--radius) var(--radius) 0;
+    }
+    blockquote p { margin: 0.25rem 0; }
+    hr { border: 0; border-top: 1px solid var(--line); margin: 1.6rem 0; }
+    li > ul, li > ol { margin: 0.25rem 0; }
+    li > p { margin: 0.3rem 0; }
   </style>
 </head>
 <body>
@@ -587,29 +603,32 @@
     <div class="search">
       <input id="q" type="search" placeholder="搜索手册内容…" autocomplete="off" />
     </div>
-    <div class="ver">v0.8.22</div>
+    <div class="ver">v0.8.23</div>
   </header>
 
   <div class="shell">
     <nav class="nav" id="sideNav" aria-label="章节目录">
       <h2>目录</h2>
-      <a href="#s1">1. 技能用途</a>
-      <a href="#s2">2. 安装和更新</a>
-      <a href="#s3">3. 如何使用</a>
-      <a href="#s4">4. AI 工具支持</a>
-      <a href="#s5">5. 多工具共仓</a>
-      <a href="#s6">6. 能否 AI Coding</a>
-      <a href="#s7">7. 常见问题</a>
-      <a href="#s8">8. 文档索引</a>
+      <a href="#s1">1. 这个技能是做什么的？</a>
+      <a href="#s2">2. 如何安装和更新</a>
+      <a href="#s3">3. 如何使用（自然语言即可）</a>
+      <a href="#s4">4. 支持哪些 AI 编程工具？</a>
+      <a href="#s5">5. 一个仓库如何同时支持多套 AI 工具？</a>
+      <a href="#s6">6. 如何确认「工程化完成程度」够支撑 AI Coding？</a>
+      <a href="#s7">7. 常见问题（FAQ）</a>
+      <a href="#s8">8. 相关文档索引</a>
     </nav>
 
     <main id="top">
       <header class="hero">
         <p class="kicker">Agent Harness · Field Guide</p>
         <h1>harness<em>-eng</em><br />使用手册</h1>
-        <p class="lede">
-          面向要把业务仓装上 AI 编程脚手架的同学。<strong>最短路径</strong>见 <a href="使用手册-摘要.md">使用手册-摘要.md</a>；Agent 热路径见 AGENT-INDEX / QUICKSTART，不必通读本手册。
-        </p>
+        <blockquote>
+          <p>版本：<strong>0.8.23</strong>（以 <code>_meta/manifest.yaml</code> 为准；<code>templates/_meta/manifest.yaml</code> 为 sync 副本）<br />
+          一页纸速查：<a href="../README.md#快速开始">README.md · 快速开始</a> · <strong>浏览器可读版</strong>：<a href="使用手册.html">使用手册.html</a> · 术语：<a href="../glossary.md">glossary.md</a> · 技能入口：<a href="../SKILL.md">SKILL.md</a></p>
+        </blockquote>
+        <p>本文面向「要给业务仓装上 AI 编程脚手架」的同学。带目录/搜索的完整阅读优先打开 <a href="使用手册.html">使用手册.html</a>；Agent 热路径见 <a href="../AGENT-INDEX.md">AGENT-INDEX.md</a> / <a href="../README.md#快速开始">README.md · 快速开始</a>，不必通读本手册。</p>
+        <p>技能包拓扑：<code>modes/</code> 模式 · <code>fill/</code> 填充 · <code>host/</code> 多宿主 · <code>guide/</code> 人读手册。版本史见 <a href="../CHANGELOG.md">CHANGELOG.md</a>。</p>
         <div class="chips">
           <span class="chip">施工产物 · docs/harness-eng/</span>
           <span class="chip ok">开干只看 ai_coding_ready</span>
@@ -617,93 +636,45 @@
           <span class="chip">SSOT · AGENTS + docs/**</span>
           <span class="chip ok">CLI · harness.mjs + fill --domain</span>
         </div>
-
-        <div class="dash-preview" aria-label="仪表盘决策台示意">
-          <div class="dash-head">
-            <span>目标仓 · docs/harness-eng/report-latest.html</span>
-            <div class="dash-tabs" aria-hidden="true">
-              <span class="dash-tab on">决策台</span>
-              <span class="dash-tab">诊断台</span>
-              <span class="dash-tab">任务台</span>
-              <span class="dash-tab">趋势台</span>
-            </div>
-          </div>
-          <div class="dash-body">
-            <div class="verdict-row">
-              <div class="badge">建议可以开干</div>
-              <div>
-                <p><strong>能否 AI Coding 的首页标准</strong>：只认决策台这枚徽章 +「可 AI coding」KPI。</p>
-                <p class="sub">趋势台「仪表参考分」、形态 overall、金标达标率再高，只要徽章是「建议暂缓」就不能开干。</p>
-              </div>
-            </div>
-            <div class="dash-kpis">
-              <div class="dash-kpi">
-                <div class="k">可 AI coding · ai_coding_ready</div>
-                <div class="v ok">YES</div>
-                <div class="note">唯一开干闸</div>
-              </div>
-              <div class="dash-kpi">
-                <div class="k">覆盖 coverage_ready</div>
-                <div class="v ok">达标</div>
-                <div class="note">strict 常 ≥80% · gold=100%</div>
-              </div>
-              <div class="dash-kpi">
-                <div class="k">金标 gold_ratio / 参考分</div>
-                <div class="v warn">仅参考</div>
-                <div class="note">不替代开干</div>
-              </div>
-            </div>
-            <p class="dash-legend">
-              生成方式：对 Agent 说「完整度打分 / 开干闸」，或跑 <code>fill-score</code> + <code>fill-report-html</code>。
-              详细五台读法见 <a href="#s6">第 6 章</a>。
-            </p>
-          </div>
-        </div>
       </header>
 
       <section id="s1">
         <h2>1. 这个技能是做什么的？</h2>
         <p><strong>harness-eng</strong> 把「Agent Harness 工程化」做成可重复的施工仪式：探测仓库 → 推荐配置 → 你确认 → 再往目标仓写入去域化模板。</p>
-        <p>它落地的不是某业务系统的私有规范，而是一套<strong>跨仓可复用</strong>的协作骨架。</p>
-
+        <p>它落地的不是某业务系统的私有规范，而是一套<strong>跨仓可复用</strong>的协作骨架。对外用<strong>三档</strong>理解（写盘/审计仍用内部 L0–L5，细阶见 <a href="../modes/ladder.md">ladder.md</a>）：</p>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th>对外三档</th><th>内部阶</th><th>落在哪</th><th>作用</th></tr>
             </thead>
             <tbody>
-              <tr><td><strong>协作入口</strong></td><td>L0</td><td>根/分册 <code>AGENTS.md</code>、总览规则、meta</td><td>命令、红线、文档优先级</td></tr>
-              <tr><td><strong>契约与回流</strong></td><td>L1–L2</td><td><code>docs/func|api|db|redis|jobs</code> + agent-kb</td><td>契约有落点；pitfalls 可沉淀</td></tr>
-              <tr><td><strong>门禁·工具·SSOT</strong></td><td>L3–L5</td><td>hooks · MCP example · 可选 agent-config</td><td>软提醒、工具样例、多工具一处改</td></tr>
+              <tr><td><strong>协作入口</strong></td><td>L0</td><td>根/分册 <code>AGENTS.md</code>、总览规则、meta</td><td>Agent 一进仓就知道命令、红线、文档优先级</td></tr>
+              <tr><td><strong>契约与回流</strong></td><td>L1–L2</td><td><code>docs/func|api|db|redis|jobs</code> + agent-kb</td><td>契约有落点；pitfalls / 架构可沉淀</td></tr>
+              <tr><td><strong>门禁·工具·SSOT</strong></td><td>L3–L5</td><td>superpowers · hooks · MCP example · 可选 <code>agent-config</code>+sync</td><td>软提醒、工具样例、多工具配置一处改</td></tr>
             </tbody>
           </table>
         </div>
-
-        <h3>解决了什么问题？</h3>
+        <p>施工现场（评分、报告、填充进度）默认在目标仓的 <code>docs/harness-eng/</code>。</p>
+        <h3 id="解决了什么问题">解决了什么问题？</h3>
         <ol>
           <li><strong>每个 AI 工具各写一套规则</strong>，Never do / 契约互相漂移，换工具就丢上下文。</li>
           <li><strong>文档和代码脱节</strong>：接口、库表、Redis Key 只在人脑里，Agent 只能猜。</li>
           <li><strong>「装了很多 markdown」≠「可以放心 AI 改业务」</strong>：空壳、TODO、未验收片段被当成真相。</li>
-          <li><strong>大仓第一次工程化路径过长</strong>：探测、骨架、MCP、inventory、精填、验收、打分没有统一流水线。</li>
+          <li><strong>大仓第一次工程化路径过长</strong>：骨架、MCP、inventory、精填、验收、打分没有统一流水线。</li>
         </ol>
-
-        <div class="callout">
-          <div class="label">一句话</div>
-          技能负责「把仓库改造成适合多 AI 工具协作的工程形态」；业务真相仍由你们（或 Agent 按 Plan 精填）写进 <code>docs/**</code>，各工具只挂薄入口。0.7.0 起（Codex 高；其上 0.6.8-dev / 0.6.7）：<strong>Pn 回流</strong>（Never do↔<code>pitfalls</code>）与前后端契约门禁剖面为默认运营纪律；OpenAPI/Apifox 桥见 0.6.6。
-        </div>
+        <p><strong>一句话</strong>：技能负责「把仓库改造成适合多 AI 工具协作的工程形态」；业务真相仍由你们（或 Agent 按 Plan 精填）写进 <code>docs/**</code>，各工具只挂薄入口。运营纪律含 <strong>Pn 回流</strong>（Never do↔pitfalls）与契约门禁；可选 OpenAPI→Apifox 桥。细节见 glossary / CHANGELOG。</p>
       </section>
 
       <section id="s2">
         <h2>2. 如何安装和更新</h2>
-        <p>技能本身装在 <strong>当前 Agent 宿主的用户级 skills 目录</strong>（保证 <code>SKILL.md</code> 在技能根目录）；施工产物写在 <strong>业务目标仓</strong>（装 skill ≠ 给业务仓落地 harness）。用户可能用 Cursor、Claude Code、Qoder、Trae、Codex 等，<strong>不要默认装到某一家的目录</strong>。</p>
-
-        <h3>2.1 一句话安装（推荐）</h3>
+        <p>技能本身装在 <strong>当前 Agent 宿主的用户级 skills 目录</strong>（保证 <code>SKILL.md</code> 在技能根目录）；施工产物写在 <strong>业务目标仓</strong>（二者不要混淆：装 skill ≠ 给业务仓落地 harness）。用户可能用 Cursor、Claude Code、Qoder、Trae、Codex 等，<strong>不要默认装到某一家的目录</strong>。</p>
+        <h3 id="21-一句话安装推荐">2.1 一句话安装（推荐）</h3>
         <p>对当前对话里的 Agent 说：</p>
-        <pre><code>帮我把这个 skill 装到你当前 Agent 宿主的用户 skills 目录，地址：
+        <pre><code class="language-text">帮我把这个 skill 装到你当前 Agent 宿主的用户 skills 目录，地址：
 https://github.com/18360732385/skills/tree/main/harness-eng
 保证目录内直接有 SKILL.md，装完告诉我实际路径。</code></pre>
         <p>也可自己跑 CLI（全局；若提示复制/软链，优先 <strong>Copy</strong>）。<code>--agent</code> 按你用的宿主传，不要默认写成某一家：</p>
-        <pre><code>npx skills add https://github.com/18360732385/skills/tree/main/harness-eng -g
+        <pre><code class="language-bash">npx skills add https://github.com/18360732385/skills/tree/main/harness-eng -g
 # 需要指定宿主时加上：--agent &lt;host&gt;</code></pre>
         <p>装好后：<strong>新开 Agent 会话</strong>，再显式点名 <strong>harness-eng</strong>。</p>
         <p>常见用户 skills 目录（示例，以宿主实际加载目录与官方文档为准）：</p>
@@ -720,34 +691,24 @@ https://github.com/18360732385/skills/tree/main/harness-eng
             </tbody>
           </table>
         </div>
-        <p>生产装/升用上面的 <code>main</code>。</p>
-
-        <h3>2.2 一句话更新</h3>
-        <pre><code>帮我更新本机的 harness-eng skill：从
+        <p>生产装/升用上面的 <strong><code>main</code></strong>。</p>
+        <h3 id="22-一句话更新">2.2 一句话更新</h3>
+        <pre><code class="language-text">帮我更新本机的 harness-eng skill：从
 https://github.com/18360732385/skills/tree/main/harness-eng
 覆盖安装到你当前 Agent 宿主的用户 skills 目录（保留备份或直接覆盖均可），完成后核对 SKILL.md / manifest 版本。</code></pre>
         <p>或再次执行上面的 <code>npx skills add ...</code>（按宿主传 <code>--agent</code>），然后新开会话。目标仓 <code>docs/harness-eng/harness-meta.yaml</code> 的 <code>skill_version</code> 可随后续 resume / upgrade 对齐。</p>
-
-        <h3>2.3 从本源仓使用（开发 / 自测）</h3>
-        <p>若你就在含 <code>harness-eng/</code> 的 skills 仓库里对话，直接点名技能即可。路径因宿主而异，常见为：</p>
-        <ul>
-          <li>仓库内：<code>harness-eng/</code>（本仓布局）</li>
-          <li>或已拷到某宿主用户目录：<code>&lt;host-skills-dir&gt;/harness-eng/</code></li>
-        </ul>
-
-        <h3>2.4 手动拷贝安装</h3>
+        <h3 id="23-从本源仓使用开发--自测">2.3 从本源仓使用（开发 / 自测）</h3>
+        <p>若你就在含 <code>harness-eng/</code> 的 skills 仓库里对话，直接点名技能即可。路径因宿主而异，常见为仓库内 <code>harness-eng/</code>，或已拷到 <code>&lt;host-skills-dir&gt;/harness-eng/</code>。</p>
+        <h3 id="24-手动拷贝安装">2.4 手动拷贝安装</h3>
         <p>把同一目录拷到 <strong>当前宿主的用户 skills 目录</strong>，保证 <code>&lt;host-skills-dir&gt;/harness-eng/SKILL.md</code> 直接存在：</p>
-        <pre><code># Windows PowerShell
-Copy-Item -Recurse -Force &lt;源&gt;\harness-eng &lt;host-skills-dir&gt;\harness-eng
-
-# macOS / Linux
+        <pre><code class="language-powershell"># Windows
+Copy-Item -Recurse -Force &lt;源&gt;\harness-eng &lt;host-skills-dir&gt;\harness-eng</code></pre>
+        <pre><code class="language-bash"># macOS / Linux
 cp -R &lt;源&gt;/harness-eng &lt;host-skills-dir&gt;/harness-eng</code></pre>
-        <p>路径示例（非唯一）：Cursor 常见 <code>~/.cursor/skills/harness-eng</code>（或 <code>skills-cursor</code>）；Claude Code 常见 <code>~/.claude/skills/harness-eng</code>；Trae 常见 <code>~/.trae/skills/harness-eng</code> 或项目 <code>.trae/skills/harness-eng</code>；其余按该宿主文档。</p>
-
-        <h3>2.5 前置条件</h3>
+        <h3 id="25-前置条件">2.5 前置条件</h3>
         <ul>
           <li>本机可用 <strong>Node.js</strong>（渲染、打分、验收、报告等脚本为 <code>.mjs</code>）。</li>
-          <li>写盘前必须过 <strong>确认闸门</strong>；审计模式默认不写文件。</li>
+          <li>写盘前必须过 <strong>确认闸门</strong>（见下文）；审计模式默认不写文件。</li>
           <li>多工作区 / 多模块仓要先确认 <strong>目标根目录</strong>，技能只写已确认的根。</li>
           <li>一句话安装装的是 <strong>skill 文件</strong>；要给业务仓施工，需另说「流水线 / 落地 / 审计」等。</li>
         </ul>
@@ -755,448 +716,330 @@ cp -R &lt;源&gt;/harness-eng &lt;host-skills-dir&gt;/harness-eng</code></pre>
 
       <section id="s3">
         <h2>3. 如何使用（自然语言即可）</h2>
-        <p>不必背内部模式名。对 Agent <strong>点名 harness-eng</strong>，再用场景话描述意图即可。</p>
-        <div class="callout ok">
-          <strong>0.7.2 公开 CLI（Agent / 脚本）</strong>
-          <ul>
-            <li>写盘只认 <code>node scripts/harness.mjs</code>（<code>--mode land|resume|upgrade|pipeline-skeleton|refresh|backfill</code>）；已无 <code>land.mjs</code></li>
-            <li>填充只认 <code>fill-inventory.mjs --domain &lt;id&gt;</code> / <code>fill-merge.mjs --domain &lt;id&gt;</code>；域薄包装已删</li>
-            <li>迁移替换表见 <a href="../modes/upgrade.md">upgrade.md</a>「0.7.1 → 0.7.2」</li>
-          </ul>
-        </div>
-
-        <h3>3.1 对外四支</h3>
+        <p>不必背内部模式 ID。对 Agent <strong>点名 harness-eng</strong>，用<strong>对外四支</strong>说话即可（压缩表亦见 <a href="../SKILL.md">SKILL.md</a> / <a href="../README.md#快速开始">README.md · 快速开始</a>）。</p>
+        <h3 id="31-对外四支">3.1 对外四支</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr><th>支</th><th>对 Agent 说</th><th>结果</th></tr>
             </thead>
             <tbody>
-              <tr><td><strong>流水线</strong></td><td><strong>流水线</strong> / pipeline</td><td>大仓首次：audit → L4 → MCP 闸 → inventory → fill-plan → agents → score</td></tr>
-              <tr><td><strong>施工</strong></td><td><strong>落地</strong> / <strong>续跑</strong> / <strong>升阶</strong></td><td>装或补骨架；半成品用续跑</td></tr>
-              <tr><td><strong>审计 / 自证</strong></td><td><strong>审计</strong> / <strong>会话自证</strong></td><td>对照 L0–L5 或核验宿主；audit 默认不写盘</td></tr>
-              <tr><td><strong>填充</strong></td><td><strong>填充</strong> / 打分</td><td>MCP 过闸 → Plan → agents → acceptance → merge → score</td></tr>
+              <tr><td><strong>流水线</strong></td><td><strong>流水线</strong> / pipeline</td><td>大仓首次：audit → L4 骨架 → MCP 闸 → inventory → fill-plan → agents → score → HTML 报告</td></tr>
+              <tr><td><strong>施工</strong></td><td><strong>落地</strong> / <strong>续跑</strong> / <strong>升阶</strong> / seed-truths</td><td>装或补骨架（半成品用续跑，<code>on_exists=skip</code>）</td></tr>
+              <tr><td><strong>审计 / 自证</strong></td><td><strong>审计</strong> / <strong>会话自证</strong></td><td>对照 L0–L5 缺口或核验当前宿主；audit 默认不写盘</td></tr>
+              <tr><td><strong>填充</strong></td><td><strong>填充</strong> / fill-plan / agents / <strong>打分</strong></td><td>MCP 过闸 → Plan → agents → acceptance → merge → score</td></tr>
             </tbody>
           </table>
         </div>
-        <p>不确定选项时，回复 <strong>「全部推荐」</strong>：按探测结果的推荐包收齐答案；<strong>写盘仍要再确认一次</strong>（或先说预授权）。</p>
-
-        <h3>3.2 标准施工节奏</h3>
-        <ol class="steps">
+        <p>子意图挂在支上：升阶 / 补空壳 → 施工；session-live → 审计/自证；完整度打分 / 开干闸 → 填充。</p>
+        <p>默认是<strong>预设档</strong>：能由探测得出的推荐值自动采纳（<code>questions-next</code> 输出 <code>adopted[]</code>），Agent 先展示采纳清单、只问 <code>always_ask</code> 里的题，你可逐条否决；回复 <strong>「全部推荐」</strong> 表示全部接受。<strong>写盘仍要再确认一次</strong>（或先说预授权）。</p>
+        <h3 id="311-公开-cli">3.1.1 公开 CLI</h3>
+        <p>自然语言点名即可；若脚本/Agent 直调 Node，只认统一入口：</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>用途</th><th>命令</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>写盘（land / resume / upgrade / pipeline-skeleton / refresh / backfill）</td><td><code>node scripts/harness.mjs --root &lt;TARGET&gt; --params &lt;params.json&gt; [--mode …]</code></td></tr>
+              <tr><td>inventory</td><td><code>node scripts/fill-inventory.mjs --domain &lt;api|func|db|redis|jobs&gt; --root &lt;TARGET&gt;</code></td></tr>
+              <tr><td>merge</td><td><code>node scripts/fill-merge.mjs --domain &lt;id&gt; --inventory … --work-dir … --check|--write</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>更多 fill CLI 见 <a href="../fill/README.md">fill/README.md</a>。旧 shim 替换见 <a href="../modes/upgrade.md">upgrade.md</a>。</p>
+        <h3 id="32-标准施工节奏施工--流水线">3.2 标准施工节奏（施工 / 流水线）</h3>
+        <ol>
           <li><strong>探测</strong>：指纹仓库类型（空仓 / 半成品 / 已成熟 / 已有 Claude 外源等）。</li>
           <li><strong>推荐包</strong>：给出 RecommendedProfile（阶梯、契约域、分册、AI 工具面等）。</li>
           <li><strong>提问</strong>：每批尽量 ≤5 题；可「全部推荐」。</li>
           <li><strong>WritePlan</strong>：白话摘要 + 文件动作表 + 渲染预览。</li>
           <li><strong>确认闸门</strong>：你明确说确认类词语之后，才真正写盘。</li>
-          <li><strong>自检与移交</strong>：对照阶梯清单；打印分级 TODO（疑似密钥移交、空壳补真相等）。</li>
+          <li><strong>自检与移交</strong>：对照阶梯清单；打印分级 TODO。</li>
         </ol>
-
-        <h3>3.3 确认与预授权（写盘前必过）</h3>
-        <div class="callout warn">
-          <div class="label">确认闸门</div>
-          在回复下列<strong>任一</strong>之前，Agent <strong>不应</strong>往目标仓写 harness 文件：
-          <code>确认写入</code> · <code>按计划执行</code> · <code>执行 WritePlan</code> · <code>LGTM</code>
-        </div>
-        <p>裸「确认」只在紧接 WritePlan 展示的下一轮、且没有其他待答问题时才算等价。也可子集确认，例如：<code>只执行 L0</code>、<code>去掉 14 后执行</code>。若首轮同意 <strong>预授权</strong>，同会话后续的 resume / fill 可自动写盘；<strong>预授权不授权本轮</strong>，本轮仍须 <code>确认写入</code>。</p>
-
-        <h3>3.4 推荐最短路径（大仓）</h3>
+        <h3 id="33-确认与预授权写盘前必过">3.3 确认与预授权（写盘前必过）</h3>
+        <p>在下列<strong>任一</strong>回复之前，Agent <strong>不应</strong>往目标仓写 harness 文件：</p>
+        <ul>
+          <li><code>确认写入</code> · <code>按计划执行</code> · <code>执行 WritePlan</code> · <code>LGTM</code></li>
+        </ul>
+        <p>裸「确认」只在紧接 WritePlan 展示的下一轮、且没有其他待答问题时才算等价。</p>
+        <p>也可子集确认，例如：<code>只执行 L0</code>、<code>去掉 14 后执行</code>。</p>
+        <p>若首轮同意 <strong>预授权</strong>，同会话后续的 resume / fill 可自动写盘；<strong>预授权不授权本轮</strong>，本轮仍须 <code>确认写入</code>。词表以 <a href="../modes/write-plan.md">write-plan.md</a> 为准。</p>
+        <h3 id="34-推荐最短路径大仓">3.4 推荐最短路径（大仓）</h3>
         <ol>
           <li>「点名 harness-eng，跑流水线，目标 L4，填充用 agents，金标批次。」</li>
           <li>「全部推荐 → 确认预授权 → 确认写入。」</li>
           <li>骨架与 MCP 闸过完后，继续填充战役；验收合并后打开 <code>docs/harness-eng/report-latest.html</code>。</li>
-          <li>看报告上的 <strong>开干（ai_coding_ready）</strong> 与 <strong>金标达标率（gold_ratio）</strong>；启发式草稿只留在 <code>.fill-work</code>，不要当 SSOT。</li>
+          <li>看报告上的 <strong>开干（ai_coding_ready）</strong> 与 <strong>金标达标率（gold_ratio）</strong>；启发式草稿只留在 <code>.fill-work</code>。</li>
         </ol>
-
-        <h3>3.5 本地脚本（可选）</h3>
+        <h3 id="35-本地脚本可选">3.5 本地脚本（可选）</h3>
         <p>在 <strong>harness-eng 技能目录</strong>执行（<code>--root</code> 指向业务目标仓）：</p>
-        <pre><code>cd &lt;harness-eng技能目录&gt;
-node scripts/fill-plan.mjs --root &lt;目标仓&gt; --init --gold --sample-n 30
+        <pre><code class="language-bash">cd &lt;harness-eng技能目录&gt;
+node scripts/harness.mjs --root &lt;目标仓&gt; --params &lt;params.json&gt; --mode land
 node scripts/fill-score.mjs --root &lt;目标仓&gt;
 node scripts/fill-report-html.mjs --root &lt;目标仓&gt; --score docs/harness-eng/score-latest.json
-node scripts/acceptance-check.mjs --root &lt;目标仓&gt; --domain api
 node scripts/selfcheck.mjs</code></pre>
+        <p>fill 家族（inventory / merge / plan）见 <a href="../fill/README.md">fill/README.md</a>。Windows JSON 传参见 <a href="../modes/write-plan.md">write-plan.md</a>。</p>
       </section>
 
       <section id="s4">
         <h2>4. 支持哪些 AI 编程工具？</h2>
-        <p>真相与契约只维护 <strong>一份 SSOT</strong>：<code>AGENTS.md</code> + <code>docs/**</code>。各 AI 产品只生成 <strong>入口适配</strong>（短指针 / 薄规则），业务红线与 Pn <strong>不</strong>复制多份。</p>
-
-        <h3>4.1 内置适配</h3>
-        <div class="tool-grid">
-          <div class="tool">
-            <div class="name">Cursor</div>
-            <div class="id">cursor · .cursor/</div>
-            <p>L0 rules / AGENTS；可选 <code>00-harness-ssot.mdc</code></p>
-          </div>
-          <div class="tool">
-            <div class="name">Claude Code</div>
-            <div class="id">claude · CLAUDE.md / .claude/</div>
-            <p>根 <code>CLAUDE.md</code> + L3+ 全量 <code>.claude/rules/*.md</code> 镜像</p>
-          </div>
-          <div class="tool">
-            <div class="name">Codex</div>
-            <div class="id">codex · .codex/ · 部分对齐·不默认</div>
-            <p><code>.codex/harness.md</code> + <code>contract-sync.md</code> 指针（<strong>部分对齐·不默认 / P2</strong>，hooks/MCP 未全量同步；未探测不进「全部推荐」）</p>
-          </div>
-          <div class="tool">
-            <div class="name">Qoder</div>
-            <div class="id">qoder · .qoder/</div>
-            <p><code>.qoder/rules/00-harness-ssot.md</code> + L3+ 全量 rules 镜像</p>
-          </div>
-          <div class="tool">
-            <div class="name">Trae</div>
-            <div class="id">trae · .trae/</div>
-            <p><code>.trae/rules/00-harness-ssot.md</code> + L3+ 全量 rules 镜像</p>
-          </div>
-          <div class="tool">
-            <div class="name">WorkBuddy / CodeBuddy</div>
-            <div class="id">workbuddy · .codebuddy/</div>
-            <p><code>CODEBUDDY.md</code> + 扁平 <code>.codebuddy/rules/*.md</code>（保留 FM）+ L3+ hooks；改 settings 后须 <strong>/hooks</strong>；MCP 根 <code>.mcp.json</code></p>
-          </div>
+        <p>真相与契约只维护 <strong>一份 SSOT</strong>：<code>AGENTS.md</code> + <code>docs/**</code>。<br />
+        各 AI 产品只生成 <strong>入口适配</strong>（短指针 / 薄规则），业务红线与 Pn <strong>不</strong>复制多份。权威矩阵：<a href="../host/ai-tools.md">ai-tools.md</a>。</p>
+        <h3 id="41-内置适配">4.1 内置适配</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>工具</th><th>内部 ID</th><th>典型生成入口</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Cursor</strong></td><td><code>cursor</code></td><td><code>.cursor/</code> rules / AGENTS</td></tr>
+              <tr><td><strong>Claude Code</strong></td><td><code>claude</code></td><td><code>CLAUDE.md</code> + L3+ <code>.claude/rules</code></td></tr>
+              <tr><td><strong>Codex</strong></td><td><code>codex</code></td><td>Starlark / hooks / toml / L5 skills（<strong>高 · 纪律 B</strong>；<strong>不做</strong> <code>.mdc</code> 镜像）</td></tr>
+              <tr><td><strong>Qoder</strong></td><td><code>qoder</code></td><td><code>.qoder/rules</code> 镜像</td></tr>
+              <tr><td><strong>Trae</strong></td><td><code>trae</code></td><td><code>.trae/rules</code> + <code>.trae/mcp.json</code>（<strong>高</strong>）</td></tr>
+              <tr><td><strong>WorkBuddy / CodeBuddy</strong></td><td><code>workbuddy</code></td><td>扁平 <code>.codebuddy/rules/*.md</code> + <code>/hooks</code> + 根 <code>.mcp.json</code></td></tr>
+            </tbody>
+          </table>
         </div>
-        <p>提问对应 <code>Q_AI_TOOL</code>，<strong>可多选</strong>。未探测到任何工具时，「全部推荐」的 <code>ai_tools</code> 为空，须追问一次；<strong>不</strong>默认 Cursor，也不把 Codex 塞进默认包。Codex 选项标注 <strong>部分对齐·不默认</strong>。</p>
-
-        <h3>4.2 自定义工具</h3>
-        <pre><code>自定义: 工具名=FooAgent; 入口路径=.foo/RULES.md</code></pre>
+        <p>提问时 <code>Q_AI_TOOL</code> <strong>可多选</strong>。未探测到工具时，「全部推荐」的 <code>ai_tools</code> 为空，须追问；<strong>不</strong>默认 Cursor。Codex 仅探测到 <code>.codex/</code> 或显式勾选才纳入。</p>
+        <h3 id="42-自定义工具">4.2 自定义工具</h3>
+        <pre><code class="language-text">自定义: 工具名=FooAgent; 入口路径=.foo/RULES.md</code></pre>
         <p>技能会在该路径写入指针模板。自定义工具<strong>不会</strong>自动装配宿主 hooks。</p>
-
-        <h3>4.3 软门禁与 hooks / MCP 差异（L3+）</h3>
+        <h3 id="43-软门禁与-hooks--mcp-差异l3">4.3 软门禁与 hooks / MCP 差异（L3+）</h3>
         <p>按<strong>协议族</strong>理解（详 <a href="../host/ai-tools.md">ai-tools.md</a>）：</p>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>族</th><th>工具</th><th>hooks（L3+）</th><th>MCP example（L4+）</th></tr></thead>
+            <thead>
+              <tr><th>族</th><th>工具</th><th>hooks（L3+）</th><th>MCP example（L4+）</th></tr>
+            </thead>
             <tbody>
-              <tr><td><strong>Cursor 族</strong></td><td><code>cursor</code></td><td><code>.cursor/hooks.json</code> + hooks 家族全套</td><td><code>.cursor/mcp.json.example</code></td></tr>
-              <tr><td rowspan="4"><strong>Claude 族</strong></td><td><code>claude</code></td><td><code>.claude/settings.json</code> + adapter</td><td>根 <code>.mcp.json.example</code></td></tr>
-              <tr><td><code>qoder</code></td><td><code>.qoder/settings.json</code> + adapter</td><td>根 <code>.mcp.json.example</code></td></tr>
-              <tr><td><code>trae</code></td><td><code>.trae/hooks.json</code>（IDE）/ <code>.trae/cli/hooks.json</code>（TRAE CLI）+ adapter</td><td><code>.trae/mcp.json.example</code></td></tr>
-              <tr><td><code>workbuddy</code></td><td><code>.codebuddy/settings.json</code> 全家桶 + adapter；热加载须 <strong>/hooks</strong></td><td>根 <code>.mcp.json</code> / <code>.example</code></td></tr>
-              <tr><td><strong>部分对齐·不默认</strong></td><td><code>codex</code></td><td>基础 commit gate</td><td>见 adapters/codex.md</td></tr>
-              <tr><td><strong>兜底</strong></td><td>任意 L3+</td><td colspan="2">建议 <code>git config core.hooksPath .githooks</code></td></tr>
+              <tr><td><strong>Cursor 族</strong></td><td><code>cursor</code></td><td><code>.cursor/hooks.json</code> + 脚本</td><td><code>.cursor/mcp.json.example</code></td></tr>
+              <tr><td><strong>Claude 族</strong></td><td><code>claude</code> / <code>qoder</code> / <code>trae</code> / <code>workbuddy</code></td><td>settings；trae 为 <code>.trae/hooks.json</code>（IDE）/ <code>.trae/cli/hooks.json</code>（TRAE CLI）+ adapter</td><td>根或 <code>.trae</code> example</td></tr>
+              <tr><td><strong>Codex 族</strong></td><td><code>codex</code></td><td><code>.codex/hooks.json</code> + adapter</td><td>见 adapters/codex</td></tr>
+              <tr><td><strong>兜底</strong></td><td>任意 L3+</td><td>建议 <code>core.hooksPath=.githooks</code></td><td>—</td></tr>
             </tbody>
           </table>
         </div>
-        <p>软门禁一律 <strong>fail-open</strong>。L4 只落 example；真密由 fill-mcp 写入（<code>mcp-paths.mjs</code>）。</p>
-
-        <h3>4.4 0.5.2+ 多宿主对齐（摘要）</h3>
+        <p>软门禁一律 <strong>fail-open</strong>。真密由 fill-mcp 写入；L4 只落 example。</p>
+        <h3 id="44-052-多宿主对齐摘要">4.4 0.5.2+ 多宿主对齐（摘要）</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>变更</th><th>说明</th></tr></thead>
+            <thead>
+              <tr><th>变更</th><th>说明</th></tr>
+            </thead>
             <tbody>
-              <tr><td>MCP 多路径</td><td><code>.cursor/mcp.json</code> ∥ 根 <code>.mcp.json</code> ∥ <code>.trae/mcp.json</code></td></tr>
-              <tr><td>Claude rules 镜像</td><td>L3+ 全量 <code>.claude/rules/*.md</code></td></tr>
-              <tr><td>CodeBuddy 0.6.4</td><td>扁平 <code>.codebuddy/rules/*.md</code>（保留 FM）；<code>/hooks</code> 面板；根 <code>.mcp.json</code>；settings 优先级 CLI &gt; local &gt; project &gt; user；见 <a href="../host/CODEBUDDY-PARITY.md">CODEBUDDY-PARITY.md</a></td></tr>
-              <tr><td>适配卡</td><td><a href="../templates/ai-tools/adapters/">templates/ai-tools/adapters/</a></td></tr>
-              <tr><td>L5 生成引擎</td><td><a href="../host/sync-hosts.md">sync-hosts.md</a> + <code>sync.mjs</code></td></tr>
+              <tr><td><strong>MCP 多路径</strong></td><td><code>.cursor/mcp.json</code> ∥ 根 <code>.mcp.json</code> ∥ <code>.trae/mcp.json</code>（<code>mcp-paths.mjs</code>）</td></tr>
+              <tr><td><strong>Claude 全量 rules 镜像</strong></td><td>L3+ 镜像到 <code>.claude/rules/*.md</code></td></tr>
+              <tr><td><strong>CodeBuddy</strong></td><td>扁平 <code>.codebuddy/rules/*.md</code>；hooks <strong><code>/hooks</code></strong>；根 <code>.mcp.json</code>；见 <a href="../host/CODEBUDDY-PARITY.md">CODEBUDDY-PARITY.md</a></td></tr>
+              <tr><td><strong>适配卡</strong></td><td><a href="../templates/ai-tools/adapters/">templates/ai-tools/adapters/</a></td></tr>
+              <tr><td><strong>L5 生成引擎</strong></td><td><a href="../host/sync-hosts.md">sync-hosts.md</a> + <code>scripts/agent-config/sync.mjs</code></td></tr>
             </tbody>
           </table>
         </div>
-
-        <h3>4.5 对齐矩阵（0.6.x）</h3>
+        <h3 id="45-对齐矩阵">4.5 对齐矩阵</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>工具</th><th>对齐程度</th><th>不要误读成</th></tr></thead>
+            <thead>
+              <tr><th>工具</th><th>对齐程度</th><th>不要误读成</th></tr>
+            </thead>
             <tbody>
               <tr><td>Cursor / Claude / Qoder / WorkBuddy</td><td><strong>高</strong></td><td>—</td></tr>
-              <tr><td>Trae</td><td><strong>高</strong></td><td>不是 Cursor 协议；MCP 走 <code>.trae/mcp.json</code> + Settings 开关</td></tr>
-              <tr><td>Codex</td><td><strong>部分（P2）·不默认</strong></td><td><strong>不是</strong>已全量同步 rules/hooks/MCP；未探测不进「全部推荐」</td></tr>
+              <tr><td>Trae</td><td><strong>高</strong></td><td>不是 Cursor 协议</td></tr>
+              <tr><td>Codex</td><td><strong>高</strong>（纪律 B）</td><td>不做 <code>.mdc</code> 镜像；未探测不进「全部推荐」</td></tr>
             </tbody>
           </table>
         </div>
-        <p><code>1x-contract-sync</code> 只给拿不到全量 <code>*-sync*</code> 镜像的宿主（尤其 Codex、自定义入口、L0–L2）。L3+ / L5 全量镜像宿主不再强制冗余 1x。权威始终是根 <code>AGENTS.md</code> + <code>docs/**</code>，外加<strong>本宿主</strong> rules 目录；<code>.cursor/rules/11|12|13|16</code> 只是 Cursor 示例。详 <a href="../host/ai-tools.md">ai-tools.md</a>。</p>
-        <p>选 <strong>Codex + L5</strong> 时：<code>sync.mjs</code> <strong>不会</strong>全量发出 Codex 的 rules / hooks / MCP / skills（<strong>部分对齐 P2 · 不默认</strong>）。详见 <a href="../templates/ai-tools/adapters/codex.md">adapters/codex.md</a>。</p>
+        <p>权威是根 <code>AGENTS.md</code> + <code>docs/**</code>。L3+ / L5 全量镜像宿主不必再强求冗余 <code>1x-contract-sync</code>。</p>
       </section>
 
       <section id="s5">
         <h2>5. 一个仓库如何同时支持多套 AI 工具？</h2>
-        <div class="callout">
-          <div class="label">核心原则</div>
-          <strong>契约一份，入口多份，生成物可同步。</strong>
-        </div>
-
-        <h3>5.1 落地时多选 AI 工具面</h3>
-        <p>在提问 <code>Q_AI_TOOL</code> 时勾选 Cursor + Claude + Qoder + Trae… 确认写入后，技能会：</p>
+        <p>核心原则：<strong>契约一份，入口多份，生成物可同步。</strong></p>
+        <h3 id="51-落地时多选-ai-工具面">5.1 落地时多选 AI 工具面</h3>
+        <p>在 <code>Q_AI_TOOL</code> 多选后确认写入：为各工具生成适配；<code>ai_tools</code> 记入 meta；L0–L2 可写契约 sync 指针；L3+/L5 全量镜像与 Codex omit 冗余 <code>1x</code>；<strong>不删</strong>未选工具目录里你已有的用户文件。</p>
+        <h3 id="52-已有-claude--外源规则时foreign">5.2 已有 Claude / 外源规则时（FOREIGN）</h3>
+        <p>走并存策略（<code>Q_COEXIST</code>）：保留 CLAUDE 并存 / 逐步迁到 AGENTS / 只加契约与 agent-kb。删除 <code>CLAUDE.md</code> 必须你书面确认。</p>
+        <h3 id="53-多工具长期维护升到-l5推荐">5.3 多工具长期维护：升到 L5（推荐）</h3>
         <ul>
-          <li>为每个已选工具生成对应适配文件；</li>
-          <li>把 <code>ai_tools</code> 列表记入 <code>docs/harness-eng/harness-meta.yaml</code>；</li>
-          <li>对<strong>不全量镜像</strong>的宿主写入 <strong>契约 sync 指针</strong>（Codex 始终；claude/qoder/trae/workbuddy 仅 L0–L2）；L3+ / L5 全量镜像宿主不再强制冗余 <code>1x</code>；</li>
-          <li><strong>不删除</strong>未选工具目录里你已有的用户文件（续跑时 skip）。</li>
-        </ul>
-
-        <h3>5.2 已有 Claude / 外源规则时（FOREIGN）</h3>
-        <ul>
-          <li><strong>保留 CLAUDE 并存</strong>：不动 Claude 文件，另装 AGENTS / rules / 契约；冲突裁决写进 AGENTS。</li>
-          <li><strong>逐步迁到 AGENTS</strong>：暂留 Claude，迁移完成后你再决定是否归档。</li>
-          <li><strong>只加契约与 agent-kb</strong>：不强装根 AGENTS / alwaysApply 规则。</li>
-        </ul>
-        <p>删除 <code>CLAUDE.md</code> 必须你书面确认，技能默认不删。</p>
-
-        <h3>5.3 多工具长期维护：升到 L5（推荐）</h3>
-        <ul>
-          <li>单一真相：<code>docs/agent-config/</code>（rules / hooks / mcp / settings / skills）</li>
-          <li>生成器：<code>scripts/agent-config/sync.mjs</code>；用 <code>--check</code> 查漂移</li>
+          <li>单一真相：<code>docs/agent-config/</code></li>
+          <li>生成器：<code>scripts/agent-config/sync.mjs</code>（<code>--check</code> 查漂移）</li>
           <li>生成物带 GENERATED 标记 → <strong>勿手改</strong>；改 SSOT 再 sync</li>
         </ul>
-
-        <h3>5.4 协作纪律</h3>
+        <h3 id="54-协作纪律">5.4 协作纪律</h3>
         <ol>
-          <li>业务 Never do、接口/库表真相只改 <code>AGENTS</code> / <code>docs/**</code>。</li>
-          <li>各工具入口文件只保留「指向 SSOT」的薄指针。</li>
-          <li>MCP <strong>真密</strong>：local 路径可填；example 可入库；含密文件不随技能分发。Agent 不主动说「别填密码」，仅编辑 local 真密文件时提醒勿提交。</li>
-          <li>填充与打分以文件系统 + Node 脚本为准，与当前打开哪个 IDE <strong>无关</strong>。</li>
+          <li>业务 Never do、契约真相只改 <code>AGENTS</code> / <code>docs/**</code>。</li>
+          <li>各工具入口只保留指向 SSOT 的薄指针。</li>
+          <li>MCP 真密：local 可填、勿提交；example 可入库。Agent <strong>不</strong>主动要求「别填密码」；仅在编辑 local 真密时提醒勿提交。</li>
+          <li>填充与打分以文件系统 + Node 为准，与当前打开哪家 IDE <strong>无关</strong>。</li>
         </ol>
       </section>
 
       <section id="s6">
         <h2>6. 如何确认「工程化完成程度」够支撑 AI Coding？</h2>
-
-        <h3>10 秒结论（首页标准）</h3>
+        <h3 id="10-秒结论首页标准">10 秒结论（首页标准）</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>你在仪表盘上看到</th><th>是否可以宣称 AI Coding</th></tr></thead>
+            <thead>
+              <tr><th>你在仪表盘上看到</th><th>是否可以宣称 AI Coding</th></tr>
+            </thead>
             <tbody>
-              <tr>
-                <td><strong>决策台</strong>徽章 = <strong>「建议可以开干」</strong>，且 KPI <strong>可 AI coding = YES</strong></td>
-                <td><strong>可以</strong>（仍须人工审）</td>
-              </tr>
-              <tr>
-                <td>徽章 = 「建议暂缓」，或开干 = NO / 有 blockers</td>
-                <td><strong>不可以</strong></td>
-              </tr>
-              <tr>
-                <td>仅阶梯到了 L4，或「仪表参考分 / overall」很高</td>
-                <td><strong>不可以</strong>（参考分 ≠开干）</td>
-              </tr>
-              <tr>
-                <td>金标达标率很高，但开干仍 NO</td>
-                <td><strong>不可以</strong>（金标不替代开干闸）</td>
-              </tr>
+              <tr><td><strong>决策台</strong>徽章 = <strong>「建议可以开干」</strong>，且 KPI <strong>可 AI coding / 开干 = YES</strong>（<code>ai_coding_ready</code>）</td><td><strong>可以</strong>（仍须人工审）</td></tr>
+              <tr><td>徽章 = 「建议暂缓」，或开干 = NO / 有 blockers</td><td><strong>不可以</strong></td></tr>
+              <tr><td>仅阶梯齐套、或「仪表参考分 / overall」很高</td><td><strong>不可以</strong>（参考分 <strong>≠开干</strong>）</td></tr>
+              <tr><td><strong>金标达标率</strong>很高，但开干仍 NO</td><td><strong>不可以</strong></td></tr>
             </tbody>
           </table>
         </div>
-        <p>权威页面：目标仓 <code>docs/harness-eng/report-latest.html</code>（模板：<code>templates/report/harness-report.html.tmpl</code>）。</p>
-
-        <div class="dash-preview" style="margin-top:1rem">
-          <div class="dash-head">
-            <span>决策台示意 · 唯一开干裁决</span>
-            <div class="dash-tabs" aria-hidden="true">
-              <span class="dash-tab on">决策台</span>
-              <span class="dash-tab">诊断台</span>
-              <span class="dash-tab">任务台</span>
-              <span class="dash-tab">趋势台</span>
-            </div>
-          </div>
-          <div class="dash-body">
-            <div class="verdict-row">
-              <div class="badge">建议可以开干</div>
-              <div>
-                <p>文案：「10 秒结论：能否开干、差什么、下一步做什么。」</p>
-                <p class="sub">开干 YES 时底层须同时：skeleton ∧ coverage ∧ semantic ∧ fill-plan 全关（+ strict/gold 的 gate）。</p>
-              </div>
-            </div>
-            <div class="dash-kpis">
-              <div class="dash-kpi"><div class="k">可 AI coding</div><div class="v ok">YES</div><div class="note">唯一闸</div></div>
-              <div class="dash-kpi"><div class="k">覆盖 / 语义 / Plan</div><div class="v ok">全绿</div><div class="note">blockers 为空</div></div>
-              <div class="dash-kpi"><div class="k">金标 / 参考分</div><div class="v warn">参考</div><div class="note">≠开干</div></div>
-            </div>
-          </div>
-        </div>
-
-        <h3>先分清两件事</h3>
+        <p>权威页面：目标仓 <code>docs/harness-eng/report-latest.html</code>。</p>
+        <h3 id="先分清两件事">先分清两件事</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>概念</th><th>含义</th><th>够不够 AI 改业务？</th></tr></thead>
+            <thead>
+              <tr><th>概念</th><th>含义</th><th>够不够 AI 改业务？</th></tr>
+            </thead>
             <tbody>
-              <tr>
-                <td><strong>阶梯齐套（L0–L5）</strong></td>
-                <td>协作入口、契约骨架、kb、hooks、MCP example 等文件在不在</td>
-                <td>只说明「脚手架在」；<strong>不等于</strong>可以开干</td>
-              </tr>
-              <tr>
-                <td><strong>开干闸 <code>ai_coding_ready</code></strong></td>
-                <td>骨架就绪 ∧ 覆盖达标 ∧ 语义抽检过 ∧ fill-plan 批次全关，再叠加 gate_profile</td>
-                <td><strong>唯一</strong>对外宣称「建议可以 AI 改业务」的闸</td>
-              </tr>
+              <tr><td><strong>阶梯齐套（脚手架）</strong></td><td>三档/细阶文件在不在</td><td>只说明「脚手架在」；<strong>不等于</strong>可以开干</td></tr>
+              <tr><td><strong>开干闸 <code>ai_coding_ready</code></strong></td><td>骨架 ∧ 覆盖 ∧ 语义 ∧ Plan 关闭 ∧ gate</td><td><strong>唯一</strong>对外宣称「建议可以 AI 改业务」的闸</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="callout warn">
-          <div class="label">注意</div>
-          旧字段 <code>ready.ok</code>、形态分 <code>overall</code>、贴顶信号 <code>formula_ceiling</code> <strong>都不是</strong>开干依据。
-        </div>
-
-        <h3>6.0 对话内会话仪表盘（工程轮末尾）</h3>
-        <p><strong>里程碑 SHOW</strong>：点名 harness-eng 且<strong>本轮</strong>有实质施工产出、闸门决策点（出示 WritePlan 或用户确认/继续施工）、或显式要读数时，Agent 回复末尾附四句块（阶段/现状/工作/下一步建议）+ 可选纯文本态势（无 mermaid）。宿主面细节进 HTML 宿主台，不进会话脚注。提问批次 / 定根前 / 等确认空轮 / 纯问版本号、安装、手册、术语、改 skill、跑题则<strong>整块省略</strong>（即便同会话早先施工过）。含糊默认不附。脚注固定 <strong>详情请查询仪表盘</strong> → 目标仓 <code>report-latest.html</code>（已生成时）· 本页 <a href="#s6">#s6 五台读法</a>。</p>
-        <p>脚本：<code>node scripts/session-dash.mjs --root &lt;目标仓&gt; --intent engineering</code> · 规格 <code>session-dashboard.md</code>。</p>
-
-        <h3>6.1 怎么生成 / 打开 HTML 仪表盘</h3>
-        <p>自然语言：「用 harness-eng 做<strong>完整度打分</strong>」或「跑<strong>开干闸</strong>」。</p>
-        <pre><code>node scripts/fill-score.mjs --root &lt;目标仓&gt; --focus full
+        <p>形态分 <code>overall</code>、贴顶信号等 <strong>都不是</strong>开干依据。</p>
+        <h3 id="61-怎么生成--打开-html-仪表盘">6.1 怎么生成 / 打开 HTML 仪表盘</h3>
+        <p>自然语言：「<strong>完整度打分</strong>」或「<strong>开干闸</strong>」。或：</p>
+        <pre><code class="language-bash">node scripts/fill-score.mjs --root &lt;目标仓&gt; --focus full
+# 【推荐】再出报告
 node scripts/fill-report-html.mjs --root &lt;目标仓&gt; --score docs/harness-eng/score-latest.json</code></pre>
-        <p>浏览器打开：<code>docs/harness-eng/report-latest.html</code>。</p>
-
-        <h3>6.2 仪表盘五台：看什么、到什么程度</h3>
-        <p><strong>能否 AI coding 只看决策台</strong>；其余台解释差在哪、下一步做什么。</p>
-
-        <h3>决策台（唯一开干裁决）</h3>
+        <p>打开：<code>docs/harness-eng/report-latest.html</code>（<code>report_schema</code> 版本以 <a href="../glossary.md">glossary.md</a> 为准）。</p>
+        <h3 id="62-仪表盘五台看什么到什么程度算-ai-coding">6.2 仪表盘五台：看什么、到什么程度算 AI Coding</h3>
+        <p><strong>能否 AI coding 只看页顶总评横幅</strong>；其余台解释「差在哪、下一步做什么、工具面是否自证」。</p>
+        <p>页顶<strong>总评横幅</strong>：Verdict 徽章（能否开干）+ 总评分（0–100 + 等级）+ 一句话结论 + 分项；<strong>施工阶梯</strong>与<strong>开干清单</strong>同组收在决策台内。</p>
+        <h4 id="决策台唯一开干裁决">决策台（唯一开干裁决）</h4>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>界面元素</th><th>达到什么程度</th><th>含义</th></tr></thead>
+            <thead>
+              <tr><th>界面元素</th><th>达到什么程度</th><th>含义</th></tr>
+            </thead>
             <tbody>
-              <tr><td>Verdict 徽章</td><td><strong>建议可以开干</strong></td><td><code>ai_coding_ready=true</code></td></tr>
-              <tr><td></td><td>建议暂缓</td><td>未达开干；看 blockers</td></tr>
-              <tr><td>KPI：可 AI coding</td><td><strong>YES</strong></td><td>与徽章一致；开干只看此项</td></tr>
-              <tr><td>KPI：金标达标率</td><td>越高越好</td><td>大仓进度参考，不替代开干</td></tr>
-              <tr><td>headline / 差距 / 动作列表</td><td>blockers 清空</td><td>按列表补齐后再打分</td></tr>
+              <tr><td><strong>页顶总评横幅</strong></td><td><strong>「建议可以开干」</strong> 或 <strong>「建议暂缓」</strong></td><td>可 AI coding = 是/否；总评分 0–100 + 等级（优秀/良好/合格/待改进）仅参考（35/25/20/20 加权）；<strong>能否开干只看「可 AI coding」</strong></td></tr>
+              <tr><td><strong>还差什么 / 建议升阶</strong></td><td>清空缺口后重新打分</td><td>机器码详情可折叠展开；对齐补文档计划</td></tr>
+              <tr><td><strong>施工阶梯 + 开干清单</strong>（同组）</td><td>阶梯 L0–L5；清单六步全亮</td><td>骨架 → 覆盖 → 补文档计划 → 批次完成 → 语义抽检 → 可 AI coding</td></tr>
+              <tr><td>下一步建议</td><td>≤3 条可复制命令</td><td>对齐补文档计划</td></tr>
             </tbody>
           </table>
         </div>
-        <p>开干 YES 时需同时：骨架就绪、覆盖就绪（以 <code>score-policy.yaml</code> 为准）、语义就绪、fill-plan 全关，以及 <code>gate_profile</code> 下的 gate 项。具体阈值见 <a href="../fill/fill-gate.md">fill-gate.md</a> 与当次 score JSON 的 blockers，<strong>勿背手册硬编码数字</strong>。</p>
-
-        <h3>诊断台 / 任务台 / 趋势台</h3>
+        <p>开干「是」通常需：骨架就绪 ∧ 覆盖就绪 ∧ 语义抽检 ∧ 补文档计划全关 ∧ 验收闸通过。细则见 <a href="../fill/fill-score.md#开干闸">fill-gate.md</a> / 当次 score JSON。</p>
+        <h4 id="诊断台--任务台--趋势台--落地检查台旧称宿主台">诊断台 · 任务台 · 趋势台 · 落地检查台（旧称宿主台）</h4>
+        <ul>
+          <li><strong>诊断</strong>：代码覆盖率/文档质量分域 + <code>diagnose.story</code>；「各项指标」默认展开（与雷达等高），按钮可切回诊断摘要；备注仅图标悬停。到顶但开干「否」→ 关 Plan / 清语义抽检 / 闸门，勿空追分数。常见缺口分布、低分原因 Top 默认折叠，点开看明细。</li>
+          <li><strong>任务</strong>：统一任务卡（补文档 / 验收遗留 / 可复制命令）。</li>
+          <li><strong>趋势</strong>：历次评分走势；<strong>总评分在决策台，≠开干</strong>；旧 history（<code>report_schema</code> 族 &lt; 0.4 或 morph 不符）灰显、不连线。</li>
+          <li><strong>落地检查台</strong>：各 AI 工具规则 / 钩子 / MCP / Git 钩子 — <strong>实心/暖色=磁盘已落地；绿色=会话已自证；空心灰=未落地</strong>；落地≠生效；<strong>不否决开干</strong>。顶栏胶囊可一键切到本台。</li>
+        </ul>
+        <h3 id="63-对照表仪表盘读数--行动">6.3 对照表：仪表盘读数 → 行动</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>台</th><th>怎么用</th><th>与 AI Coding</th></tr></thead>
-            <tbody>
-              <tr><td>诊断台</td><td>覆盖条、形态分 vs 上限、miss、低分真相</td><td>解释哪域拖后腿；单独拉高形态分不会让徽章变绿</td></tr>
-              <tr><td>任务台</td><td>下一批 <code>next_shards</code></td><td>做完 → acceptance → merge → 再打分</td></tr>
-              <tr><td>趋势台</td><td>overall / coverage 历史、「仪表参考分」</td><td>页面标明 <strong>≠开干</strong></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <h3>6.3 对照表：仪表盘读数 → 行动</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>决策台状态</th><th>建议行动</th></tr></thead>
+            <thead>
+              <tr><th>决策台状态</th><th>建议行动</th></tr>
+            </thead>
             <tbody>
               <tr><td>建议可以开干</td><td>可 AI 改业务；合并前仍人工审</td></tr>
-              <tr><td>缺 fill-plan / 有开放批次</td><td>init / 继续 agents 关批次</td></tr>
-              <tr><td>coverage_ready=false</td><td>补 inventory + 分域真相</td></tr>
-              <tr><td>semantic_ready=false</td><td>按接口重填再 acceptance</td></tr>
-              <tr><td>skeleton_ready=false</td><td>resume / upgrade 到 L4</td></tr>
-              <tr><td>gate blockers / 形态贴顶但开干 NO</td><td>清 gate；勿空追 overall</td></tr>
+              <tr><td>暂缓 · Plan 未关</td><td>继续 agents 关批次</td></tr>
+              <tr><td>暂缓 · coverage</td><td>补 inventory + 分域真相</td></tr>
+              <tr><td>暂缓 · semantic</td><td>按接口重填再 acceptance</td></tr>
+              <tr><td>暂缓 · skeleton</td><td>resume / upgrade 到目标阶（常见 L4）</td></tr>
+              <tr><td>暂缓 · gate</td><td>清 gate 项；勿只追文档质量分</td></tr>
             </tbody>
           </table>
         </div>
-
-        <h3>6.4 阶梯自检（脚手架维度）</h3>
+        <h3 id="64-阶梯自检脚手架维度">6.4 阶梯自检（脚手架维度）</h3>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>阶</th><th>你得到什么</th><th>粗检</th></tr></thead>
+            <thead>
+              <tr><th>对外三档</th><th>细阶</th><th>粗检</th></tr>
+            </thead>
             <tbody>
-              <tr><td>L0 协作入口</td><td>AGENTS、meta、总览规则</td><td>新 Agent 找得到命令与红线占位</td></tr>
-              <tr><td>L1 契约骨架</td><td>所选域 docs + sync rules</td><td>改契约有 path rule 提醒回写</td></tr>
-              <tr><td>L2 知识回流</td><td>agent-kb 四件套</td><td>pitfalls 含「域」列</td></tr>
-              <tr><td>L3 规划与软门禁</td><td>superpowers + hooks / githooks</td><td>软提醒不拦截提交</td></tr>
-              <tr><td>L4 工具连接样例</td><td>mcp example + 说明 + gitignore</td><td>真密默认不入库（本地可填）</td></tr>
-              <tr><td>L5 配置 SSOT</td><td>agent-config + sync --check</td><td>生成物勿手改、无漂移</td></tr>
+              <tr><td>协作入口</td><td>L0</td><td>AGENTS / meta / 总览规则</td></tr>
+              <tr><td>契约与回流</td><td>L1–L2</td><td>契约域 docs + agent-kb</td></tr>
+              <tr><td>门禁·工具·SSOT</td><td>L3–L5</td><td>hooks · MCP example · 可选 agent-config</td></tr>
             </tbody>
           </table>
         </div>
-        <p>大仓常见起步：<strong>一次到 L4</strong>，再填真相；多工具仓再考虑 L5。</p>
-
-        <h3>6.5 开干仍须人工审</h3>
-        <p>即使决策台为 <strong>「建议可以开干」</strong>，含义是「建议可以开始用 AI 改业务」，<strong>不是</strong>保证无错。启发式（<code>quality: heuristic</code>）片段不得冒充已晋升的 SSOT。</p>
+        <p>细阶 checklist：<a href="../modes/ladder.md">ladder.md</a>。大仓常见起步一次到 <strong>L4</strong>，再填真相；多工具再考虑 L5。</p>
+        <h3 id="65-开干仍须人工审">6.5 开干仍须人工审</h3>
+        <p>即使决策台为 <strong>「建议可以开干」</strong>，仍须审契约与代码；<code>quality: heuristic</code> 不得冒充已晋升 SSOT。</p>
       </section>
 
-      <section id="s7" class="faq">
+      <section id="s7">
         <h2>7. 常见问题（FAQ）</h2>
-
-        <details>
-          <summary>Q1：装了技能但对话里没反应？</summary>
-          <div class="ans"><p>确认技能目录在宿主可加载路径；重启或新开会话；话术里<strong>显式点名 harness-eng</strong>。MATURE 仓未点名时，默认倾向只做审计。</p></div>
-        </details>
-        <details>
-          <summary>Q2：Agent 一直出计划不写文件？</summary>
-          <div class="ans"><p>这是设计如此。须回复确认闸门等价词。若希望同会话连续填充，首轮一并<strong>确认预授权</strong>（只授权后续轮次；本轮仍须 <code>确认写入</code>）。</p></div>
-        </details>
-        <details>
-          <summary>Q3：会不会覆盖我手写的 AGENTS Never do？</summary>
-          <div class="ans"><p>续跑 / merge 策略下：<strong>同名章节正文保留</strong>，只追加缺失章节。FOREIGN 仓删除 Claude 文件必须你书面同意。</p></div>
-        </details>
-        <details>
-          <summary>Q4：骨架装完就能让 AI 大规模改业务吗？</summary>
-          <div class="ans"><p>不能单凭阶梯。请看 <code>ai_coding_ready</code>。仅有空壳或未关 fill-plan 时，开干应为 NO。</p></div>
-        </details>
-        <details>
-          <summary>Q5：db / redis 域为什么填不下去？</summary>
-          <div class="ans"><p>需过<strong>填充 MCP 闸</strong>：矩阵达标且（MCP 烟测或 live 校准）通过。未过闸应停留在骨架。</p></div>
-        </details>
-        <details>
-          <summary>Q6：README 里好像有密钥，技能会自动删吗？</summary>
-          <div class="ans"><p>不会。只检测并列入移交 TODO，由人工处理。MCP：本地真密文件可填；example 与真密分离；含密文件不随技能模板分发。</p></div>
-        </details>
-        <details>
-          <summary>Q7：多模块大仓 glob 怎么选？</summary>
-          <div class="ans"><p>大仓【推荐】<strong>focused</strong>（收窄到入口与确认模块）。分册可选 solo / few / all。</p></div>
-        </details>
-        <details>
-          <summary>Q8：Cursor 和其他工具规则不一致怎么办？</summary>
-          <div class="ans"><p>先看<strong>对齐矩阵</strong>：Cursor / Claude / Qoder / WorkBuddy <strong>高</strong>；Trae <strong>高</strong>；Codex <strong>高 · 纪律 B</strong>（不做 <code>.mdc</code> 镜像；未探测不进「全部推荐」）。短期：L0–L2 / 自定义入口检查契约 sync 指针；L3+ 全量镜像宿主与 Codex 看本宿主资产，不必再强求 <code>1x-contract-sync</code>。权威是根 <code>AGENTS.md</code> + <code>docs/**</code>。长期升 <strong>L5</strong>，以 <code>docs/agent-config/</code> 为 SSOT，用 <code>sync.mjs --check</code> 防漂移。</p></div>
-        </details>
-        <details>
-          <summary>Q9：Qoder / Trae 为什么不用 Cursor 式 hooks？</summary>
-          <div class="ans"><p>走 <strong>Claude 族</strong>协议（<code>settings.json</code>；Trae IDE <code>.trae/hooks.json</code> / TRAE CLI 0.216+ <code>.trae/cli/hooks.json</code> + <code>claude-adapter.js</code>），<strong>有 hooks</strong>，只是事件名与 Cursor 不同。Claude 族含 claude / qoder / trae / workbuddy；L3 另有 <code>.githooks</code> 兜底。</p></div>
-        </details>
-        <details>
-          <summary>Q10：打分 overall 很高但开干仍是 NO？</summary>
-          <div class="ans"><p>常见原因：fill-plan 未关、覆盖未达标、acceptance blocker、TODO、缺 inventory。以报告 <strong>blockers</strong> 为准。</p></div>
-        </details>
-        <details>
-          <summary>Q11：heuristic 草稿能直接当正式契约吗？</summary>
-          <div class="ans"><p>不能。须过 acceptance-check 再 merge；启发式须标 <code>quality: heuristic</code> 并留在 <code>.fill-work</code>。</p></div>
-        </details>
-        <details>
-          <summary>Q12：版本以谁为准？</summary>
-          <div class="ans"><p>技能版本看文首版本钉与 <code>_meta/manifest.yaml</code> 的 <code>version</code> / <code>rev</code>（SSOT；<code>templates/_meta</code> 为 sync 副本），以及目标仓 <code>skill_version</code>。同版补丁看 <code>rev</code>；行为变更优先升 <code>version</code>。报告对照 <strong>skill_version + report_schema</strong>（<strong>报告壳 ≠ skill</strong>）。</p></div>
-        </details>
-        <details>
-          <summary>Q13：只想审计、怕写错兄弟仓？</summary>
-          <div class="ans"><p>说「审计」；多根时先确认 <code>Q_TARGET_ROOT</code>。审计默认不写盘。</p></div>
-        </details>
-        <details>
-          <summary>Q14：四支里流水线和施工有什么区别？</summary>
-          <div class="ans">
-            <p><strong>落地 land</strong>：按目标阶梯安装/合并骨架。</p>
-            <p><strong>流水线 pipeline</strong>：一次确认串联审计 → L4 骨架 → MCP 闸 → inventory → fill-plan → agents → score（大仓首次【推荐】）。</p>
-            <p>半成品用<strong>续跑</strong>；已成熟默认<strong>审计</strong>。</p>
-          </div>
-        </details>
+        <h3 id="q1装了技能但对话里没反应">Q1：装了技能但对话里没反应？</h3>
+        <p>确认技能目录在宿主可加载路径；新开会话；<strong>显式点名 harness-eng</strong>（或四支话术）。MATURE 仓未点名时默认倾向审计。</p>
+        <h3 id="q2agent-一直出计划不写文件">Q2：Agent 一直出计划不写文件？</h3>
+        <p>须回复确认闸门等价词。同会话连续填充可首轮 <strong>确认预授权</strong>（只授权后续轮次；本轮仍须 <strong>确认写入</strong>）。</p>
+        <h3 id="q3会不会覆盖我手写的-agents-never-do">Q3：会不会覆盖我手写的 AGENTS Never do？</h3>
+        <p>merge：<strong>同名章节正文保留</strong>，只追加缺失章节。FOREIGN 删 Claude 须书面同意。</p>
+        <h3 id="q4骨架装完就能让-ai-大规模改业务吗">Q4：骨架装完就能让 AI 大规模改业务吗？</h3>
+        <p>不能单凭阶梯。看 <strong><code>ai_coding_ready</code></strong>。</p>
+        <h3 id="q5db--redis-域为什么填不下去">Q5：db / redis 域为什么填不下去？</h3>
+        <p>须过 <strong>填充 MCP 闸</strong>（细则 <a href="../fill/fill-mcp.md">fill-mcp.md</a>）：<strong>过闸后再</strong> inventory / agents；未过则停留骨架。</p>
+        <h3 id="q6readme-里好像有密钥技能会自动删吗">Q6：README 里好像有密钥，技能会自动删吗？</h3>
+        <p>不会。只检测并移交人工。</p>
+        <h3 id="q7多模块大仓-glob-怎么选">Q7：多模块大仓 glob 怎么选？</h3>
+        <p>大仓【推荐】<strong>focused</strong>。</p>
+        <h3 id="q8cursor-和其他工具规则不一致怎么办">Q8：Cursor 和其他工具规则不一致怎么办？</h3>
+        <p>看对齐矩阵（§4.5）。权威 <code>AGENTS.md</code> + <code>docs/**</code>。长期升 <strong>L5</strong> + <code>sync --check</code>。</p>
+        <h3 id="q9qoder--trae-为什么不用-cursor-式-hooks">Q9：Qoder / Trae 为什么不用 Cursor 式 hooks？</h3>
+        <p>它们走 <strong>Claude 族</strong>协议，有 hooks、事件名不同。Trae 还分两形态：IDE <code>.trae/hooks.json</code>；TRAE CLI 0.216+ <code>.trae/cli/hooks.json</code>（<code>HARNESS_TRAE_HOOKS=cli</code>，改配置后在 <code>/hooks</code> 信任）。勿把 Qoder 写成 Cursor <code>beforeShellExecution</code>。</p>
+        <h3 id="q10打分-overall-很高但开干仍是-no">Q10：打分 overall 很高但开干仍是 NO？</h3>
+        <p>以报告 <strong>blockers</strong> 为准，不是堆空文档。</p>
+        <h3 id="q11heuristic-草稿能直接当正式契约吗">Q11：heuristic 草稿能直接当正式契约吗？</h3>
+        <p>不能。须 acceptance 再 merge；启发式留 <code>.fill-work</code>。</p>
+        <h3 id="q12版本以谁为准">Q12：版本以谁为准？</h3>
+        <p>技能版本看文首版本钉与 <code>_meta/manifest.yaml</code> 的 <code>version</code> / <code>rev</code>（SSOT；<code>templates/_meta</code> 为 sync 副本），以及目标仓 <code>skill_version</code>。同版补丁看 <code>rev</code>；行为变更优先升 <code>version</code>。报告对照 <strong><code>skill_version</code> + <code>report_schema</code></strong>（<strong>报告壳 ≠ skill</strong>）。</p>
+        <h3 id="q13只想审计怕写错兄弟仓">Q13：只想审计、怕写错兄弟仓？</h3>
+        <p>说「审计」；多根先确认目标根。审计默认不写盘。</p>
+        <h3 id="q14四支里流水线和施工有什么区别">Q14：四支里流水线和施工有什么区别？</h3>
+        <ul>
+          <li><strong>施工</strong>（落地 / 续跑 / 升阶）：按目标阶装或补骨架。</li>
+          <li><strong>流水线</strong>：一次确认串联审计 → L4 骨架 → MCP 闸 → 填充战役 → score（大仓首次【推荐】）。<br />
+        半成品用 <strong>续跑</strong>；已成熟默认 <strong>审计</strong>。</li>
+        </ul>
       </section>
 
       <section id="s8">
         <h2>8. 相关文档索引</h2>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>文档</th><th>用途</th></tr></thead>
+            <thead>
+              <tr><th>文档</th><th>用途</th></tr>
+            </thead>
             <tbody>
-              <tr><td><a href="使用手册.html">使用手册.html</a></td><td>HTML 可读版（本页）</td></tr>
-              <tr><td><a href="使用手册-摘要.md">使用手册-摘要.md</a></td><td>对外一分钟导读</td></tr>
-              <tr><td><a href="使用手册.md">使用手册.md</a></td><td>本页对应的 Markdown 源</td></tr>
-              <tr><td><a href="../QUICKSTART.md">QUICKSTART.md</a></td><td>一页纸场景表与最短路径</td></tr>
-              <tr><td><a href="../SKILL.md">SKILL.md</a></td><td>Agent 施工仪式总流程</td></tr>
-              <tr><td><a href="../glossary.md">glossary.md</a></td><td>阶梯 / 模式 / 开干术语</td></tr>
-              <tr><td><a href="../host/ai-tools.md">ai-tools.md</a></td><td>多 AI 工具面与 hooks / L5</td></tr>
-              <tr><td><a href="../host/sync-hosts.md">sync-hosts.md</a></td><td>L5 宿主目录生成与适配卡索引</td></tr>
-              <tr><td><a href="../templates/ai-tools/adapters/">templates/ai-tools/adapters/</a></td><td>各 AI 工具路径适配卡</td></tr>
-              <tr><td><a href="../modes/conflict-policy.md">conflict-policy.md</a></td><td>merge / MCP / L5 生成物冲突策略</td></tr>
-              <tr><td><a href="../modes/ladder.md">ladder.md</a></td><td>L0–L5 交付物与自检清单</td></tr>
-              <tr><td><a href="../VERIFY.md">VERIFY.md</a></td><td>维护者验收（非上手教程）</td></tr>
-              <tr><td><a href="../modes/write-plan.md">write-plan.md</a></td><td>确认闸门与预授权词表</td></tr>
-              <tr><td><a href="../fill/fill-score.md">fill-score.md</a> / <a href="../fill/fill-gate.md">fill-gate.md</a></td><td>双轴打分与开干闸</td></tr>
-              <tr><td><a href="../modes/pipeline.md">pipeline.md</a> / <a href="../modes/pipeline-fill.md">pipeline-fill.md</a></td><td>骨架战役与填充战役</td></tr>
-              <tr><td><a href="../modes/examples.md">examples.md</a></td><td>情景示例</td></tr>
+              <tr><td><a href="使用手册.html">使用手册.html</a></td><td>浏览器可读完整版（目录 / 搜索；五台锚点 <code>#s6</code>）</td></tr>
+              <tr><td><a href="使用手册.md">使用手册.md</a></td><td>Markdown 完整版</td></tr>
+              <tr><td><a href="../README.md#快速开始">README.md · 快速开始</a></td><td>一页纸 · 对外四支</td></tr>
+              <tr><td><a href="../AGENT-INDEX.md">AGENT-INDEX.md</a></td><td>Agent 热路径索引</td></tr>
+              <tr><td><a href="../SKILL.md">SKILL.md</a></td><td>施工仪式 · 四支/三档</td></tr>
+              <tr><td><a href="../glossary.md">glossary.md</a></td><td>术语与阶段卡</td></tr>
+              <tr><td><a href="../fill/README.md">fill/README.md</a></td><td>填充家族索引</td></tr>
+              <tr><td><a href="../host/ai-tools.md">ai-tools.md</a></td><td>多 AI 工具面</td></tr>
+              <tr><td><a href="../host/sync-hosts.md">sync-hosts.md</a></td><td>L5 宿主生成</td></tr>
+              <tr><td><a href="../modes/ladder.md">ladder.md</a></td><td>L0–L5 细阶 checklist</td></tr>
+              <tr><td><a href="../modes/write-plan.md">write-plan.md</a></td><td>确认闸门词表</td></tr>
+              <tr><td><a href="../fill/fill-score.md">fill-score.md</a> / <a href="../fill/fill-score.md#开干闸">fill-gate.md</a></td><td>打分与开干闸</td></tr>
+              <tr><td><a href="../modes/pipeline.md">pipeline.md</a> / <a href="../modes/pipeline.md#pipeline-fill流水线--填充战役">pipeline-fill.md</a></td><td>流水线两战役</td></tr>
               <tr><td><a href="../CHANGELOG.md">CHANGELOG.md</a></td><td>版本变更</td></tr>
+              <tr><td><a href="../VERIFY.md">VERIFY.md</a></td><td><strong>维护者验收</strong>（非上手教程）</td></tr>
             </tbody>
           </table>
         </div>
-
-        <div class="footer">
-          本手册描述技能用法与仓库侧约定；具体 WritePlan 以当次探测与确认结果为准。<br />
-          HTML 与 Markdown 双维护，改内容须同步 · harness-eng v0.8.22
-        </div>
+        <hr />
+        <p><em>本手册描述技能用法与仓库侧约定；具体 WritePlan 以当次探测与确认结果为准。</em></p>
       </section>
+
+      <div class="footer">
+        本页由 <code>guide/使用手册.md</code> 生成（<code>node scripts/build-guide-html.mjs</code>），勿手改。<br />
+        harness-eng v0.8.23
+      </div>
     </main>
   </div>
 

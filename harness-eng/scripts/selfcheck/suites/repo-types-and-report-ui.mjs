@@ -15,11 +15,10 @@ import { scanChangelogPlaceholders } from "../../lib/refresh.mjs";
 import { defaultGlobFrontend, readLegacyFrontendGlobs, ensureStandardPlaceholders } from "../../render.mjs";
 import { hasApiEvidence } from "../../acceptance-check.mjs";
 import { collectFuncDocClassNames } from "../../fill-score.mjs";
-import { warnRetiredRule17Coexistence } from "../../lib/sync-freshness.mjs";
 import { archiveOne, restoreOne } from "../../archive-docs.mjs";
 
 export function run(ctx) {
-  const { skillRoot, assert, upgradeCorpus, logExists, __installSurfaceIssue } = ctx;
+  const { skillRoot, assert, upgradeCorpus, __installSurfaceIssue } = ctx;
 
   // --- 仓型三分 · 前端五域 · rules 101 族 ---
   {
@@ -102,20 +101,6 @@ export function run(ctx) {
       "utf8"
     );
     assert(/design: 0\.8/.test(sp80) && /client-api: 0\.8/.test(sp80), "0.8.0 score-policy frontend targets");
-
-    assert(
-      /0\.7\.63 → 0\.8\.0/.test(upgradeCorpus()),
-      "0.8.0 upgrade.md"
-    );
-    assert(
-      /0\.8\.0 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.8.0 VERIFY.md"
-    );
-    assert(
-      /\| 0\.8\.0 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.8.0 CHANGELOG"
-    );
-    assert(logExists("0.8.0"), "0.8.0 _log note exists");
 
     // 现行正文禁再以 17 号指称前端规则（历史小节/实证档案除外）
     const ladder80 = fs.readFileSync(path.join(skillRoot, "modes/ladder.md"), "utf8");
@@ -209,19 +194,6 @@ export function run(ctx) {
       assert(/0\.8\.1 起计分/.test(rTmpl), `0.8.1 ${r} scored wording`);
     }
 
-    assert(
-      /0\.8\.0 → 0\.8\.1/.test(upgradeCorpus()),
-      "0.8.1 upgrade.md"
-    );
-    assert(
-      /0\.8\.1 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")),
-      "0.8.1 VERIFY.md"
-    );
-    assert(
-      /\| 0\.8\.1 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")),
-      "0.8.1 CHANGELOG"
-    );
-    assert(logExists("0.8.1"), "0.8.1 _log note exists");
   }
 
   // --- report 人话化 + 决策台总评模块 + 降噪（report_schema 0.4.2） ---
@@ -326,18 +298,6 @@ export function run(ctx) {
       !/仪表参考分/.test(reportUi82) && !/金标达标率/.test(reportUi82.replace(/原「金标达标率」/g, "")),
       "0.8.2 no stale composite/gold naming (alias mention ok)"
     );
-
-    assert(/\| 0\.8\.2 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.2 CHANGELOG");
-    assert(/0\.8\.2 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.2 VERIFY.md");
-    assert(/0\.8\.1 → 0\.8\.2/.test(upgradeCorpus()), "0.8.2 upgrade.md");
-    assert(logExists("0.8.2"), "0.8.2 _log note exists");
-
-    // --- 报告缺陷修复列车钉版（D8–D16） ---
-    assert(/\| 0\.8\.3 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.3 CHANGELOG");
-    assert(/0\.8\.3 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.3 VERIFY.md");
-    assert(/0\.8\.2 → 0\.8\.3/.test(upgradeCorpus()), "0.8.3 upgrade.md");
-    assert(logExists("0.8.3"), "0.8.3 _log note exists");
-    // SKILL.md always pins the current train (0.8.4+); historical pin lives in CHANGELOG/VERIFY.
 
     // --- defect fixes (D8–D16) ---
 
@@ -866,73 +826,6 @@ export function run(ctx) {
       }
     }
 
-    // D11: legacy rule 17 coexisting with rule 101 after upgrade → warn only
-    // (never auto-delete; confirmation gate stays with the user).
-    {
-      const d11Root = fs.mkdtempSync(path.join(os.tmpdir(), "harness-082-d11-"));
-      try {
-        const rulesDir = path.join(d11Root, ".cursor", "rules");
-        fs.mkdirSync(rulesDir, { recursive: true });
-        // only 101 → no warning
-        fs.writeFileSync(path.join(rulesDir, "101-frontend-web.mdc"), "---\nglobs: apps/**\n---\n", "utf8");
-        let single = null;
-        const sink1 = { error: (m) => { single = m; } };
-        const r1 = warnRetiredRule17Coexistence(d11Root, sink1);
-        assert(
-          r1.warned === false && single === null,
-          "0.8.3 D11 101-only repo does not warn"
-        );
-        // both 17 + 101 → warn with retire commands (multi-line; SSOT hint), no deletion
-        fs.writeFileSync(path.join(rulesDir, "17-frontend-web.mdc"), "---\nglobs: src/**\n---\n", "utf8");
-        let both = null;
-        const sink2 = { error: (m) => { both = m; } };
-        const r2 = warnRetiredRule17Coexistence(d11Root, sink2);
-        assert(
-          r2.warned === true &&
-            /17-frontend-web\.mdc/.test(both || "") &&
-            /并存/.test(both || "") &&
-            /git mv/.test(both || "") &&
-            /经确认|SSOT|宿主/.test(both || ""),
-          `0.8.3/0.8.5 D11 coexisting 17+101 warns with retire command (got ${JSON.stringify(both)})`
-        );
-        assert(
-          fs.existsSync(path.join(rulesDir, "17-frontend-web.mdc")),
-          "0.8.3 D11 warning never deletes the legacy rule"
-        );
-        // SSOT + cursor both present → multi-path retire list
-        const ssotRules = path.join(d11Root, "docs", "agent-config", "rules");
-        fs.mkdirSync(ssotRules, { recursive: true });
-        fs.writeFileSync(
-          path.join(ssotRules, "17-frontend-web.mdc"),
-          "---\nglobs: sms-ai-web/**\n---\n",
-          "utf8"
-        );
-        fs.writeFileSync(
-          path.join(ssotRules, "101-frontend-web.mdc"),
-          "---\nglobs: apps/**\n---\n",
-          "utf8"
-        );
-        let multi = null;
-        const sink3 = { error: (m) => { multi = m; } };
-        const r3 = warnRetiredRule17Coexistence(d11Root, sink3);
-        assert(
-          r3.warned === true &&
-            r3.paths.length >= 2 &&
-            /docs\/agent-config\/rules\/17-frontend-web\.mdc/.test(multi || "") &&
-            /\.cursor\/rules\/17-frontend-web\.mdc/.test(multi || ""),
-          `0.8.4 D11 multi-host+SSOT retire list (got paths=${JSON.stringify(r3.paths)} msg=${JSON.stringify(multi)})`
-        );
-        // both harness.mjs upgrade tails call it
-        const hmSrc = fs.readFileSync(path.join(skillRoot, "scripts", "harness.mjs"), "utf8");
-        const calls = (hmSrc.match(/warnRetiredRule17Coexistence\(args\.root\)/g) || []).length;
-        assert(
-          calls === 2,
-          `0.8.3 D11 harness upgrade tails call the coexistence check in both branches (got ${calls})`
-        );
-      } finally {
-        fs.rmSync(d11Root, { recursive: true, force: true });
-      }
-    }
 
     // --- 实战残留缺陷收口（glob / asset_ratio / archive / diff / func / evidence / migrate / inventory） ---
     {
@@ -1237,9 +1130,5 @@ export function run(ctx) {
       assert(denom === 2, "0.8.4 client-api denom excludes type_export");
     }
 
-    assert(/\| 0\.8\.4 \|/.test(fs.readFileSync(path.join(skillRoot, "CHANGELOG.md"), "utf8")), "0.8.4 CHANGELOG");
-    assert(/0\.8\.4 增量验收/.test(fs.readFileSync(path.join(skillRoot, "VERIFY.md"), "utf8")), "0.8.4 VERIFY.md");
-    assert(/0\.8\.3 → 0\.8\.4/.test(upgradeCorpus()), "0.8.4 upgrade.md");
-    assert(logExists("0.8.4"), "0.8.4 _log note exists");
   }
 }

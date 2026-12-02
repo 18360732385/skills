@@ -88,10 +88,7 @@ import {
   isFrontendMorphDomain,
   frontendProbeBonus,
 } from "./lib/morph-depth.mjs";
-import {
-  migrateScorePolicyFile,
-  detectLegacyMorphFloor,
-} from "./lib/score-policy-migrate.mjs";
+import { migrateScorePolicyFile } from "./lib/score-policy-migrate.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DOMAIN_REGISTRY = loadDomainRegistry();
@@ -216,8 +213,8 @@ function parseArgs(argv) {
     else if (a === "--migrate-policy") out.migratePolicy = true;
     else if (a === "--gate-profile") {
       const gp = String(argv[++i] || "").toLowerCase();
-      if (!["strict", "gold", "legacy", "mature_compat"].includes(gp))
-        throw new Error("--gate-profile must be strict|gold|legacy|mature_compat");
+      if (!["strict", "gold", "mature_compat"].includes(gp))
+        throw new Error("--gate-profile must be strict|gold|mature_compat");
       out.gateProfile = gp;
     } else if (a === "--inventory-mode") {
       const im = String(argv[++i] || "").toLowerCase();
@@ -267,7 +264,7 @@ Options:
   --ready-quality <n>     Morph quality floor override
   --ready-coverage <n>    Coverage ratio override
   --compare <path>        Previous score JSON for diff hints
-  --gate-profile <name>   Override score-policy (strict|gold|legacy|mature_compat)
+  --gate-profile <name>   Override score-policy (strict|gold|mature_compat)
   --inventory-mode <m>    file|live|hybrid (default live; 0.7.48)
   --quiet / --verbose / --summary-only / --write-progress / --migrate-policy
   --help, -h
@@ -990,8 +987,8 @@ function defaultScorePolicy() {
       redis_ttl_required: true,
       redis_example_required: true,
     },
-    // 无 score-policy 文件 → legacy；有文件但未写 gate_profile → 0.3.0 升 strict
-    gate_profile: "legacy",
+    // 无 score-policy 文件 → strict 缺省（闸门始终激活）；有文件但未写 gate_profile → strict
+    gate_profile: "strict",
     // 0.7.29 SG-1: api field missing ratio for drift blockers (0.7.31 default 0.15)
     api_field_missing_ratio: 0.15,
     gate: {
@@ -1368,14 +1365,6 @@ function main() {
     template_completeness: { overall: null, by_domain: {} },
   };
 
-  const legacyFloor = detectLegacyMorphFloor(root);
-  if (legacyFloor) {
-    report.policy_migrate_hint = {
-      ...legacyFloor,
-      message:
-        "旧 morph_floor 默认指纹；resume/upgrade 或 --migrate-policy 将字段级迁移 60→75（gold 90→95）。历史分不可比。",
-    };
-  }
   if (policyMigrated) {
     report.policy_migrated = policyMigrated;
   }
@@ -1626,24 +1615,20 @@ function main() {
   const genericN = semScan.miss["generic-logic-template"] || 0;
   const unboundN = semScan.miss["dto-unbound"] || 0;
   const tcOverall = report.template_completeness?.overall ?? 0;
-  // 0.7.0: strict semantic tighten; gold unchanged; legacy keeps pre-0.7 loose
-  const gateProfile = scorePolicy.gate_profile || "legacy";
+  // strict / mature_compat semantic tighten; gold stricter. Unknown profiles were normalized to strict.
+  const gateProfile = scorePolicy.gate_profile || "strict";
   let semanticOk;
   let semanticRule;
   if (gateProfile === "gold") {
     semanticOk = genericN <= 0 && unboundN <= 0 && tcOverall >= 95;
     semanticRule =
       "gold: generic_logic<=0 && dto_unbound<=0 && template_completeness>=95";
-  } else if (gateProfile === "strict" || gateProfile === "mature_compat") {
+  } else {
     semanticOk = genericN <= 3 && unboundN <= 2 && tcOverall >= 70;
     semanticRule =
       gateProfile === "mature_compat"
         ? "mature_compat: generic_logic<=3 && dto_unbound<=2 && template_completeness>=70"
         : "strict: generic_logic<=3 && dto_unbound<=2 && template_completeness>=70";
-  } else {
-    semanticOk = genericN <= 5 && unboundN <= 3 && tcOverall >= 50;
-    semanticRule =
-      "legacy: generic_logic<=5 && dto_unbound<=3 && template_completeness>=50";
   }
   // 0.2.27: coverage_ready respects score-policy coverage_mode
   // 0.7.31 ID-4: also require every scored contract domain to have inventory
@@ -1750,12 +1735,15 @@ function main() {
   report.score_policy = {
     present: !!scorePolicy.present,
     path: scorePolicy.path || null,
+    // "policy" = read from score-policy.yaml; "default" = no file, strict defaults applied
+    gate_profile_source: scorePolicy.present ? "policy" : "default",
     coverage_mode: scorePolicy.coverage_mode,
     coverage_targets: scorePolicy.coverage_targets,
     density: scorePolicy.density,
-    gate_profile: scorePolicy.gate_profile || "legacy",
+    gate_profile: scorePolicy.gate_profile || "strict",
     gate: scorePolicy.gate || null,
   };
+  report.gate_profile_source = report.score_policy.gate_profile_source;
   report.semantic_ready = {
     ok: semanticOk,
     generic_logic_template: genericN,
@@ -1924,9 +1912,7 @@ function main() {
           : "—";
     console.log(
       `开干: ${report.ai_coding_ready.ok ? "YES" : "NO"}  覆盖: ${covShown}(mode=${covEval.mode})  gate_profile: ${
-        scorePolicy.present
-          ? scorePolicy.gate_profile || "strict"
-          : "legacy（无 score-policy）"
+        scorePolicy.present ? scorePolicy.gate_profile || "strict" : "strict（无 score-policy，缺省）"
       }`
     );
     console.log(

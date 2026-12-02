@@ -28,7 +28,6 @@ import {
   buildReleaseSummaryLines,
   releaseSummaryMarkdown,
   shortCommitHash,
-  identityFromBranch,
   identityFromReleaseDate,
   formatConfigAsYamlMd,
   loadModuleBlurb,
@@ -1368,21 +1367,19 @@ identity 约定（0.4+）：release-V{yyMMdd} ← --release-date；勿用分支�
   }
 
   const noteBase = path.basename(String(args.note).replace(/[/\\]$/, "")).replace(/\.md$/i, "");
-  // 版本身份：显式 --identity → 发版日期导出 → note 路径 basename（兼容旧分支名路径）
+  // 版本身份：--identity → 发版日期导出 → note 路径 basename。不用分支名造路径。
   const fromDate = args.releaseDate
     ? identityFromReleaseDate(args.releaseDate)
     : "";
-  const identityHint =
-    args.identity ||
-    fromDate ||
-    (noteBase &&
-    noteBase !== "notes" &&
-    noteBase !== "releases" &&
-    noteBase !== "."
-      ? noteBase
-      : args.releaseBranch
-        ? identityFromBranch(args.releaseBranch)
-        : "");
+  const reservedBase = new Set(["notes", "releases", "."]);
+  const fromPath = noteBase && !reservedBase.has(noteBase) ? noteBase : "";
+  const identityHint = args.identity || fromDate || fromPath;
+  if (!identityHint) {
+    console.error(
+      "无法确定版本身份：请传入 --release-date（或 --identity）。不再用发版分支名生成目录。"
+    );
+    process.exit(1);
+  }
   let bundle;
   try {
     bundle = resolveNoteBundle(args.root, args.note, identityHint);

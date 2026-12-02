@@ -1,13 +1,14 @@
 # harness-eng CHANGELOG
 
 版本策略（自 **0.1.2** 起）：对外 `manifest.version` / `harness-meta.skill_version` 使用本组号。  
-**列车**：当前 **0.8.22**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
+**列车**：当前 **0.8.23**。报告对照 **`skill_version` + `report_schema`**（**0.4.3**；**报告壳 ≠ skill**；`ui.version` 兼容别名）。
 版本明细与历史档案为**仓库级档案**：随全仓 git 可见，`npx skills add` 安装**不含**；布局见仓库根 `README.md`「仓库级档案与发版」节。本表为索引。  
 **版本身份**：行为变更优先升 `version`；同一 `version` 内追加修复必须升 `_meta/manifest.yaml` 的 `rev`（新 version 从 0 起）。0.8.1 的三条历史补丁行未升 manifest，仅作记录，不是现行范例。  
-当前包：**0.8.22**（0.8.21 实战报告缺陷收口：历史文档质量分排除 · `--json` 无 BOM 守卫 · rules_scope 模板 · GET 无参两闸 · upgrade 缺参提示 · 矩阵 stale 标记）。
+当前包：**0.8.23**（冗余清理与收敛：版本史移出安装包 · 删除 `legacy` 闸门档 · 升级地板 0.8.0 · 提问流预设档 · 去掉会话仪表盘 · 规格文档合并 · 手册生成器）。
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| 0.8.23 | 2026-12-02 | 冗余清理与收敛。**行为变更**：删除 `legacy` 闸门档——无 `score-policy.yaml` 时缺省 strict 且闸门始终激活（`gate_profile_source: default`），文件里的 `legacy` 运行时按 `mature_compat` 并由 upgrade 改写 · 升级地板 0.8.0：meta `skill_version` 更低的仓 `upgrade`/`resume` exit 1，`--allow-pre-0.8` 强制；删除 `obsolete-wrappers`、rule17 共存告警、形态地板 60→75/90→95 迁移 · `questions-next` 默认采纳推荐值（`adopted[]`），只问 `always_ask`，`--no-adopt` 恢复逐题 · 去掉会话仪表盘 · `fill_engine` 的 `hybrid` 取值移除。**修复**：func 域同名服务类的审计单元拆成 `类名@evidence 目录`，inventory 发 `class_name_collision`；`rules.scope` 判 pass 须附 `matched_evidence`。**瘦身**：selfcheck 拆为 runner + 13 个 suite，溶解 `checks-0.5/0.6`，删除约 1,000 条历史版本钉；`VERIFY.md` / `upgrade.md` 只留当前版本，历史移到仓库级 `_log`；规格文档 `fill/` 10→4、`modes/` 21→15，`QUICKSTART.md` 并入 `README.md`；`guide/使用手册.html` 由 `build-guide-html.mjs` 生成；删除 `calibrate-live` 别名与 `selfcheck-render` |
 | 0.8.22 | 2026-12-01 | 0.8.21 实战报告缺陷收口：`fill-score` 用 `isRetiredApiDoc` 排除「文件头标已下线且不引用任何 inventory 路径」的 API 文档，不再计入质量分/模板完整度（报告输出 `excluded_legacy` + 分域 `skipped_legacy`）；诚实标注历史文档不再拉低 API 质量分 · `acceptance --json` 保持 stdout 纯 UTF-8（首字节 `{`）并补 selfcheck 守卫，Windows PowerShell `>`/`Out-File` 的 UTF-16/BOM 落盘改用 `--json-out` 或 Node 写 · `session-live --checklist` 给 `rules.scope` 可复制 obs 模板（两个布尔 + 两条路径），文档同步最小 JSON · GET 无参：`apiExampleFillRatio` 跳过「（无）」占位行，`acceptance` 接受显式无参说明（`（无）`/`无业务字段` 等） · `upgrade`/`resume` 缺 `--params` 给单行提示与 `--params -` 示例，不再整页 Usage · `hooks-candidates` 告警改称「本轮未刷新（不等于内容过期）」 · session-live matrix 记录 `skill_version`，按版本不一致/版本缺失/超 7 天标 `stale`，并给 `totals_active` 与 `stale_hosts` |
 | 0.8.21 | 2026-12-01 | TRAE CLI hooks 路径收口：TRAE CLI 0.216+ 官方项目 hooks 为 `.trae/cli/hooks.json`（旧 `.trae/hooks.json` 仅 legacy 迁移告警）。L5 `sync.mjs` 新增 `resolveTraeHooksMode`：`HARNESS_TRAE_HOOKS=ide|cli|both` 或 `.trae/cli` / `.trae/traecli.toml` 标记自动切 CLI，默认保持 IDE 不打断存量仓；`cli` 模式仍共用 `.trae/hooks/` 脚本并告警遗留旧配置。session-live `trae` 同时列两条 hooks 路径，`hooks_trigger` 输出 `config_paths`；`S_HOOKS`、ladder、conflict-policy、audit/dashboard、适配卡与 TRAE MANUAL/PARITY 补 CLI 迁移与 `/hooks` 信任；`harness.mjs` 生成物清单加 `.trae/cli/hooks.json`。自查增 sync 双路径断言 |
 | 0.8.20 | 2026-12-01 | 0.8.19 实战报告缺陷收口：`apiUnitsFromText` 的每个地址改为「从本地址向后找最近 `请求方式`」，连续多个地址共享一个方法行时不再把前置地址回落成 GET（0.8.19 引入的回归）· `acceptance-check` 接受 `--json`（stdout JSON、抑制人类摘要；`--json-out` 仍可另写文件）· 修正 `--fail-on-ready-regress` 文案：`[WARN]` 位于升级收尾差分摘要首行，不是整个 stderr 首行（help / upgrade.md / CHANGELOG 同步）· upgrade 候选轮扫描 `docs/harness-eng/hooks-candidates/*.js`，本轮未刷新的旧候选写入 `hooks-fix-skip.json.hooks_candidates_stale` 并告警，**不自动删除** |
@@ -158,7 +159,7 @@
 | 0.2.7 | 2026-08-05 | P0 fill-truths-auto.mjs + [fill-truths-auto](archive/fill-truths-auto/INDEX.md)：四域从 invento |
 | 0.2.6 | 2026-08-05 | 新增 scripts/lib/yaml.mjs（vendored，无 npm）；render.mjs / questions-next.mjs 改用标准解析（报 |
 | 0.2.5 | 2026-08-05 | fill-score.mjs：db/redis 不按模块名过滤；有索引时域分 Math.max(15, avg) 保底（避免 seed 空壳后分数反降） |
-| 0.2.4 | 2026-08-05 | 重写 [fill-workers.md](fill/fill-workers.md)：默认串行；并行仅为可选适配表（Cursor / Claude / Codex / Q |
+| 0.2.4 | 2026-08-05 | 重写 [fill-workers.md](fill/fill-work.md#fill-workers并行--串行填充手册--工具无关)：默认串行；并行仅为可选适配表（Cursor / Claude / Codex / Q |
 | 0.2.3 | 2026-08-05 | 新增 scripts/fill-merge-api.mjs（--check / --write；missing/dup 门禁）+ merge fixture |
 | 0.2.2 | 2026-08-05 | 推荐序：fill-score → fill-mcp（mysql/redis） → fill-truths → 再 score；跳过 MCP 不硬拦但须声明 |
 | 0.2.1 | 2026-08-05 | 版本递进约定：自 0.2.1 起按 0.2.1 → 0.2.2 → … → 0.3.0 补丁推进（本版为 fill 首发） |

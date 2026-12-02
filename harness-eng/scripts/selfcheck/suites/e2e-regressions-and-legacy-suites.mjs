@@ -1,5 +1,7 @@
 /**
- * selfcheck suite "e2e-regressions-and-legacy-suites": e2e hotfix regressions (soft gates, live probes, inventory drift) + legacy checks-0.5 / checks-0.6 suites.
+ * selfcheck suite "e2e-regressions-and-legacy-suites": e2e hotfix regressions (soft gates, live probes, inventory drift).
+ * The legacy checks-0.5 / checks-0.6 calls used to live at the end of this suite; their behaviour tests now
+ * run in suites/legacy-behavior.mjs (immediately after this suite in scripts/selfcheck/runner.mjs).
  * Body moved verbatim from scripts/selfcheck.mjs (original lines 2878-4142),
  * original execution order preserved; run in order by scripts/selfcheck/runner.mjs.
  * Section comments are topic-only (version tokens dropped); assertion messages keep their original identity.
@@ -45,8 +47,6 @@ import {
 import { applyGateProfileToPolicyFile } from "../../lib/score-policy-migrate.mjs";
 import { buildBackfillPlan } from "../../lib/backfill-plan.mjs";
 import { parse as parseYaml } from "../../lib/yaml.mjs";
-import { runChecks05 } from "../../lib/selfcheck/checks-0.5.mjs";
-import { runChecks06 } from "../../lib/selfcheck/checks-0.6.mjs";
 
 export function run(ctx) {
   const { skillRoot, assert, VER_RE, upgradeCorpus, EXPECTED, runNode, docPath, readDoc } = ctx;
@@ -364,11 +364,6 @@ export function run(ctx) {
     } finally {
       fs.rmSync(tmpUp, { recursive: true, force: true });
     }
-
-    assert(
-      /0\.7\.27 → 0\.7\.28/.test(upgradeCorpus()),
-      "0.7.28 upgrade.md migration section"
-    );
   }
 
   // --- e2e P2: calibrate · merge · render · inventory · score UX ---
@@ -453,11 +448,6 @@ export function run(ctx) {
         fs.readFileSync(path.join(skillRoot, "templates/rules/13-db-doc-sync.mdc.tmpl"), "utf8")
       ),
       "0.7.29 LT-7 rule13 HEADER align"
-    );
-
-    assert(
-      /0\.7\.28 → 0\.7\.29/.test(upgradeCorpus()),
-      "0.7.29 upgrade.md migration section"
     );
   }
 
@@ -590,10 +580,6 @@ allow({ agent_message: "[api] probe" });
       fs.rmSync(tmpHook, { recursive: true, force: true });
     }
 
-    assert(
-      /0\.7\.29 → 0\.7\.30/.test(upgradeCorpus()),
-      "0.7.30 upgrade.md migration section"
-    );
     assert(/reapplyGateProfile/.test(fs.readFileSync(path.join(skillRoot, "scripts/fill-score.mjs"), "utf8")), "0.7.30 fill-score uses reapplyGateProfile");
   }
 
@@ -713,10 +699,6 @@ allow({ agent_message: "[api] probe" });
     }
 
     assert(
-      /0\.7\.30 → 0\.7\.31/.test(upgradeCorpus()),
-      "0.7.31 upgrade.md migration section"
-    );
-    assert(
       /fill-work/.test(fs.readFileSync(path.join(skillRoot, "scripts/fill-merge.mjs"), "utf8")),
       "0.7.31 FC-9 fill-merge resolves fill-work"
     );
@@ -799,43 +781,6 @@ allow({ agent_message: "[api] probe" });
     assert(
       ev.map((x) => x.label).join(",") === "TaskService,ProjectService,CommentService",
       "0.7.32 FC-6 preserve discovery order labels"
-    );
-
-    assert(
-      /0\.7\.31 → 0\.7\.32/.test(upgradeCorpus()),
-      "0.7.32 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.32 → 0\.7\.33/.test(upgradeCorpus()),
-      "0.7.33 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.33 → 0\.7\.34/.test(upgradeCorpus()),
-      "0.7.34 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.34 → 0\.7\.35/.test(upgradeCorpus()),
-      "0.7.35 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.35 → 0\.7\.36/.test(upgradeCorpus()),
-      "0.7.36 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.36 → 0\.7\.37/.test(upgradeCorpus()),
-      "0.7.37 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.37 → 0\.7\.38/.test(upgradeCorpus()),
-      "0.7.38 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.38 → 0\.7\.39/.test(upgradeCorpus()),
-      "0.7.39 upgrade.md migration section"
-    );
-    assert(
-      /0\.7\.39 → 0\.7\.40/.test(upgradeCorpus()),
-      "0.7.40 upgrade.md migration section"
     );
   }
 
@@ -1310,10 +1255,4 @@ allow({ agent_message: "[api] probe" });
     assert(/merged\.agent_message/.test(adapter35), "0.7.35 NEW-15 adapter merges agent_message");
 
   }
-
-  // --- suites (lib/selfcheck/checks-0.5.mjs) ---
-  runChecks05({ skillRoot, docPath, readDoc, assert, runNode });
-
-  // --- suites (lib/selfcheck/checks-0.6.mjs) ---
-  runChecks06({ skillRoot, docPath, readDoc, assert, runNode });
 }
