@@ -1,60 +1,96 @@
 # Prompt template
 
-Fill brackets, then call Cursor `GenerateImage` (default):
+Fill brackets, then call Cursor `GenerateImage`（默认）:
 
 | Param | Value |
 |-------|--------|
 | `aspect_ratio` | `"16:9"`（用户另指定则从其） |
-| `reference_image_paths` | **必含** `assets/site-title.png`（或回退搜到的字标）；若 `assets/mood/` 下有 `.png`/`.jpg`，可再加 **1** 张 mood |
+| `reference_image_paths` | **恰好 1 张**：`assets/mood/` 下 1 张 layout-lock。**不要**挂字标 PNG / 字体 |
 | `filename` | `covers/{slug}-a.png`（变体 `-b`） |
 | `description` | 下方填空全文 |
 
-默认 **1** 张。用户明确要对比/变体时再出第 2 张：只改一个 knob（构图侧重 / 主视觉隐喻 / 高亮短语），不增加装饰。
+生图完成后 **必须**：
 
-`assets/mood/` 无图片文件 → 跳过 mood，**不**外网抓图、**不**因此跳过字标。
+```bash
+python scripts/composite_wordmark.py covers/{slug}-a.png --inplace
+```
+
+默认 **1** 张。用户明确要对比/变体时再出第 2 张：只改右栏主视觉隐喻或高亮短语；**分栏与字标槽位保持不变**（字标一律脚本字体渲染）。
 
 ## Template
 
 ```text
-16:9 technical article cover. Light oiloil-style editorial thumbnail: paper background [PAPER_HEX] with subtle graph-paper grid, soft quiet corner mist using [CAPSULE_HEX]. Clean, readable, NOT dark-cyber, NOT flashy.
+16:9 technical article cover. STRICT left-right editorial layout matching the attached layout-lock reference (composition only — do NOT copy its title text, topic content, or its top-left wordmark).
+Light oiloil-style: paper [PAPER_HEX] + subtle graph-paper grid, soft quiet corner mist using [CAPSULE_HEX]. Clean, readable, NOT dark-cyber, NOT a centered poster.
 
-WORDMARK (strict, small): Top-left wordmark exactly 「明菜の笔记」 matching the brush calligraphy reference (brush strokes for 明/菜/笔/记, thin clean 「の」). Size ~8–10% of canvas width only — secondary watermark, low contrast charcoal, must NOT compete with the title. No large TECH NOTES banner.
+LAYOUT LOCK:
+- Left ~45%: title stack. Right ~55%: ONE floating content card.
+- Title and main visual must NOT both sit in the canvas center.
+- Match the layout-lock’s margins, card scale, and airy density.
+- Reserve empty top-left margin (~12% width × ~10% height) — leave blank paper/grid only.
 
-TITLE (hero): Large bold Chinese headline 「[TITLE_CN]」. Highlight only 「[HIGHLIGHT_PHRASE]」 inside a soft rounded pill filled [CAPSULE_HEX]. Optional one muted English line: 「[EN_LINE_OR_OMIT]」. Optional one chip 「[CHIP_OR_OMIT]」. Optional one short caption 「[CAPTION_OR_OMIT]」.
-Chinese primary; do not repeat the same keywords in Chinese and English.
+WORDMARK: NONE in this generation.
+- Do NOT draw 「明菜の笔记」, 明菜, brush calligraphy site title, TECH NOTES, or any logo text in the top-left.
+- A real wordmark PNG will be composited later. Leave that corner clean.
 
-MAIN VISUAL (one only): [VISUAL_METAPHOR_DESCRIPTION] — a single floating content object with soft drop shadow and slight 3D tilt/perspective. Content must reflect the article (steps / components / notes / folder / git tree / blocks / etc.). No second competing content card. Do not duplicate title keywords as a second list.
+TITLE (left column, hero):
+- Large bold near-black Chinese headline 「[TITLE_CN]」 stacked on the left third, below the empty wordmark reserve.
+- Highlight only 「[HIGHLIGHT_PHRASE]」 in a soft rounded pill filled [CAPSULE_HEX].
+- Optional muted support line: 「[EN_OR_CAPTION_OR_OMIT]」.
+- Optional chip 「[CHIP_OR_OMIT]」.
+Chinese primary; do not bilingual-spam the same keywords.
 
-3D CAP: At most ONE extra small 3D object (e.g. [SMALL_OBJECT_OR_OMIT]) with soft specular highlight. No piles of spheres, no wave-line nets, no dense geometric clutter.
+MAIN VISUAL (right column, one only):
+- [VISUAL_METAPHOR_DESCRIPTION]
+- Single floating mac-style / soft-UI card with soft drop shadow and slight 3D tilt, vertically centered on the right.
+- No second competing hero card. Do not restate the title as another bullet list on the left.
 
-COLORS: Use paper [PAPER_HEX], capsule [CAPSULE_HEX], primary accent [PRIMARY_HEX]; optional single cross-family accent [ACCENT_OR_OMIT]. Accents on pill/mist/icon/chrome only.
+3D / GEOMETRY (required, restrained — match layout-lock mood):
+- At most ONE extra small 3D object near the card: [SMALL_OBJECT_OR_OMIT].
+- Bottom/corner soft décor: 1–3 translucent orbs/blobs, ≤3 four-point sparkles, optional one soft cube, optional one thin wavy line. Quiet pastel, not neon.
+- No wireframe nets, no particle storms, no heavy footer bar.
 
-FORBIDDEN: human/author cutout, any date, any serial like NO.xxx / TEST 01, decorative overload, dark neon gradients.
+COLORS: paper [PAPER_HEX], capsule [CAPSULE_HEX], primary [PRIMARY_HEX]; optional single cross-family accent [ACCENT_OR_OMIT]. Accents on pill/mist/icon/chrome/geometry only. Title text stays near-black.
 
-Hierarchy: title > main visual > optional chip/caption > tiny wordmark.
+FORBIDDEN: any top-left site wordmark/logo text, centered-only poster, human/author cutout, any date, any serial like NO.xxx / TEST 01, dark neon gradients.
+
+Hierarchy: left title > right visual > chip/caption/geometry. (Wordmark added in post.)
 ```
 
-## Variant B (only if requested)
+## Post step（强制）
 
-Change only one of: main-visual metaphor | left/right balance | which single phrase is pill-highlighted.  
-Filename: `covers/{slug}-b.png`. Do **not** add ornaments.
+```bash
+python scripts/composite_wordmark.py <cover> [--inplace | --out <path>]
+```
+
+几何锁在脚本内：左 3.5% / 顶 4.5% / 字号 = 高 × 4.2% / 字距 0.05em；字体 `mingshan-brush`（禁止 PNG 贴图）。
+
+## Variant B（仅用户要求）
+
+只改一项：右栏隐喻 **或** pill 高亮短语。  
+Filename: `covers/{slug}-b.png`。  
+禁止改分栏；字标只跑同一脚本。
 
 ## QA checklist
 
-- [ ] 无人像 / 无日期 / 无编号  
-- [ ] 字标小且不抢眼；reference 已挂字标  
-- [ ] 仅一块主视觉；标题区与卡片不复述同一组关键词  
-- [ ] 3D ≤「卡片 + 至多 1 个小物件」  
-- [ ] 色来自 `palette.md`，同族优先  
-- [ ] 浅色编辑风，非深色信息海报  
+- [ ] **左右分栏**：左标题、右主视觉；不是居中海报  
+- [ ] **字标**：已跑 `composite_wordmark.py`（字体渲染，非 PNG）；同批多图像素级一致且笔锋清晰  
+- [ ] reference 只挂 1 张 layout-lock；未把字标交给模型  
+- [ ] 生图结果左上无仿写毛笔字残留；若有残留再 `--clear` 重跑脚本，勿大面积清底  
+- [ ] 仅一块右栏主视觉；底角有克制软几何  
+- [ ] 色来自 `palette.md`；浅色编辑风  
 
-## Retry knobs（含首图最多 3 次尝试）
+任一项失败 → 生图问题用下方 knobs；**字标问题只重跑脚本**。
+
+## Retry knobs
 
 每次只改一项：
 
-1. 强化 TITLE；字标写死 ~8% canvas width  
-2. 去掉 chip/caption/sparkles，或换主视觉隐喻（不增加装饰）  
-3. 两次仍中文/字标翻车 → 再换会话内其它生图工具  
+1. 重申 LAYOUT LOCK + WORDMARK: NONE；左标题右卡片  
+2. 换另一张同色气质的 layout-lock；或删过多几何只留色雾+2 星+1 球  
+3. 两次仍中文/分栏翻车 → 换会话内其它生图工具，prompt 骨架不变  
+
+字标字体/大小不一致 → **不要**重试 GenerateImage；检查是否跳过了 `composite_wordmark.py`。
 
 ## Field cheat sheet
 
@@ -62,8 +98,9 @@ Filename: `covers/{slug}-b.png`. Do **not** add ornaments.
 |-------|---------|
 | `TITLE_CN` | Redisson 分布式锁 |
 | `HIGHLIGHT_PHRASE` | Redisson |
-| `VISUAL_METAPHOR_DESCRIPTION` | mac-style white window with 3-step lock flow |
+| `VISUAL_METAPHOR_DESCRIPTION` | right-side mac window with 3-step lock flow |
 | `PAPER_HEX` | `#F7F5F0` |
 | `CAPSULE_HEX` | `#FFE0C8` |
 | `PRIMARY_HEX` | `#DC2626` |
+| layout-lock | `assets/mood/layout-lock-redis.jpg` |
 | Family | 数据 / 缓存 |

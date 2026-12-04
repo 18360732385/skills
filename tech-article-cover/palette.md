@@ -65,4 +65,13 @@ Do not bind to the blog CSS design-system palette.
 
 1. Same-family first.  
 2. At most **one** cross-family accent.  
-3. Title text stays near-black / deep charcoal on paper — accents color the pill, mist, icon, and card chrome, not the whole background.
+3. Title text stays near-black / deep charcoal on paper — accents color the pill, mist, icon, card chrome, and soft bottom geometry, not the whole background.  
+4. Corner mist / orbs use **capsule** (or the single cross-family accent at ≤30% opacity). Never neon glow.
+
+## layout-lock 选色提示
+
+| layout-lock | 更搭的族 |
+|-------------|----------|
+| `layout-lock-redis.jpg` / `layout-lock-redis-dense.jpg` | 数据 / 缓存、商业 / 增长（暖纸） |
+| `layout-lock-aqs.jpg` | 后端 / 基础设施、Agent / 工具链（冷纸） |
+| `layout-lock-oiloil-split.jpg` | 任意族；装饰更克制时优先 |
