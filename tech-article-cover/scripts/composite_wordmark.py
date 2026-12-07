@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Render 明菜の笔记 onto covers with the locked MingCai Brush face.
+"""Legacy repair: draw 明菜の笔记 onto an existing raster cover.
+
+New covers are SVG paths from scripts/render_cover.py, which already draws
+this wordmark. Do not run this script on render_cover output (it would
+stack a second mark).
+
+Render 明菜の笔记 onto covers with the locked MingCai Brush face.
 
 Why: image models redraw calligraphy inconsistently. Raster PNG paste also
 goes soft when scaled onto 16:9 covers. Covers must leave the top-left empty

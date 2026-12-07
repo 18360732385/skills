@@ -1,106 +1,117 @@
-# Prompt template
+# 封面字段（矢量渲染）
 
-Fill brackets, then call Cursor `GenerateImage`（默认）:
-
-| Param | Value |
-|-------|--------|
-| `aspect_ratio` | `"16:9"`（用户另指定则从其） |
-| `reference_image_paths` | **恰好 1 张**：`assets/mood/` 下 1 张 layout-lock。**不要**挂字标 PNG / 字体 |
-| `filename` | `covers/{slug}-a.png`（变体 `-b`） |
-| `description` | 下方填空全文 |
-
-生图完成后 **必须**：
+不要写生图 prompt，不要调用 GenerateImage。填下面的字段后运行：
 
 ```bash
-python scripts/composite_wordmark.py covers/{slug}-a.png --inplace
+python scripts/render_cover.py \
+  --slug redisson-lock \
+  --family data \
+  --preset redis \
+  --title "Redisson 分布式锁" \
+  --highlight "Redisson" \
+  --caption "后台续期，避免业务未完成就过期" \
+  --chip "Redis与缓存" \
+  --visual flow \
+  --items "加锁 Lua::hash + 过期|Watchdog 续期::每 10s|可重入解锁::计数归零" \
+  --note "续期靠后台线程，避免业务未完就过期" \
+  --gem diamond
 ```
 
-默认 **1** 张。用户明确要对比/变体时再出第 2 张：只改右栏主视觉隐喻或高亮短语；**分栏与字标槽位保持不变**（字标一律脚本字体渲染）。
+工作目录是 `tech-article-cover/`。默认同时写出：
 
-## Template
+- `covers/{slug}-a.svg` — 矢量源（文字与图形都是路径）
+- `covers/{slug}-a.png` — 1920×1080，本机 Edge / Chrome 截取，不是生图接口
 
-```text
-16:9 technical article cover. STRICT left-right editorial layout matching the attached layout-lock reference (composition only — do NOT copy its title text, topic content, or its top-left wordmark).
-Light oiloil-style: paper [PAPER_HEX] + subtle graph-paper grid, soft quiet corner mist using [CAPSULE_HEX]. Clean, readable, NOT dark-cyber, NOT a centered poster.
+PNG 导出失败时留下 SVG，并说明浏览器没启动。**不要**改用生图接口补一张。
 
-LAYOUT LOCK:
-- Left ~45%: title stack. Right ~55%: ONE floating content card.
-- Title and main visual must NOT both sit in the canvas center.
-- Match the layout-lock’s margins, card scale, and airy density.
-- Reserve empty top-left margin (~12% width × ~10% height) — leave blank paper/grid only.
+依赖：Windows 微软雅黑（`msyh.ttc` / `msyhbd.ttc`）、本目录 `assets/mingshan-brush.ttf`（缺失时脚本从 woff2 生成）、本机 Playwright 能启动 Edge 或 Chrome。
 
-WORDMARK: NONE in this generation.
-- Do NOT draw 「明菜の笔记」, 明菜, brush calligraphy site title, TECH NOTES, or any logo text in the top-left.
-- A real wordmark PNG will be composited later. Leave that corner clean.
+## 字段
 
-TITLE (left column, hero):
-- Large bold near-black Chinese headline 「[TITLE_CN]」 stacked on the left third, below the empty wordmark reserve.
-- Highlight only 「[HIGHLIGHT_PHRASE]」 in a soft rounded pill filled [CAPSULE_HEX].
-- Optional muted support line: 「[EN_OR_CAPTION_OR_OMIT]」.
-- Optional chip 「[CHIP_OR_OMIT]」.
-Chinese primary; do not bilingual-spam the same keywords.
+| 字段 | 规则 |
+|------|------|
+| `--slug` | 小写字母、数字、连字符。文件名 `{slug}-a` |
+| `--variant` | 默认 `a`。用户明确要第二张时才 `b` |
+| `--title` | 必填，≤32 字。需要强制换行时用 `\n` |
+| `--highlight` | 标题中的一段，至多一个。脚本在该段后面铺胶囊。空则不铺 |
+| `--caption` | 可选，≤32 字，不要整句复述标题 |
+| `--chip` | 可选，≤12 字 |
+| `--visual` | 右栏只有一种，见下表 |
+| `--items` | 用 `\|` 分隔。说明写成 `标签::说明`。条形/漏斗可再加 `::0.8` 这种 0–1 的比例。表的每一行用 `::` 分列 | 
+| `--note` | 可选，右卡底部一句结论，≤36 字。不要写日期或编号 |
+| `--family` | 见下表。或改用 `--paper --capsule --primary`，色值必须在 `palette.md` |
+| `--accent` | 可选，调色板内至多一个额外色，只用于一颗星 |
+| `--preset` | `airy` / `redis` / `aqs` / `dense`。省略时随 family |
+| `--gem` | `diamond` / `lock` / `cube` / `none`。锁只在文章确实关于锁时用 |
+| `--dest` | 可选输出目录。默认 `covers/` |
 
-MAIN VISUAL (right column, one only):
-- [VISUAL_METAPHOR_DESCRIPTION]
-- Single floating mac-style / soft-UI card with soft drop shadow and slight 3D tilt, vertically centered on the right.
-- No second competing hero card. Do not restate the title as another bullet list on the left.
+## 右栏 `--visual`
 
-3D / GEOMETRY (required, restrained — match layout-lock mood):
-- At most ONE extra small 3D object near the card: [SMALL_OBJECT_OR_OMIT].
-- Bottom/corner soft décor: 1–3 translucent orbs/blobs, ≤3 four-point sparkles, optional one soft cube, optional one thin wavy line. Quiet pastel, not neon.
-- No wireframe nets, no particle storms, no heavy footer bar.
+只选一个。不要在左栏再放一块要点卡。
 
-COLORS: paper [PAPER_HEX], capsule [CAPSULE_HEX], primary [PRIMARY_HEX]; optional single cross-family accent [ACCENT_OR_OMIT]. Accents on pill/mist/icon/chrome/geometry only. Title text stays near-black.
+种类来自 myblog `generate-article-covers.py` 的 kind，画进浅色 mac 窗。`list` 等同 `cards`，`bands` 等同 `lanes`。
 
-FORBIDDEN: any top-left site wordmark/logo text, centered-only poster, human/author cutout, any date, any serial like NO.xxx / TEST 01, dark neon gradients.
+| visual | 条数 | 画面 | 条目 |
+|--------|------|------|------|
+| `flow` | 2–5 | 纵向步骤，左侧序号只表示顺序 | `标题::说明` |
+| `cards` / `list` | 2–5 | 并列说明卡 | `标题::说明` |
+| `lanes` / `bands` | 2–5 | 左标签、右数值 | `Eden::8` |
+| `steps` | 2–4 | 横向箭头链路 | `无锁::Mark Word` |
+| `tree` | 2–5 | 第 1 条是根，其余是子节点 | `Topic order\|P0\|P1` |
+| `table` | 2–6 | 第 1 行是表头 | `算法::平均::稳定` |
+| `bars` | 2–5 | 标签 + 比例条 + 数值 | `core::8::0.34` |
+| `kv` | 2–4 | 左项箭头指向右项 | `select *::写明字段` |
+| `code` | 2–8 | 等宽代码行 | `$ tail -f app.log` |
+| `ring` | 3–5 | 第 1 条在圆心 | `CAS\|读取 V\|比较 E` |
+| `funnel` | 2–5 | 由宽到窄 | `CDN::1\|限流::0.8` |
+| `pipeline` | 正好 3 | 三列并排 | `标题::说明` |
 
-Hierarchy: left title > right visual > chip/caption/geometry. (Wordmark added in post.)
-```
+封面不要印日期，不要印 `NO.xxx`。流程卡里的 1、2、3 只表示步骤顺序。
 
-## Post step（强制）
+## 色族 `--family`
 
-```bash
-python scripts/composite_wordmark.py <cover> [--inplace | --out <path>]
-```
+与 `palette.md` 第一组默认一致。脚本拒绝表外色。
 
-几何锁在脚本内：左 3.5% / 顶 4.5% / 字号 = 高 × 4.2% / 字距 0.05em；字体 `mingshan-brush`（禁止 PNG 贴图）。
+| family | 纸 / 胶囊 / 主色 | 默认 preset |
+|--------|------------------|-------------|
+| `data` | `#F7F5F0` / `#FFE0C8` / `#DC2626` | redis |
+| `backend` | `#EEF1F6` / `#D4E8FF` / `#0891B2` | aqs |
+| `ai` | `#F4F6FA` / `#F3E8FF` / `#8B5CF6` | airy |
+| `agent` | `#F4F6FA` / `#CFFAFE` / `#06B6D4` | aqs |
+| `frontend` | `#F7F5F0` / `#E8D5FF` / `#6B5CE0` | airy |
+| `engineering` | `#EEF1F6` / `#E0F2FE` / `#EA580C` | airy |
+| `business` | `#F7F5F0` / `#FDE7B0` / `#B45309` | redis |
+| `notes` | `#F4F6FA` / `#E0F2FE` / `#0891B2` | airy |
 
-## Variant B（仅用户要求）
+## `--preset`（取代把 mood 图喂给模型）
 
-只改一项：右栏隐喻 **或** pill 高亮短语。  
-Filename: `covers/{slug}-b.png`。  
-禁止改分栏；字标只跑同一脚本。
+| preset | 何时 | 装饰 |
+|--------|------|------|
+| `airy` | 装饰要少 | 2 球、2 星，无角方块，无宝石 |
+| `redis` | 暖纸、数据、流程 | 2 球、3 星、角方块、默认菱形 |
+| `aqs` | 冷纸、后端、列表 | 2 球、2 星、角方块，默认无宝石 |
+| `dense` | 底角再密一点 | 3 球、3 星、角方块、默认菱形 |
 
-## QA checklist
+`assets/mood/layout-lock-*.jpg` 只给人眼对照，渲染脚本不读取它们。
 
-- [ ] **左右分栏**：左标题、右主视觉；不是居中海报  
-- [ ] **字标**：已跑 `composite_wordmark.py`（字体渲染，非 PNG）；同批多图像素级一致且笔锋清晰  
-- [ ] reference 只挂 1 张 layout-lock；未把字标交给模型  
-- [ ] 生图结果左上无仿写毛笔字残留；若有残留再 `--clear` 重跑脚本，勿大面积清底  
-- [ ] 仅一块右栏主视觉；底角有克制软几何  
-- [ ] 色来自 `palette.md`；浅色编辑风  
+## 变体 B
 
-任一项失败 → 生图问题用下方 knobs；**字标问题只重跑脚本**。
+用户明确要求对比时：
 
-## Retry knobs
+- `--variant b`
+- 只改一项：`--items` / `--visual`，或 `--highlight`
+- 分栏、字标槽位、色族保持不变
 
-每次只改一项：
+## QA
 
-1. 重申 LAYOUT LOCK + WORDMARK: NONE；左标题右卡片  
-2. 换另一张同色气质的 layout-lock；或删过多几何只留色雾+2 星+1 球  
-3. 两次仍中文/分栏翻车 → 换会话内其它生图工具，prompt 骨架不变  
+- [ ] 跑的是 `render_cover.py`，没有调用生图接口
+- [ ] 同时有 svg 与 1920×1080 png（浏览器导出失败时，交付物仍是 svg，并说明原因）
+- [ ] 没有对产物运行 `composite_wordmark.py`
+- [ ] 左标题、右一块卡；不是居中海报
+- [ ] 左上是「明菜の笔记」毛笔轮廓，不是贴图、不是模型仿写
+- [ ] 高亮胶囊只罩住标题里的那一个短语
+- [ ] 底角有克制软几何，没有线网或粒子
+- [ ] 色在 `palette.md` 内
+- [ ] 无人像、日期、`NO.xxx`
 
-字标字体/大小不一致 → **不要**重试 GenerateImage；检查是否跳过了 `composite_wordmark.py`。
-
-## Field cheat sheet
-
-| Field | Example |
-|-------|---------|
-| `TITLE_CN` | Redisson 分布式锁 |
-| `HIGHLIGHT_PHRASE` | Redisson |
-| `VISUAL_METAPHOR_DESCRIPTION` | right-side mac window with 3-step lock flow |
-| `PAPER_HEX` | `#F7F5F0` |
-| `CAPSULE_HEX` | `#FFE0C8` |
-| `PRIMARY_HEX` | `#DC2626` |
-| layout-lock | `assets/mood/layout-lock-redis.jpg` |
-| Family | 数据 / 缓存 |
+文案或条目不合适 → 改字段重跑。版式错了 → 改 `render_cover.py`。**不要**为了修一张图去调用生图。

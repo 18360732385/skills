@@ -2,8 +2,8 @@
 
 术语：正文称「字标」；英文 prompt 用 `wordmark`。二者指「明菜の笔记」。
 
-金标准：`assets/mood/layout-lock-*.jpg`（尤其 `layout-lock-redis.jpg` / `layout-lock-aqs.jpg`）。  
-气质对齐 [oiloil.org/articles](https://www.oiloil.org/articles) 的浅色编辑风缩略图，但本 skill 固定为 **左文右图**，不是居中海报。
+历史对照：`assets/mood/layout-lock-*.jpg`（尤其 `layout-lock-redis.jpg` / `layout-lock-aqs.jpg`）。这些图只给人眼看，**渲染不读取，也禁止送给生图模型**。密度用 `render_cover.py --preset`。  
+气质对齐 [oiloil.org/articles](https://www.oiloil.org/articles) 的浅色编辑风缩略图，但本 skill 固定为 **左文右图**，不是居中海报。出图入口只有 `scripts/render_cover.py`（SVG 路径）。
 
 ## Canvas
 
@@ -38,17 +38,16 @@
 
 左右比例约 **45 : 55**。左栏不要压到右卡；右卡不要越过中线太多。
 
-## Wordmark lock（与 myblog 同源 — 禁止模型重画 / 禁止 PNG 贴图）
+## Wordmark lock（与 myblog 同源 — 字体轮廓，禁止模型重画 / 禁止 PNG 贴图）
 
 站点真相：导航与标题文字用 `MingCai Brush`（`mingshan-brush.woff2`，马善政 + 「の」）。首页英雄仍可用 `site-title.png` 贴图，但**封面禁止贴该 PNG**（缩放到 16:9 封面会糊）。详见 `assets/WORDMARK.md`。
 
-1. **GenerateImage 阶段**：左上字标区留白；禁止画「明菜の笔记」、禁止 TECH NOTES 横幅、禁止自造毛笔字  
-2. **`reference_image_paths` 不要挂字标 PNG / 字体文件**（挂了模型会仿写并漂移）；只挂 1 张 layout-lock  
-3. **出图后强制**：`python scripts/composite_wordmark.py <cover> --inplace`  
-   - 字体：`assets/mingshan-brush.woff2`（脚本派生 `.ttf` 后用 Pillow 渲染）  
-   - 左 = 画布宽 × **3.5%**；顶 = 画布高 × **4.5%**；字号 = 画布高 × **4.2%**；字距 **0.05em**（脚本写死，勿手调）  
-4. 可选细色条 / TECH NOTES：**不要**再让模型画；需要时以后单独合成，默认省略  
-5. 同批多图字标必须像素级一致；若不一致 → 重跑脚本，**不要**重跑生图碰运气
+1. **`render_cover.py` 直接把字标写成 SVG 路径**，使用同一套槽位。不要先留白再贴图，也不要调用生图模型
+2. 字体：`assets/mingshan-brush.woff2`（脚本派生 `.ttf` 后取轮廓）
+3. 左 = 画布宽 × **3.5%**；顶 = 画布高 × **4.5%**；字号 = 画布高 × **4.2%**；字距 **0.05em**（与 `composite_wordmark.py` 常量一致，勿手调）
+4. 可选细色条 / TECH NOTES：默认省略
+5. 新封面**不要**再跑 `composite_wordmark.py`。那个脚本只给旧的位图封面补字。再跑会叠两个字标
+6. 同批多图字标必须一致；槽位在脚本里，不靠碰运气
 
 ## Title block（左栏）
 
@@ -60,7 +59,7 @@
 
 ## Main visual（右栏，一块）
 
-内容驱动，例如：流程窗、组件列表卡、notebook、文件夹、git 树、模块块、mini diagram（mac chrome OK）。
+内容驱动，画在**一块** mac 窗里。图形种类对齐 myblog `tools/generate-article-covers.py` 的 kind（步骤、说明卡、泳道、横向链路、树、表、代码、环、条、键值、漏斗），标签用正文里的词，可带 `标签::说明`，卡底一行 `--note`。不要换成那份脚本的深色底。
 
 - 软投影 + 轻微 3D 倾斜
 - 至多 **1** 个额外小立体物件（锁、钻石、方块图标等）叠在卡缘
@@ -91,7 +90,8 @@
 - 日期戳、连载编号（`NO.xxx` / `TEST 01`）
 - 绑定站点 CSS 设计系统色板（只用 `palette.md`）
 - 深色赛博 / 霓虹信息海报
-- 无 layout-lock 参考图就出图
+- 调用生图模型，或把 layout-lock / 字标 PNG 当作参考图
+- 绕过 `render_cover.py` 另画一版
 
 ## Hierarchy
 

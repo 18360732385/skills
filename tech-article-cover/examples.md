@@ -1,77 +1,58 @@
 # Examples
 
-出图前若尚未读过本文件，至少读 **Failure → Fix**。完整填空只需对照一份。
+出图前若尚未读过本文件，至少读 **Failure → Fix**。完整命令只需对照一份。
 
-## One filled prompt — 数据 / 缓存（左右分栏）
+## One command — 数据 / 缓存（左右分栏）
 
-Slug: `redisson-distributed-lock` → `covers/redisson-distributed-lock-a.png`  
-Family: 数据 / 缓存 · `#F7F5F0` / `#FFE0C8` / `#DC2626`  
-Refs: `assets/mood/layout-lock-redis.jpg` only → then `python scripts/composite_wordmark.py … --inplace`
+Slug: `redisson-lock` → `covers/redisson-lock-a.svg` 与 `.png`  
+Family: `data` · `#F7F5F0` / `#FFE0C8` / `#DC2626` · preset `redis`
 
-```text
-16:9 technical article cover. STRICT left-right editorial layout matching the attached layout-lock reference (composition only — do NOT copy its title text or topic content).
-Light oiloil-style: paper #F7F5F0 + subtle graph-paper grid, soft quiet corner mist using #FFE0C8. Clean, readable, NOT dark-cyber, NOT a centered poster.
-
-LAYOUT LOCK:
-- Left ~45%: title stack. Right ~55%: ONE floating content card.
-- Title and main visual must NOT both sit in the canvas center.
-- Match the layout-lock’s margins, card scale, and airy density.
-
-WORDMARK: NONE in this generation.
-- Do NOT draw 「明菜の笔记」 or any top-left logo text. Leave top-left margin blank for later PNG composite.
-
-TITLE (left column, hero):
-- Large bold near-black Chinese headline 「Redisson 分布式锁」 stacked on the left third.
-- Highlight only 「Redisson」 in a soft rounded pill filled #FFE0C8.
-- Optional muted support line: 「后台续期，避免业务未完成就过期」.
-- Optional chip 「Redis与缓存」.
-Chinese primary; do not bilingual-spam the same keywords.
-
-MAIN VISUAL (right column, one only):
-- mac-style white window with a 3-step lock flow (加锁 Lua → Watchdog 续期 → 可重入解锁), soft drop shadow and slight 3D tilt, vertically centered on the right.
-- No second competing hero card.
-
-3D / GEOMETRY (required, restrained — match layout-lock mood):
-- ONE small 3D red diamond near the card.
-- Bottom/corner soft décor: a few translucent peach orbs, ≤3 sparkles, optional one soft cube. Quiet pastel, not neon.
-- No wireframe nets, no particle storms, no heavy footer bar.
-
-COLORS: paper #F7F5F0, capsule #FFE0C8, primary #DC2626; omit cross-family accent.
-
-FORBIDDEN: any top-left site wordmark/logo text, centered-only poster, human/author cutout, any date, any serial like NO.xxx / TEST 01, dark neon gradients.
-
-Hierarchy: left title > right visual > chip/caption/geometry. (Wordmark added in post.)
+```bash
+python scripts/render_cover.py \
+  --slug redisson-lock \
+  --family data \
+  --preset redis \
+  --title "Redisson 分布式锁" \
+  --highlight "Redisson" \
+  --caption "后台续期，避免业务未完成就过期" \
+  --chip "Redis与缓存" \
+  --visual flow \
+  --items "加锁 Lua::hash + 过期|Watchdog 续期::每 10s|可重入解锁::计数归零" \
+  --note "续期靠后台线程，避免业务未完就过期" \
+  --gem diamond
 ```
 
-然后：`python scripts/composite_wordmark.py covers/redisson-distributed-lock-a.png --inplace`
+不要把 `layout-lock-redis.jpg` 交给生图模型。不要再跑 `composite_wordmark.py`。右栏用文章里的词，不要三个没有说明的圆点。深色底、日期、`NO.xxx` 不属于本 skill。
 
-Variant B：同色同标题，右栏改为 notebook + sticky lock steps；文件名 `-b.png`；字标同一脚本。
+Variant B：同色同标题，`--variant b --visual list --items "看门狗|可重入|Lua 解锁"`。只改右栏。
 
-## Field delta — 后端 / 基础设施（勿再贴全文）
+## Field delta — 后端 / 基础设施
 
 | Field | Value |
 |-------|--------|
 | Title | AQS 组件原理及使用 |
-| Highlight | 原理 |
-| Family | 后端 / 基础设施 |
-| Colors | paper `#EEF1F6`, capsule `#D4E8FF`, primary `#0891B2` |
-| layout-lock | `layout-lock-aqs.jpg` |
-| Main visual | right-side card listing Semaphore / CountDownLatch / CyclicBarrier |
-| 3D cap | one small lock badge on card corner |
+| Highlight | 原理及使用 |
+| Family | `backend` |
+| Preset | `aqs` |
+| Visual | `list` |
+| Items | `Semaphore 许可数\|CountDownLatch 倒数到零\|CyclicBarrier 到齐会合` |
+| Gem | `lock`（这篇就是锁；其它后端文章不要默认加锁） |
 | Slug | `aqs-components` |
 
-## Failure → Fix（本轮基线翻车）
+## Failure → Fix
 
 | 翻车 | 改法（一次只动一项） |
 |------|----------------------|
-| 居中海报、无左右分栏 | 重申 LAYOUT LOCK；左 45% 标题、右 55% 卡片；挂 layout-lock |
-| 字标忽大忽小 / 字体不一 / 糊边 | **不要重画**；跑 `scripts/composite_wordmark.py`（MingCai Brush 固定槽位，禁止 PNG 贴图） |
-| 模型仿写毛笔字 / 黑体横幅 | prompt 写 WORDMARK: NONE；reference 勿挂字标；出图后脚本字体渲染 |
-| 跳过合成脚本 | 未完成；补跑脚本再交付 |
-| 只挂字标不挂 mood / 把字标塞进 GenerateImage | layout-lock 必挂；字标只给脚本 |
-| 底角全空、像空白幻灯片 | 按 layout-lock 加 1–3 软球 + ≤3 星 + 色雾 |
-| 装饰过载（线网、粒子） | 删线网；只留雾+球+星；先减装饰不缩标题 |
-| 中文错字 / 乱码 | 强化 TITLE；标题用「」；去掉可选英文行 |
-| 双主视觉 / 关键词列表重复 | 删左栏第二张要点卡；右栏只留一个隐喻 |
-| 深色赛博风 | 重申 paper hex + NOT dark-cyber；回族内浅胶囊 |
-| 被人像/日期/编号带偏 | 拒绝该元素；其余按模板重出 |
+| 调用了 GenerateImage / 生图接口 | 停。改跑 `scripts/render_cover.py` |
+| 把 mood jpg 或字标 PNG 当参考图 | 删掉。密度用 `--preset`，字标由脚本写路径 |
+| 居中海报、无左右分栏 | 不要另画。查是否绕过了脚本；版式只在 `render_cover.py` 里改 |
+| 字标糊、字体不一、叠了两个 | 新封面不要跑 `composite_wordmark.py`。旧位图才用那个脚本修补 |
+| 贴了 `site-title.png` | 去掉贴图，重新跑 `render_cover.py` |
+| 底角全空 | 换 `--preset redis` 或 `dense`，不要手加装饰图 |
+| 装饰过载（线网、粒子） | 换 `--preset airy` |
+| 高亮不在标题里 / 标题放不下 | 缩短标题，或让高亮成为标题中的连续一段 |
+| 右栏像第二份标题，或只有圆点单词 | 换一种 visual；条目写成 `标签::说明`；结论放 `--note` |
+| 英文单词被拆成两行 | 脚本已按词换行。若仍拆开，缩短该行，不要在单词中间加空格 |
+| 深色赛博风 | 本脚本只出浅色纸底。不要改去生图 |
+| 被人像/日期/编号带偏 | 拒绝该元素。脚本没有这些字段 |
+| PNG 没导出 | 留下 SVG，检查本机 Edge/Chrome。不要用生图补 PNG |

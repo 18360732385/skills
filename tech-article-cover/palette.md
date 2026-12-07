@@ -61,6 +61,11 @@ Do not bind to the blog CSS design-system palette.
 | 商业 / 增长 | 1 | 8+23 | 商业化、增长、支付 |
 | 通用笔记 | 2 | 2+21 | 未归类技术笔记 |
 
+## Script families
+
+`scripts/render_cover.py --family` 使用上表第一组默认色。名称：`ai` `agent` `backend` `data` `frontend` `engineering` `business` `notes`。  
+手写 `--paper` / `--capsule` / `--primary` / `--accent` 时，色值必须仍是本文件中的 Hex。脚本会拒绝表外色。
+
 ## Mixing rules
 
 1. Same-family first.  
@@ -68,10 +73,12 @@ Do not bind to the blog CSS design-system palette.
 3. Title text stays near-black / deep charcoal on paper — accents color the pill, mist, icon, card chrome, and soft bottom geometry, not the whole background.  
 4. Corner mist / orbs use **capsule** (or the single cross-family accent at ≤30% opacity). Never neon glow.
 
-## layout-lock 选色提示
+## preset 选色提示
 
-| layout-lock | 更搭的族 |
-|-------------|----------|
-| `layout-lock-redis.jpg` / `layout-lock-redis-dense.jpg` | 数据 / 缓存、商业 / 增长（暖纸） |
-| `layout-lock-aqs.jpg` | 后端 / 基础设施、Agent / 工具链（冷纸） |
-| `layout-lock-oiloil-split.jpg` | 任意族；装饰更克制时优先 |
+mood 目录里的 jpg 只给人眼对照。出图时用 `--preset`，不要把 jpg 送给生图模型。
+
+| preset | 更搭的族 |
+|--------|----------|
+| `redis` / `dense` | 数据 / 缓存、商业 / 增长（暖纸） |
+| `aqs` | 后端 / 基础设施、Agent / 工具链（冷纸） |
+| `airy` | 任意族；装饰更少时优先 |
